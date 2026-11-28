@@ -214,9 +214,8 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_financeiro|navlinks:nav_centros_gerais",
             perm: "financeiro:view|pedidosExtras:view",
           },
-          { label: "Calendário de Pagamentos", icon: "event", href: "/Financeiro/calendario?ver=pagar", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { label: "Despesas sem Comprovativo", icon: "receipt", href: "/Financeiro/despesas-sem-comprovativo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { label: "Mapa de Obrigações", icon: "table_chart", href: "/Financeiro/mapa-obrigacoes", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          // Protótipo v699: P1 Centro · P2 Plano de Pagamentos · P3 Conta Corrente · P3 Encontro de Contas · P4 Obrigações · P5 Calendário · P6 DSC
+          { label: "Plano de Pagamentos", icon: "checklist", href: "/Financeiro/plano-pagamentos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           {
             label: "Conta Corrente de Fornecedores",
             icon: "account_box",
@@ -224,6 +223,10 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_financeiro|navlinks:nav_logistica",
             perm: "financeiro:view|fornecedores:view|stock:view",
           },
+          { label: "Encontro de Contas", icon: "sync_alt", href: "/Financeiro/encontro-contas", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Mapa de Obrigações", icon: "table_chart", href: "/Financeiro/mapa-obrigacoes", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Calendário de Pagamentos", icon: "event", href: "/Financeiro/calendario?ver=pagar", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Despesas sem Comprovante", icon: "receipt", href: "/Financeiro/despesas-sem-comprovativo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Pagamentos a Fornecedor", icon: "north_east", href: "/Financeiro/tesouraria/pagamentos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
         ],
       },
@@ -236,28 +239,6 @@ export const APP_MENU = [
           { label: "Calendário de Recebimentos", icon: "event_available", href: "/Financeiro/calendario?ver=receber", perm: "financeiro:view" },
           { label: "Autos de Medição", icon: "straighten", href: "/Financeiro/autos-medicao", perm: "financeiro:view" },
           { label: "Conta Corrente de Clientes", icon: "account_box", href: "/Financeiro/conta-corrente", perm: "financeiro:view" },
-        ],
-      },
-      {
-        label: "Impostos",
-        icon: "gavel",
-        navPerm: "navlinks:nav_financeiro",
-        children: [
-          { label: "Impostos", icon: "receipt_long", href: "/Financeiro/impostos", perm: "financeiro:view" },
-          { label: "Planos de Pagamento (PPP)", icon: "event_repeat", href: "/Financeiro/impostos-planos", perm: "financeiro:view" },
-          { label: "IVA e Retenções", icon: "percent", href: "/Financeiro/impostos-iva", perm: "financeiro:view" },
-          { label: "Mapa Fiscal", icon: "calendar_view_month", href: "/Financeiro/mapa-fiscal", perm: "financeiro:view" },
-        ],
-      },
-      {
-        label: "Financiamentos",
-        icon: "account_balance",
-        navPerm: "navlinks:nav_financeiro",
-        children: [
-          { label: "Financiamentos Bancários", icon: "account_balance", href: "/Financeiro/financiamentos", perm: "financeiro:view" },
-          { label: "Empréstimos Obtidos e Concedidos", icon: "swap_horiz", href: "/Financeiro/emprestimos", perm: "financeiro:view" },
-          { label: "Garantias e Livranças", icon: "verified_user", href: "/Financeiro/garantias", perm: "financeiro:view" },
-          { label: "Distribuição aos Sócios", icon: "groups", href: "/Financeiro/socios", perm: "financeiro:view" },
         ],
       },
       {
@@ -284,6 +265,18 @@ export const APP_MENU = [
         ],
       },
       {
+        // Protótipo v699: Armazéns · S1 Stock por Armazém · S2 Movimentos · S3 Ferramentas e Equipamentos (S4 Imobilizado ainda não existe)
+        label: "Armazéns e Património",
+        icon: "warehouse",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Armazéns", icon: "warehouse", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },
+          { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view|financeiro:view" },
+          { label: "Movimentos de Armazém", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view|financeiro:view" },
+          { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/equipamentos", perm: "ferramentas:view|ferramentas:tab_tools" },
+        ],
+      },
+      {
         label: "Controlo de Obras",
         icon: "engineering",
         navPerm: "navlinks:nav_financeiro",
@@ -296,11 +289,48 @@ export const APP_MENU = [
         ],
       },
       {
+        label: "Impostos",
+        icon: "gavel",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Impostos", icon: "receipt_long", href: "/Financeiro/impostos", perm: "financeiro:view" },
+          { label: "Planos de Pagamento (PPP)", icon: "event_repeat", href: "/Financeiro/impostos-planos", perm: "financeiro:view" },
+          { label: "IVA e Retenções", icon: "percent", href: "/Financeiro/impostos-iva", perm: "financeiro:view" },
+          { label: "Mapa Fiscal", icon: "calendar_view_month", href: "/Financeiro/mapa-fiscal", perm: "financeiro:view" },
+        ],
+      },
+      {
+        label: "Financiamentos",
+        icon: "account_balance",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Financiamentos Bancários", icon: "account_balance", href: "/Financeiro/financiamentos", perm: "financeiro:view" },
+          { label: "Empréstimos Obtidos e Concedidos", icon: "swap_horiz", href: "/Financeiro/emprestimos", perm: "financeiro:view" },
+          { label: "Garantias e Livranças", icon: "verified_user", href: "/Financeiro/garantias", perm: "financeiro:view" },
+          { label: "Distribuição aos Sócios", icon: "groups", href: "/Financeiro/socios", perm: "financeiro:view" },
+        ],
+      },
+      {
+        // Protótipo v699: V1 Custos por Viatura
+        label: "Frota",
+        icon: "local_shipping",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Custos por Viatura", icon: "price_check", href: "/frota/custos", perm: "frota:view" },
+        ],
+      },
+      {
         label: "Registos",
         icon: "folder_open",
         navPerm: "navlinks:nav_financeiro|navlinks:nav_centros_gerais",
         autoBadge: true,
         children: [
+          // Protótipo v699: RG1 Produtos · RG2 Categorias · RG3 Terceiros · RG4 Obras · RG5 Frota · RG6 Seguros · RG8 Centros de Custo · RG9 Bancos
+          { label: "Produtos e Serviços", icon: "inventory_2", href: "/produtos", navPerm: "navlinks:nav_financeiro", perm: "materiais:view" },
+          { label: "Terceiros", icon: "groups", href: "/registos/terceiros", navPerm: "navlinks:nav_financeiro", perm: "fornecedores:view|financeiro:view" },
+          { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
+          { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Tipo de Custo (Produto ou Serviço)", icon: "category", href: "/registos/tipo-custo", perm: "financeiro:view|pedidosExtras:view" },

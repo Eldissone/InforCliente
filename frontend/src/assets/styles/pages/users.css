@@ -381,3 +381,71 @@ body.perm-has-selection .perm-sel-cb { opacity: 1; }
 
 /* ── Mapa de permissões: linhas mais densas ────────────────────────────────── */
 .perm-table-wrap .perm-action-row td, .perm-table-wrap .perm-tab-row td { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+
+/* ─── Editor de permissões em dois painéis (referência: ecrã de permissões do ERP) ─── */
+.pe { display: flex; flex-direction: column; gap: 0.75rem; }
+.pe-corpo { display: grid; grid-template-columns: minmax(16rem, 0.62fr) minmax(0, 1.38fr); gap: 1rem; align-items: stretch; }
+@media (max-width: 960px) { .pe-corpo { grid-template-columns: 1fr; } }
+.pe-painel { display: flex; flex-direction: column; min-width: 0; border: 1px solid #c9d8ee; border-radius: 0.75rem; background: #fff; overflow: hidden; }
+.pe-titulo { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background: linear-gradient(180deg, #3d7fc4, #2f6fb3); color: #fff; font-size: 1rem; font-weight: 700; }
+.pe-titulo .material-symbols-outlined { font-size: 1.25rem; }
+.pe-modos { display: flex; gap: 0.25rem; padding: 0.6rem 0.75rem 0; }
+.pe-modos button { flex: 1; padding: 0.4rem 0.5rem; border: 1px solid #dbe3ee; border-radius: 0.5rem; background: #fff; font-size: 0.78rem; font-weight: 600; color: #475569; }
+.pe-modos button.on { border-color: #2f6fb3; background: #eaf2fb; color: #1f4f86; }
+.pe-caixa { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0.75rem; border: 1px solid #dbe3ee; border-radius: 0.4rem; }
+.pe-pesq { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; border-bottom: 1px solid #e6ebf2; }
+.pe-pesq input { flex: 1; min-width: 0; padding: 0.35rem 0.25rem; border: 0; border-bottom: 1px solid #b9c6d6; background: transparent; font-size: 0.85rem; outline: none; }
+.pe-pesq input:focus { border-bottom-color: #2f6fb3; }
+.pe-ferr { display: inline-flex; gap: 0.25rem; }
+.pe-ferr button { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid #c9d3df; border-radius: 0.3rem; background: #fff; color: #334155; }
+.pe-ferr button:hover { background: #f1f5f9; }
+.pe-cab { padding: 0.4rem 0.6rem; border-bottom: 1px solid #e6ebf2; background: #f8fafc; font-size: 0.82rem; color: #334155; }
+.pe-lista { max-height: 58vh; overflow-y: auto; }
+.pe-item { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.6rem; border-bottom: 1px solid #eef2f6; font-size: 0.84rem; color: #1e293b; cursor: pointer; }
+.pe-item:hover { background: #f4f8fd; }
+.pe-item small { margin-left: auto; color: #64748b; font-size: 0.72rem; }
+.pe-item input { width: 1rem; height: 1rem; accent-color: #2f6fb3; }
+.pe-todos { background: #f8fafc; font-weight: 600; }
+.pe-pend { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.3rem; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 0.68rem; }
+.pe-item small + .pe-pend { margin-left: 0.4rem; }
+.pe-nota { margin: 0 0.85rem 0.75rem; font-size: 0.75rem; font-style: italic; color: #64748b; }
+.pe-vazio { padding: 1.5rem 1rem; text-align: center; font-size: 0.85rem; color: #94a3b8; }
+.pe-tabela { max-height: 62vh; overflow: auto; }
+.pe-tabela table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.pe-tabela thead th { position: sticky; top: 0; z-index: 1; padding: 0.45rem 0.6rem; border-bottom: 1px solid #dbe3ee; border-left: 1px solid #e6ebf2; background: #f8fafc; font-weight: 500; text-align: left; color: #334155; }
+.pe-tabela thead th:first-child { border-left: 0; }
+.pe-tabela td { padding: 0.28rem 0.6rem; border-bottom: 1px solid #eef2f6; border-left: 1px solid #eef2f6; vertical-align: middle; }
+.pe-tabela td:first-child { border-left: 0; }
+.pe-c { width: 4.6rem; text-align: center !important; }
+.pe-c input { width: 1.05rem; height: 1.05rem; accent-color: #2f6fb3; cursor: pointer; }
+.pe-c input:disabled { cursor: default; opacity: 0.4; }
+.pe-desc { white-space: nowrap; }
+.pe-desc > span { vertical-align: middle; }
+.pe-l--g .pe-desc { font-weight: 600; color: #0f172a; }
+.pe-l--f:hover, .pe-l--g:hover { background: #f4f8fd; }
+.pe-l--pend { background: #fff8e8; }
+.pe-l--pend:hover { background: #fff1d0; }
+.pe-seta { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; margin-right: 0.25rem; vertical-align: middle; color: #334155; }
+.pe-seta .material-symbols-outlined { font-size: 1.15rem; }
+.pe-seta--f { display: inline-block; }
+.pe-cod { display: inline-block; min-width: 0; margin-right: 0.25rem; padding: 0 0.3rem; border-radius: 0.25rem; background: #f1f5f9; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; }
+.pe-perfil { min-width: 9rem; font-size: 0.78rem; color: #64748b; white-space: nowrap; }
+.pe-niv { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+.pe-niv--ok { background: #e6f4ec; color: #1a7a47; }
+.pe-niv--neg { background: #f1f5f9; color: #64748b; }
+.pe-niv--parc { background: #fdf1dc; color: #9a5b00; }
+.pe-niv--var { background: #eef2fb; color: #3a5a99; }
+.pe-rodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.pe-info { margin-right: auto; font-size: 0.82rem; color: #475569; }
+.pe-btn { min-width: 8rem; height: 2.5rem; padding: 0 1rem; border: 1px solid #c9d3df; border-radius: 0.4rem; background: #fff; font-size: 0.85rem; font-weight: 600; color: #1e293b; }
+.pe-btn:hover:not(:disabled) { background: #f1f5f9; }
+.pe-btn:disabled { opacity: 0.45; cursor: default; }
+.pe-btn--pri { border-color: #2f6fb3; background: #2f6fb3; color: #fff; }
+.pe-btn--pri:hover:not(:disabled) { background: #275f9b; }
+
+/* largura das colunas: a descrição quebra, Permitir / Negar / Perfil ficam sempre à vista */
+.pe-tabela table { table-layout: fixed; }
+.pe-tabela thead th:nth-child(2), .pe-tabela thead th:nth-child(3) { width: 5.2rem; text-align: center; }
+.pe-tabela thead th:nth-child(4) { width: 10.5rem; }
+.pe-desc { white-space: normal; overflow-wrap: anywhere; }
+.pe-perfil { min-width: 0; white-space: normal; }

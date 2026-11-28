@@ -26,6 +26,7 @@ const fileUpload = multer({
 });
 
 const PT = require("../services/purchase/purchaseTotals");
+const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 
 const purchaseRouter = express.Router();
 purchaseRouter.use(authRequired);
@@ -1635,125 +1636,10 @@ purchaseRouter.post(
     const cardLabel = req.body?.cardLabel ? String(req.body.cardLabel).trim() : null;
     const reference = req.body?.reference ? String(req.body.reference).trim() : null;
 
-    const prevTd = order.typeData && typeof order.typeData === "object" ? { ...order.typeData } : {};
-    delete prevTd.emTransito;
-    const prevPags = Array.isArray(prevTd.pagamentos) ? [...prevTd.pagamentos] : [];
-    const payEntry = {
-      id: `pg_${Date.now().toString(36)}`,
-      data: now.toISOString().slice(0, 10),
-      valor: paidAmount,
-      contaId: cardId,
-      contaNome: cardLabel,
-      ref: reference,
-      por: req.user?.name || req.user?.email || null,
-      em: new Date().toISOString(),
-    };
-    prevPags.push(payEntry);
-    prevTd.pagamentos = prevPags;
-
     const totalOrder = fallbackAmount > 0 ? fallbackAmount : paidAmount;
-    const prevPaid = PT.paidAmount(order);
-    const fullyPaid = prevPaid + paidAmount >= totalOrder - 0.5;
-    const nextOrderStatus = fullyPaid ? "CONCLUIDO" : "EM_PAGAMENTO";
-
-    await prisma.$transaction(async (tx) => {
-      if (order.paymentPlan && fullyPaid) {
-        await tx.purchasePaymentInstallment.updateMany({
-          where: {
-            paymentPlanId: order.paymentPlan.id,
-            status: { not: "PAGO" },
-          },
-          data: { status: "PAGO", paidAt: now, ...(reference || cardLabel ? { notes: [cardLabel, reference].filter(Boolean).join(" · ") } : {}) },
-        });
-        await tx.purchasePaymentPlan.update({
-          where: { id: order.paymentPlan.id },
-          data: { status: "PAGO" },
-        });
-      } else if (order.paymentPlan && !fullyPaid) {
-        let rem = paidAmount;
-        const openInst = [...(order.paymentPlan.installments || [])]
-          .filter((i) => i.status !== "PAGO")
-          .sort((a, b) => a.number - b.number);
-        for (const inst of openInst) {
-          if (rem <= 0.005) break;
-          const v = Number(inst.amount) || 0;
-          if (rem >= v - 0.5) {
-            await tx.purchasePaymentInstallment.update({
-              where: { id: inst.id },
-              data: { status: "PAGO", paidAt: now, ...(reference || cardLabel ? { notes: [cardLabel, reference].filter(Boolean).join(" · ") } : {}) },
-            });
-            rem -= v;
-          } else {
-            const maxNum = Math.max(0, ...(order.paymentPlan.installments || []).map((i) => i.number));
-            await tx.purchasePaymentInstallment.update({
-              where: { id: inst.id },
-              data: { amount: rem, status: "PAGO", paidAt: now, notes: [cardLabel, reference].filter(Boolean).join(" · ") || inst.notes },
-            });
-            await tx.purchasePaymentInstallment.create({
-              data: {
-                paymentPlanId: order.paymentPlan.id,
-                number: maxNum + 1,
-                amount: Math.round((v - rem) * 100) / 100,
-                currency: order.currency || "AOA",
-                dueDate: inst.dueDate,
-                status: "PENDENTE",
-              },
-            });
-            rem = 0;
-          }
-        }
-      } else {
-        const insts = [
-          {
-            number: 1,
-            amount: paidAmount,
-            currency: order.currency || "AOA",
-            dueDate: now,
-            paidAt: now,
-            status: "PAGO",
-            notes: [cardLabel, reference].filter(Boolean).join(" · ") || null,
-          },
-        ];
-        if (!fullyPaid && totalOrder - paidAmount > 0.5) {
-          insts.push({
-            number: 2,
-            amount: Math.round((totalOrder - paidAmount) * 100) / 100,
-            currency: order.currency || "AOA",
-            dueDate: order.dueDate || now,
-            status: "PENDENTE",
-          });
-        }
-        await tx.purchasePaymentPlan.create({
-          data: {
-            purchaseOrderId: order.id,
-            totalValue: totalOrder,
-            currency: order.currency || "AOA",
-            status: fullyPaid ? "PAGO" : "PENDENTE",
-            notes: "Liquidação no Centro de Pagamentos",
-            installments: { create: insts },
-          },
-        });
-      }
-
-      await tx.purchaseOrder.update({
-        where: { id: order.id },
-        data: {
-          status: nextOrderStatus,
-          typeData: prevTd,
-          ...(order.totalValue == null ? { totalValue: totalOrder } : {}),
-          history: {
-            create: {
-              action: nextOrderStatus === "CONCLUIDO" ? "CONCLUIDO" : "PAGAMENTO_PARCIAL",
-              fromStatus: order.status,
-              toStatus: nextOrderStatus,
-              userId: req.user?.sub || null,
-              userName: req.user?.name || null,
-              notes: `Pagamento registado (${paidAmount}${cardLabel ? ` · ${cardLabel}` : ""}${reference ? ` · ref. ${reference}` : ""})`,
-            },
-          },
-        },
-      });
-    });
+    await prisma.$transaction((tx) =>
+      registarPagamentoPedido(tx, order, { paidAmount, now, cardId, cardLabel, reference, user: req.user, totalOrder })
+    );
 
     await logAction(req, {
       action: "PURCHASE_PAY",

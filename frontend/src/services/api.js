@@ -98,6 +98,12 @@ async function parseJsonSafe(res) {
 }
 
 const API_ERROR_MESSAGES = {
+  // Permissões (segurança do Painel Administrativo)
+  UNKNOWN_PERMISSION_KEYS: "Há permissões que não existem no catálogo. Recarregue a página e tente de novo.",
+  ONLY_ADMIN_CAN_EDIT_ADMIN_ROLE: "Só um administrador pode alterar as permissões do perfil Admin.",
+  ONLY_ADMIN_CAN_EDIT_ADMIN_USER: "Só um administrador pode alterar as permissões de um administrador.",
+  ONLY_ADMIN_CAN_GRANT_ADMIN: "Só um administrador pode dar o perfil Admin a outro utilizador.",
+  CANNOT_EDIT_OWN_PERMISSIONS: "Não pode alterar as suas próprias permissões. Peça a um administrador.",
   PRICE_EXCEEDS_PREVISTO: "O preço realizado excede o previsto. Indique uma justificação de excepção para continuar.",
   COMPROVATIVO_REQUIRED: "Comprovativo de pagamento é obrigatório para liquidar.",
   FINANCEIRO_ONLY: "Liquidação apenas no Perfil Financeiro.",

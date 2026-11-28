@@ -35,6 +35,10 @@ const { buildClientAccounts, clientStatement } = require("../services/finance/cl
 const FLX = require("../services/finance/flows");
 const TES = require("../services/finance/treasury");
 const { treasurySummary } = TES;
+const PLAN = require("../services/finance/paymentPlan");
+const ENC = require("../services/finance/encontroContas");
+const { createLog } = require("../services/logService");
+const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 const { costCenterSummary } = require("../services/finance/costCenters");
 const { dscLines, DECISOES: DSC_DECISOES } = require("../services/finance/dsc");
 const OBR = require("../services/finance/projects");
@@ -2556,6 +2560,268 @@ financeRoutes.get(
     const hoje = todayKeyLocal();
     const { itens, fontes } = await loadCalendarItems(hoje);
     return res.json({ hoje, prazoPadraoDias: DEFAULT_INVOICE_TERM_DAYS, itens, fontes });
+  })
+);
+
+/**
+ * P2 Plano de Pagamentos (`V.fplan` do protótipo). Os planos gravam-se em
+ * CompanySetting("finance.planos_pagamento") = { [segunda]: plano }.
+ *   GET /finance/payment-plan?semana=AAAA-MM-DD&ext=1
+ *   PUT /finance/payment-plan/:semana  { sel: [chaves], cp, fm }
+ */
+const PLANOS_KEY = "finance.planos_pagamento";
+async function lerPlanos() {
+  const row = await prisma.companySetting.findUnique({ where: { key: PLANOS_KEY } }).catch(() => null);
+  return row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value : {};
+}
+
+async function itensDoPlanoAgora(semana, ext, hoje) {
+  const { itens } = await loadCalendarItems(hoje);
+  const ids = [...new Set(itens.filter((i) => i.lado === "P" && i.source === "PEDIDO_COMPRA" && i.sourceId).map((i) => i.sourceId))];
+  const pedidos = ids.length
+    ? new Map((await prisma.purchaseOrder.findMany({ where: { id: { in: ids } }, select: { id: true, number: true } })).map((p) => [p.id, p.number]))
+    : new Map();
+  return { todos: PLAN.itensDoPlano(itens, { semana, ext: true, hoje, pedidos }), semana: PLAN.itensDoPlano(itens, { semana, ext, hoje, pedidos }) };
+}
+
+financeRoutes.get(
+  "/payment-plan",
+  view,
+  asyncHandler(async (req, res) => {
+    const hoje = todayKeyLocal();
+    const semana = PLAN.segunda(/^\d{4}-\d{2}-\d{2}$/.test(String(req.query.semana || "")) ? String(req.query.semana) : hoje);
+    const ext = req.query.ext === "1" || req.query.ext === "true";
+    const [{ todos, semana: itens }, planos, balances] = await Promise.all([itensDoPlanoAgora(semana, ext, hoje), lerPlanos(), loadBankBalances()]);
+    const abertos = new Set(todos.map((i) => i.k));
+    return res.json({
+      hoje,
+      semana,
+      ate: PLAN.fimDaSemana(semana),
+      ext,
+      itens,
+      tesouraria: PLAN.tesouraria(balances.items),
+      plano: planos[semana] || null,
+      planos: Object.values(planos)
+        .map((p) => PLAN.resumoPlano(p, abertos))
+        .sort((a, b) => String(b.semana).localeCompare(String(a.semana))),
+    });
+  })
+);
+
+financeRoutes.put(
+  "/payment-plan/:semana",
+  edit,
+  asyncHandler(async (req, res) => {
+    const hoje = todayKeyLocal();
+    const semana = PLAN.segunda(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(req.params.semana));
+    const body = z.object({ sel: z.array(z.string().max(200)).max(2000), cp: z.boolean().optional(), fm: z.boolean().optional() }).parse(req.body || {});
+    const [{ todos }, planos] = await Promise.all([itensDoPlanoAgora(semana, true, hoje), lerPlanos()]);
+    const por = req.user?.name || req.user?.email || "—";
+    planos[semana] = PLAN.gravarPlano(planos[semana], { semana, sel: body.sel, cp: body.cp, fm: body.fm, itens: todos, por });
+    await prisma.companySetting.upsert({
+      where: { key: PLANOS_KEY },
+      create: { key: PLANOS_KEY, value: planos, label: "Financeiro — Planos de Pagamentos (P2)" },
+      update: { value: planos },
+    });
+    return res.json({ ok: true, plano: planos[semana] });
+  })
+);
+
+/**
+ * P3 Encontro de Contas (`V.fenc` do protótipo, v682): empresas que são cliente
+ * e fornecedor; compensa faturas nossas (ou o seguro CAR retido) com pedidos de
+ * pagamento deles, sem banco. Registo em CompanySetting("finance.encontros_contas").
+ *   GET  /finance/offsets             lista de empresas
+ *   GET  /finance/offsets/:supplierId detalhe (faturas, pedidos, encontros)
+ *   POST /finance/offsets             regista um encontro (multipart: dados + acordo opcional)
+ */
+const ENC_KEY = "finance.encontros_contas";
+const ENC_PAGAVEIS = ["APROVADO", "EM_PAGAMENTO"];
+
+async function lerEncontros() {
+  const row = await prisma.companySetting.findUnique({ where: { key: ENC_KEY } }).catch(() => null);
+  const v = row?.value;
+  return v && typeof v === "object" && Array.isArray(v.lista) ? v : { lista: [] };
+}
+
+/** Faturas (kwanzas), pedidos em aberto e encontros — para todas as empresas ou só para um fornecedor. */
+async function dadosEncontro(supplierId = null) {
+  const [suppliers, clients, invRows, ordRows, enc] = await Promise.all([
+    prisma.supplier.findMany({ where: { active: true, ...(supplierId ? { id: supplierId } : {}) }, select: { id: true, name: true, nif: true, clientId: true } }),
+    prisma.client.findMany({ select: { id: true, name: true } }),
+    prisma.invoice.findMany({
+      select: {
+        id: true, clientId: true, docNumber: true, invoiceType: true, docDate: true, dueDate: true, netAmount: true, grossAmount: true,
+        receivedAmount: true, creditedAmount: true, carInsuranceAmount: true,
+        project: { select: { id: true, code: true, name: true, currency: true, clientId: true } },
+      },
+      orderBy: { docDate: "asc" },
+    }),
+    prisma.purchaseOrder.findMany({
+      where: { status: { in: ENC_PAGAVEIS }, supplierId: supplierId || { not: null }, deletedAt: null, currency: "AOA" },
+      include: { items: true, paymentPlan: { include: { installments: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    lerEncontros(),
+  ]);
+  const invoices = invRows
+    .filter((i) => (i.project?.currency || "AOA") === "AOA")
+    .map((i) => ({ ...i, clientId: i.clientId || i.project?.clientId || null, netAmount: toNumber(i.netAmount ?? i.grossAmount), receivedAmount: toNumber(i.receivedAmount), creditedAmount: toNumber(i.creditedAmount), carInsuranceAmount: toNumber(i.carInsuranceAmount) }))
+    .filter((i) => i.clientId);
+  const orders = ordRows
+    .map((o) => {
+      const total = PT.orderTotals(o).total;
+      return { id: o.id, supplierId: o.supplierId, num: o.number, data: o.createdAt, dueDate: o.dueDate, desc: PT.shortDescription(o), total: round2(total), falta: round2(Math.max(0, total - PT.paidAmount(o))) };
+    })
+    .filter((o) => o.falta > 0.5);
+  return { suppliers, clients, invoices, orders, encontros: enc.lista, enc };
+}
+
+financeRoutes.get(
+  "/offsets",
+  view,
+  asyncHandler(async (req, res) => {
+    const D = await dadosEncontro();
+    return res.json({ items: ENC.entidades(D), total: D.encontros.length });
+  })
+);
+
+function detalheEncontro(D, supplierId) {
+  const e = ENC.entidades(D).find((x) => x.k === supplierId);
+  if (!e) return null;
+  const nossas = D.invoices
+    .filter((i) => i.clientId === e.clientId)
+    .map((i) => ({
+      id: i.id,
+      ref: i.docNumber || "Fatura",
+      tipo: i.invoiceType || "",
+      obra: i.project?.code || "",
+      data: i.docDate,
+      liquido: round2(i.netAmount),
+      falta: ENC.faltaFatura(i),
+      seguro: round2(i.carInsuranceAmount),
+      seguroDisp: ENC.seguroDisponivel(i, D.encontros),
+    }))
+    .filter((i) => i.falta > 0.5 || i.seguroDisp > 0.5);
+  const deles = D.orders.filter((o) => o.supplierId === supplierId);
+  const encontros = D.encontros.filter((c) => c.k === supplierId).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  return { ...e, nossas, deles, encontros };
+}
+
+financeRoutes.get(
+  "/offsets/:supplierId",
+  view,
+  asyncHandler(async (req, res) => {
+    const D = await dadosEncontro(String(req.params.supplierId));
+    const d = detalheEncontro(D, String(req.params.supplierId));
+    if (!d) return res.status(404).json({ error: "NOT_FOUND", message: "Esta empresa não é cliente e fornecedor ao mesmo tempo." });
+    return res.json(d);
+  })
+);
+
+financeRoutes.post(
+  "/offsets",
+  approve,
+  documentUpload.single("acordo"),
+  asyncHandler(async (req, res) => {
+    const raw = typeof req.body?.dados === "string" ? JSON.parse(req.body.dados) : req.body || {};
+    const body = z
+      .object({
+        supplierId: z.string().min(1),
+        data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        valor: z.number().positive(),
+        obs: z.string().max(500).optional().nullable(),
+        L: z.array(z.object({ tipo: z.enum(["FT", "SEG"]), id: z.string() })).min(1).max(200),
+        R: z.array(z.string()).min(1).max(200),
+      })
+      .parse(raw);
+    if (body.data > todayKeyLocal()) return res.status(400).json({ error: "FUTURE_DATE", message: "A data do encontro não pode ser futura." });
+    if (req.file) {
+      const mimeType = String(req.file.mimetype || "").toLowerCase();
+      if (mimeType && !ALLOWED_INVOICE_DOC_MIME.has(mimeType)) return res.status(415).json({ error: "UNSUPPORTED_FILE_TYPE", message: "Anexe o acordo em PDF, JPG, PNG ou WEBP." });
+    }
+
+    const D = await dadosEncontro(body.supplierId);
+    const det = detalheEncontro(D, body.supplierId);
+    if (!det) return res.status(404).json({ error: "NOT_FOUND", message: "Esta empresa não é cliente e fornecedor ao mesmo tempo." });
+    const Lsel = [];
+    for (const l of body.L) {
+      const i = det.nossas.find((x) => x.id === l.id);
+      const max = i ? (l.tipo === "SEG" ? i.seguroDisp : i.falta) : 0;
+      if (max <= 0.5) return res.status(409).json({ error: "STALE", message: "Uma das nossas faturas já não está em aberto. Atualize a página." });
+      Lsel.push({ tipo: l.tipo, id: l.id, ref: i.ref, max });
+    }
+    const Rsel = [];
+    for (const id of [...new Set(body.R)]) {
+      const o = det.deles.find((x) => x.id === id);
+      if (!o) return res.status(409).json({ error: "STALE", message: "Um dos pedidos deles já não está em aberto. Atualize a página." });
+      Rsel.push({ id, num: o.num, max: o.falta });
+    }
+    const rep = ENC.repartir(Lsel, Rsel, body.valor);
+    if (rep.erro) return res.status(400).json({ error: "INVALID_OFFSET", message: rep.erro });
+
+    const num = ENC.proximoNumero(D.encontros, body.data.slice(0, 4));
+    const ref = `Encontro de contas ${num}`;
+    const por = req.user?.name || req.user?.email || null;
+    const now = new Date(`${body.data}T12:00:00Z`);
+    let acordo = null;
+    if (req.file) {
+      const extension = path.extname(req.file.originalname || "").toLowerCase() || ".pdf";
+      const url = await uploadToSupabase(`finance/encontros/${num}-${Date.now()}-${safeFileName(req.file.originalname, extension)}`, req.file.buffer, req.file.mimetype);
+      acordo = { url, nome: req.file.originalname || `${num}${extension}`, mime: req.file.mimetype, tamanho: req.file.size };
+    }
+
+    const pedidos = await prisma.purchaseOrder.findMany({
+      where: { id: { in: rep.R.map((r) => r.id) } },
+      include: { items: true, requisition: true, paymentPlan: { include: { installments: true } } },
+    });
+    await prisma.$transaction(async (tx) => {
+      for (const r of rep.R) {
+        const order = pedidos.find((o) => o.id === r.id);
+        await registarPagamentoPedido(tx, order, {
+          paidAmount: r.valor,
+          now,
+          reference: ref,
+          user: req.user,
+          totalOrder: PT.orderTotals(order).total,
+          extra: { compensacao: true, ecNum: num },
+          historyNote: `Liquidado por encontro de contas ${num} (${r.valor})`,
+        });
+        // O acordo assinado serve de comprovativo do pagamento.
+        if (acordo) {
+          const reqId = order.requisition?.id || (await tx.purchaseRequisition.create({ data: { purchaseOrderId: order.id } })).id;
+          await tx.purchaseAttachment.create({
+            data: { purchaseRequisitionId: reqId, fileName: `comprovativo-${num}${path.extname(acordo.nome) || ".pdf"}`, mimeType: acordo.mime, size: acordo.tamanho, url: acordo.url, uploadedById: req.user?.sub || null, uploadedByName: req.user?.name || null },
+          });
+        }
+      }
+      for (const l of rep.L.filter((x) => x.tipo === "FT")) {
+        await tx.invoiceReceipt.create({
+          data: { invoiceId: l.id, amount: l.valor, receivedDate: now, method: "Encontro de contas", notes: `${ref} — compensado com faturas do fornecedor`, createdBy: por },
+        });
+        await syncInvoiceReceived(tx, l.id);
+      }
+      const reg = { num, k: body.supplierId, ent: det.nome, nif: det.nif, cliente: det.cliente, data: body.data, valor: rep.valor, obs: body.obs || "", L: rep.L, R: rep.R, acordo, por, em: new Date().toISOString() };
+      const lista = [...D.encontros, reg];
+      await tx.companySetting.upsert({
+        where: { key: ENC_KEY },
+        create: { key: ENC_KEY, value: { lista }, label: "Financeiro — Encontros de Contas (P3)" },
+        update: { value: { lista } },
+      });
+    });
+    await createLog({
+      userId: req.user?.sub || null,
+      userName: req.user?.name || null,
+      userEmail: req.user?.email || null,
+      action: "FINANCE_OFFSET",
+      module: "financeiro",
+      status: "success",
+      ipAddress: req.ip || null,
+      userAgent: String(req.headers["user-agent"] || ""),
+      details: { num, supplierId: body.supplierId, valor: rep.valor, L: rep.L, R: rep.R },
+    }).catch(() => {});
+    const D2 = await dadosEncontro(body.supplierId);
+    return res.status(201).json({ ok: true, num, encontro: D2.encontros.find((c) => c.num === num), detalhe: detalheEncontro(D2, body.supplierId) });
   })
 );
 

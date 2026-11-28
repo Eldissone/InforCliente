@@ -58,6 +58,8 @@ const S = {
   f: { ...FILTROS0, porM: [] },
   sel: new Set(),
   porOpen: false,
+  // P2: «Pagar no Centro de Pagamentos» abre aqui só os pedidos do plano da semana
+  plano: null,
 };
 
 const norm = (v) =>
@@ -283,6 +285,7 @@ function matchesQuery(r, raw) {
 function passaBase(r, { ignoreKpi = false } = {}) {
   const f = S.f;
   if (r.estCode === "ELIMINADO" || r.estCode === "CANCELADO") return false;
+  if (S.plano && !S.plano.ids.has(r.rowId)) return false;
   if (!matchesQuery(r, f.q)) return false;
   if (f.tc && r.tc !== f.tc) return false;
   if (f.conta && r.conta !== f.conta) return false;
@@ -349,6 +352,7 @@ function renderShell() {
     <div class="ov fcp-root">
       <div id="cpFiltros1" class="fcp-f1"></div>
       <div id="cpFiltros2" class="fcp-f2"></div>
+      <div id="cpPlano"></div>
       <div id="cpExtraQueue"></div>
       <div id="cpKpis" class="fcp-kpr"></div>
       <div id="cpResumo" class="fcp-resumo"></div>
@@ -684,7 +688,29 @@ function renderTable() {
     </table>`;
 }
 
+function renderPlano() {
+  const el = document.getElementById("cpPlano");
+  if (!el) return;
+  if (!S.plano) return (el.innerHTML = "");
+  const R = allRows().filter((r) => S.plano.ids.has(r.rowId));
+  const pagos = R.filter((r) => r.estCode === "PAGO").length;
+  const falta = R.reduce((s, r) => s + Math.max(0, num(r.order?.totals?.total) - num(r.order?.paidAmount)), 0);
+  el.innerHTML = `<div class="cp-plano"><span class="material-symbols-outlined" style="font-size:18px">checklist</span>
+    <b>Plano de Pagamentos · semana de ${esc(dateOnly(S.plano.semana))}</b> — ${R.length} pedido(s) · ${pagos} pago(s) · por pagar ${fmtN(falta)}
+    <span class="sp"></span>
+    <a class="finance-btn finance-btn--sm" href="/Financeiro/plano-pagamentos?semana=${encodeURIComponent(S.plano.semana)}">← Voltar ao Plano</a>
+    <button type="button" class="finance-btn finance-btn--sm" id="cpPlanoSair">Mostrar todos os pedidos</button></div>`;
+  document.getElementById("cpPlanoSair")?.addEventListener("click", () => {
+    S.plano = null;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("plano");
+    history.replaceState(null, "", u);
+    refreshAll();
+  });
+}
+
 function refreshAll() {
+  renderPlano();
   renderFiltros();
   renderExtraQueue();
   renderKpis();
@@ -1423,6 +1449,16 @@ export async function render() {
   else if (stage === "paid") S.f.kpi = "pago";
   else if (stage === "schedule") S.f.filaExtra = "schedule";
   else if (stage === "approve") S.f.filaExtra = "approve";
+  const plano = new URLSearchParams(window.location.search).get("plano");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(plano || "")) {
+    try {
+      const d = await apiRequest(`/finance/payment-plan?semana=${plano}`);
+      const ids = (d.plano?.itens || []).map((i) => i.pedidoId).filter(Boolean);
+      if (ids.length) S.plano = { semana: d.semana, ids: new Set(ids) };
+    } catch {
+      /* sem plano: mostra todos */
+    }
+  }
   renderShell();
   await load();
 }

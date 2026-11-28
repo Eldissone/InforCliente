@@ -117,4 +117,34 @@ function computeCopyPlan({ source, target, mode = "overrides", strategy = "merge
   return { source, target, mode, strategy, changes, roleChange };
 }
 
-module.exports = { dedupeBulkItems, computeRoleBulk, computeUserBulk, computeCopyPlan, httpError };
+
+/**
+ * Chaves que o catálogo conhece (módulo:ação). Uma alteração a uma chave que
+ * não existe é recusada — um erro de escrita nunca teria efeito e só sujava a matriz.
+ */
+function chavesDesconhecidas(items, conhecidas) {
+  return dedupeBulkItems(items)
+    .filter((it) => !conhecidas.has(`${it.module}:${it.action}`))
+    .map((it) => `${it.module}:${it.action}`);
+}
+
+/**
+ * Quem pode alterar o quê. Só um admin mexe no perfil admin, nas permissões de
+ * um admin e nas suas próprias; ninguém que não seja admin pode tornar alguém
+ * admin (por cópia de perfil). Evita que «Gerir permissões» sirva para subir de nível.
+ * actor: { id, role }; alvo: { tipo: "role"|"user", role, userId, novoRole? }.
+ * Devolve null (pode) ou o código do erro.
+ */
+function recusaAlteracao(actor, alvo) {
+  const admin = String(actor?.role || "").toLowerCase() === "admin";
+  if (admin) return null;
+  if (alvo.tipo === "role" && alvo.role === "admin") return "ONLY_ADMIN_CAN_EDIT_ADMIN_ROLE";
+  if (alvo.tipo === "user") {
+    if (alvo.userId && alvo.userId === actor?.id) return "CANNOT_EDIT_OWN_PERMISSIONS";
+    if (alvo.role === "admin") return "ONLY_ADMIN_CAN_EDIT_ADMIN_USER";
+    if (alvo.novoRole === "admin") return "ONLY_ADMIN_CAN_GRANT_ADMIN";
+  }
+  return null;
+}
+
+module.exports = { dedupeBulkItems, computeRoleBulk, computeUserBulk, computeCopyPlan, httpError, chavesDesconhecidas, recusaAlteracao };

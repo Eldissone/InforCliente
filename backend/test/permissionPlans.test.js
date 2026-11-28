@@ -159,3 +159,29 @@ test("cópia é idempotente: repetir depois de aplicada não gera alterações",
   const second = computeCopyPlan({ source, target: after, mode: "effective" });
   assert.equal(second.changes.length, 0);
 });
+
+// ─── Segurança: chaves do catálogo e escalada de privilégios ───────────────────
+const { chavesDesconhecidas, recusaAlteracao } = require("../src/services/permissionPlans");
+
+test("chavesDesconhecidas: recusa módulo:ação fora do catálogo", () => {
+  const K = new Set(["frota:view", "frota:edit"]);
+  assert.deepEqual(chavesDesconhecidas([{ module: "frota", action: "view" }], K), []);
+  assert.deepEqual(chavesDesconhecidas([{ module: "frota", action: "voar" }, { module: "frta", action: "view" }], K), ["frota:voar", "frta:view"]);
+});
+
+test("recusaAlteracao: admin pode tudo", () => {
+  const admin = { id: "a", role: "admin" };
+  assert.equal(recusaAlteracao(admin, { tipo: "role", role: "admin" }), null);
+  assert.equal(recusaAlteracao(admin, { tipo: "user", userId: "a", role: "admin" }), null);
+  assert.equal(recusaAlteracao(admin, { tipo: "user", userId: "b", role: "operador", novoRole: "admin" }), null);
+});
+
+test("recusaAlteracao: quem gere permissões sem ser admin não sobe de nível", () => {
+  const sup = { id: "s", role: "supervisor" };
+  assert.equal(recusaAlteracao(sup, { tipo: "role", role: "operador" }), null);
+  assert.equal(recusaAlteracao(sup, { tipo: "user", userId: "o", role: "operador" }), null);
+  assert.equal(recusaAlteracao(sup, { tipo: "role", role: "admin" }), "ONLY_ADMIN_CAN_EDIT_ADMIN_ROLE");
+  assert.equal(recusaAlteracao(sup, { tipo: "user", userId: "s", role: "supervisor" }), "CANNOT_EDIT_OWN_PERMISSIONS");
+  assert.equal(recusaAlteracao(sup, { tipo: "user", userId: "x", role: "admin" }), "ONLY_ADMIN_CAN_EDIT_ADMIN_USER");
+  assert.equal(recusaAlteracao(sup, { tipo: "user", userId: "o", role: "operador", novoRole: "admin" }), "ONLY_ADMIN_CAN_GRANT_ADMIN");
+});

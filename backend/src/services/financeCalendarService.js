@@ -70,6 +70,9 @@ function fromPayables(items, hoje) {
         valor: round2(p.payable),
         valorOriginal: round2(N(p.amount) > 0 ? p.amount : p.payable),
         supplierId: p.supplierId || null,
+        // origem (ex.: PEDIDO_COMPRA + id do pedido) — o P2 Plano de Pagamentos liga ao Centro de Pagamentos
+        source: p.source || null,
+        sourceId: p.sourceId || null,
         moeda: p.currency || "AOA",
         // Sem fornecedor nem beneficiário, diz-se que falta. O cliente da obra
         // não serve de recurso: é quem paga à MBT, não quem recebe dela.

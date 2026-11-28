@@ -9,6 +9,7 @@ import { loadAiPanel } from "./aiSettings.js";
 import { ROLE_DEFS, roleDef, roleOptionsHtml, isProjectScopedRole } from "./roles.js";
 import { openDrawer, clearFieldErrors, setFieldError } from "./drawer.js";
 import { guardPageAccess, initPermissionLayer } from "../../shared/permissions.js";
+import { criarEditorPermissoes } from "./permEditor.js";
 
 checkAuth();
 
@@ -528,7 +529,18 @@ function filterDisplayCatalog(catalog) {
     .filter((g) => g.rows.length > 0 || (g.tabs || []).length > 0);
 }
 
+let permEditorApi = null;
+
+/** O editor em dois painéis (perfis / utilizadores) — monta uma vez, recarrega nas visitas seguintes. */
+function montarEditorPermissoes() {
+  const host = el("permEditor");
+  if (!host) return;
+  if (permEditorApi) return permEditorApi.recarregar();
+  permEditorApi = criarEditorPermissoes(host, { modo: "perfis", preSelecionados: ["operador"], utilizadores: allUsers, aoGravar: () => loadPermAudit() });
+}
+
 async function loadPermissions() {
+  montarEditorPermissoes();
   const tbody = el("permTableBody");
   if (!tbody) return;
   tbody.innerHTML = `<tr><td colspan="8" class="px-7 py-10 text-center">
@@ -1048,6 +1060,28 @@ function wireUserPermPanel(state) {
 }
 
 async function openUserPermissions(userId) {
+  // Editor em dois painéis, já com este utilizador escolhido (pode juntar outros à esquerda)
+  let api = null;
+  const u = allUsers.find((x) => x.id === userId);
+  openModal({
+    title: `Permissões individuais${u ? ` · ${esc(u.name || u.email)}` : ""}`,
+    primaryLabel: "",
+    secondaryLabel: "Fechar",
+    width: "min(1280px, 96vw)",
+    contentHtml: `<div id="permEditorModal"></div>`,
+    onSecondary: ({ close }) => {
+      if (api?.temPendentes() && !window.confirm("Tem alterações por guardar. Fechar e descartá-las?")) return;
+      close();
+    },
+    onRender: ({ panel }) => {
+      api = criarEditorPermissoes(panel.querySelector("#permEditorModal"), { modo: "utilizadores", fixo: true, preSelecionados: [userId], utilizadores: allUsers, aoGravar: () => loadPermAudit() });
+    },
+  });
+}
+
+/** O modal antigo (tabela por utilizador) — mantido no código, já não é aberto. */
+// eslint-disable-next-line no-unused-vars
+async function openUserPermissionsTabela(userId) {
   try {
     const data = await apiRequest(`/permissions/users/${encodeURIComponent(userId)}`);
     permActionLabels = { ...permActionLabels, ...(data.catalog?.actionLabels || {}) };

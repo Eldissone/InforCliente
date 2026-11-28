@@ -380,7 +380,7 @@
                                     executar no sistema.</p>
                                 <p class="text-[11px] font-semibold text-[#0d3fd1] mt-2 flex items-center gap-1.5">
                                     <span class="material-symbols-outlined text-sm">touch_app</span>
-                                    Clique numa célula para alterar, ou marque várias (caixas, linha, coluna ou módulo; Shift para intervalo) e defina o valor de uma só vez. Nada é gravado até clicar em «Guardar alterações».
+                                    Escolha perfis ou utilizadores à esquerda e marque Permitir ou Negar na árvore à direita (marcar uma área aplica a todas as ações). Nada é gravado até clicar em «Guardar alterações».
                                 </p>
 
                             </div>
@@ -399,6 +399,11 @@
                         </div>
                     </div>
 
+                    <!-- Editor de permissões em dois painéis (perfis / utilizadores × árvore Permitir / Negar) -->
+                    <div id="permEditor" class="mb-8"></div>
+
+                    <!-- Matriz antiga: fica escondida (o editor acima substitui-a) -->
+                    <div id="permLegacy" class="hidden">
                     <!-- Role badges -->
                     <div class="flex flex-wrap gap-3 mb-8">
                         <div
@@ -572,6 +577,8 @@
                                 total</span>
                         </div>
                         <p class="text-[10px] text-slate-400 font-medium">Clique numa célula para alternar: negado → só ver (V) → só os meus (P) → permitido. Células com anel âmbar têm alterações pendentes.</p>
+                    </div>
+
                     </div>
 
                     <!-- Auditoria de permissões -->

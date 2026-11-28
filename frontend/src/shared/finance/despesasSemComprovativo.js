@@ -97,7 +97,7 @@ function desenhar() {
         </tr>`
       ).join("")}</tbody>
     </table></div>`
-        : vazio(linhas.length ? "Nada a mostrar com estes filtros." : "Não há despesas sem comprovativo nem autofaturações.")
+        : vazio(linhas.length ? "Nada a mostrar com estes filtros." : "Não há despesas sem comprovante nem autofaturações.")
     }
     <p class="fcal-nota">
       Quem pede marca a linha DSC ou AF no pedido de pagamento; o financeiro decide aqui, linha a linha: mantém
