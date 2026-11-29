@@ -114,6 +114,11 @@ body[data-registry="fornecedores"] {
   grid-column: 1 / -1;
 }
 
+/* O display:flex acima ganhava ao .hidden: os setores de cliente/fornecedor apareciam sempre. */
+.forn-field.hidden {
+  display: none;
+}
+
 .forn-field input,
 .forn-field select {
   width: 100%;

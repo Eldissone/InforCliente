@@ -270,7 +270,7 @@ supplierRoutes.post(
           type: /transport/i.test(body.setorFornecedor || "") ? "TRANSPORTADOR" : /subempreit|presta|servi/i.test(body.setorFornecedor || "") ? "SERVICO" : "MATERIAL",
           category: body.setorFornecedor || null,
           contacts: contatos,
-          profile: { cliente: cl, fornecedor: f },
+          profile: { cliente: cl, fornecedor: f, setorCliente: body.setorCliente || null },
           clientId,
           iban: contas.find((c) => c.iban)?.iban || null,
         },
@@ -282,6 +282,97 @@ supplierRoutes.post(
     });
     const full = await prisma.supplier.findUnique({ where: { id: result.id }, include: supplierInclude });
     return res.status(201).json(full);
+  })
+);
+
+/**
+ * PUT /suppliers/terceiro/:id — edita a ficha com o mesmo formulário do Novo Terceiro.
+ * Sendo cliente, liga-se ao cliente com o mesmo nome (ou cria-o); deixando de ser, desliga-se
+ * (o registo do cliente fica, com as faturas que tiver).
+ */
+supplierRoutes.put(
+  "/terceiro/:id",
+  requirePermission("fornecedores", "manage"),
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const atual = await prisma.supplier.findUnique({ where: { id }, select: { id: true, code: true, clientId: true, profile: true } });
+    if (!atual) return res.status(404).json({ error: "Terceiro não encontrado." });
+    const body = terceiroSchema.parse(req.body);
+    const roles = [...new Set(body.roles)];
+    if (roles.includes("CLIENTE") && !body.cliente) return res.status(400).json({ error: "Preencha as condições como cliente." });
+    if (roles.includes("FORNECEDOR") && !body.fornecedor) return res.status(400).json({ error: "Preencha as condições como fornecedor." });
+    const nif = normalizeNif(body.nif);
+    const existing = await findSupplierByNif(nif);
+    if (existing && existing.id !== id) return res.status(409).json(duplicateNifResponse(existing));
+    const code = body.code && body.code.trim() ? body.code.trim().toUpperCase() : atual.code || (await proximoCodigoTerceiro());
+    if (await prisma.supplier.findFirst({ where: { code, id: { not: id } }, select: { id: true } })) {
+      return res.status(409).json({ error: `O código ${code} já está em uso.` });
+    }
+    const contas = (body.contas || []).map((c, i) => ({
+      iban: c.iban ? c.iban.replace(/\s+/g, "").toUpperCase() : null,
+      accountNumber: c.accountNumber || null,
+      bankName: c.bankName || "—",
+      description: c.description || null,
+      isPrimary: i === 0,
+    }));
+    const contatos = (body.contatos || []).filter((c) => c.nome || c.telefone || c.email);
+    const f = body.fornecedor || null;
+    const cl = body.cliente || null;
+    const principal = contatos[0] || {};
+    const perfilAnterior = atual.profile && typeof atual.profile === "object" ? atual.profile : {};
+
+    await prisma.$transaction(async (tx) => {
+      let clientId = null;
+      if (roles.includes("CLIENTE")) {
+        clientId = atual.clientId;
+        if (!clientId) {
+          const ligados = new Set((await tx.supplier.findMany({ where: { clientId: { not: null }, id: { not: id } }, select: { clientId: true } })).map((x) => x.clientId));
+          const iguais = await tx.client.findMany({ where: { name: { equals: body.name, mode: "insensitive" } }, select: { id: true } });
+          const livre = iguais.find((c) => !ligados.has(c.id));
+          if (livre) clientId = livre.id;
+          else {
+            let cc = code;
+            if (await tx.client.findUnique({ where: { code: cc }, select: { id: true } })) cc = `${code}-C`;
+            if (await tx.client.findUnique({ where: { code: cc }, select: { id: true } })) cc = `${code}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+            const novo = await tx.client.create({
+              data: { code: cc, name: body.name, region: body.region, industry: body.setorCliente || null, ltvTotal: 0, churnRisk: 0, ltvPotential: 0 },
+            });
+            clientId = novo.id;
+          }
+        }
+      }
+      await tx.supplier.update({
+        where: { id },
+        data: {
+          name: body.name,
+          nif,
+          code,
+          roles,
+          country: body.country,
+          region: body.region,
+          address: body.address || null,
+          contact: principal.nome || null,
+          phone: principal.telefone || null,
+          email: principal.email && /@/.test(principal.email) ? principal.email : null,
+          paymentTerm: f?.cond || cl?.cond || null,
+          vatRegime: f?.regimeIva || cl?.regimeIva || null,
+          vatPercent: ivaDoRegime(f?.regimeIva || cl?.regimeIva),
+          withholdingPercent: f ? (f.retencao ? 6.5 : 0) : null,
+          ...(roles.includes("FORNECEDOR")
+            ? { type: /transport/i.test(body.setorFornecedor || "") ? "TRANSPORTADOR" : /subempreit|presta|servi/i.test(body.setorFornecedor || "") ? "SERVICO" : "MATERIAL" }
+            : {}),
+          category: body.setorFornecedor || null,
+          contacts: contatos,
+          profile: { ...perfilAnterior, cliente: cl, fornecedor: f, setorCliente: body.setorCliente || null },
+          clientId,
+          iban: contas.find((c) => c.iban)?.iban || null,
+        },
+      });
+      await tx.supplierBankAccount.deleteMany({ where: { supplierId: id } });
+      if (contas.length) await tx.supplierBankAccount.createMany({ data: contas.map((c) => ({ supplierId: id, ...c })) });
+    });
+    const full = await prisma.supplier.findUnique({ where: { id }, include: supplierInclude });
+    return res.json(full);
   })
 );
 

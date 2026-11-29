@@ -51,9 +51,51 @@ const contaRow = (c = {}) => `<div class="tc-row" data-conta>
   ${fld("Banco", `<select data-c="bankName">${opts(BANCOS.map((b) => [b.code, `${b.code} — ${b.name}`]), c.bankName || "", "—")}</select>`)}
   ${fld("Descrição (opcional)", `<input data-c="description" value="${esc(c.description || "")}" placeholder="ex.: conta para pagamentos em USD · conta da obra X">`, "tc-w2")}
   <button type="button" class="tc-del" data-del>Retirar</button></div>`;
-const contatoRow = () => `<div class="tc-row" data-contato>
-  ${fld("Nome", '<input data-k="nome">')}${fld("Cargo", '<input data-k="cargo">')}${fld("Telefone", '<input data-k="telefone" inputmode="tel">')}${fld("Email", '<input data-k="email" type="email">')}
+const contatoRow = (c = {}) => `<div class="tc-row" data-contato>
+  ${fld("Nome", `<input data-k="nome" value="${esc(c.nome || "")}">`)}${fld("Cargo", `<input data-k="cargo" value="${esc(c.cargo || "")}">`)}${fld("Telefone", `<input data-k="telefone" inputmode="tel" value="${esc(c.telefone || "")}">`)}${fld("Email", `<input data-k="email" type="email" value="${esc(c.email || "")}">`)}
   <button type="button" class="tc-del" data-del>Retirar</button></div>`;
+
+/**
+ * Valores da ficha de um terceiro já registado (Editar). Os registados antes da
+ * ficha única não têm `profile`: as condições como fornecedor vêm dos campos antigos.
+ */
+function valoresDe(t) {
+  const p = t.profile && typeof t.profile === "object" ? t.profile : {};
+  const f = p.fornecedor || {};
+  const c = p.cliente || {};
+  const sn = (b) => (b == null ? "" : b ? "1" : "0");
+  const ret = f.retencao != null ? f.retencao : t.withholdingPercent != null ? Number(t.withholdingPercent) > 0 : null;
+  return {
+    code: t.code || "",
+    name: t.name || "",
+    nif: t.nif || "",
+    country: t.country || "Angola",
+    region: t.region || "",
+    address: t.address || "",
+    setorCliente: p.setorCliente || "",
+    setorFornecedor: SET_FORN.includes(t.category) ? t.category : "",
+    cliCond: c.cond || "",
+    cliIva: c.regimeIva || "",
+    cliSegC: sn(c.seguroConstrucao ?? false),
+    cliSegG: sn(c.seguroGarantia ?? false),
+    cliMoeda: c.moeda || "AOA",
+    cliDesc: sn(c.desconto),
+    fornLimite: f.limiteCredito ?? "",
+    fornCond: f.cond || (CONDS.includes(t.paymentTerm) ? t.paymentTerm : ""),
+    fornIva: f.regimeIva || (IVAS.includes(t.vatRegime) ? t.vatRegime : ""),
+    fornRet: sn(ret),
+    fornMoeda: f.moeda || "AOA",
+    fornDesc: sn(f.desconto),
+  };
+}
+
+/** Põe valores nos campos com esse `name` que existam no formulário. */
+function preencher(form, valores) {
+  Object.entries(valores).forEach(([k, v]) => {
+    const el = form.querySelector(`[name="${k}"]`);
+    if (el && v !== undefined && v !== null && v !== "") el.value = String(v);
+  });
+}
 
 function secCondicoes(roles) {
   const cli = roles.has("CLIENTE");
@@ -89,25 +131,46 @@ function secCondicoes(roles) {
 async function render() {
   const root = document.getElementById("registryRoot");
   const canManage = can("fornecedores", "manage");
+  // Editar: /registos/terceiros?id=… (o lápis da lista de Fornecedores) — a mesma ficha, preenchida.
+  const editId = new URLSearchParams(window.location.search).get("id");
+  let T = null;
+  if (editId) {
+    try {
+      T = await apiRequest(`/suppliers/${encodeURIComponent(editId)}`);
+    } catch (err) {
+      root.innerHTML = `<p class="forn-denied">Não foi possível abrir o terceiro: ${esc(err.message || "")}</p><p><a class="forn-top-btn" href="/fornecedores">Lista de Fornecedores</a></p>`;
+      return;
+    }
+  }
   let code = "";
-  try {
-    code = (await apiRequest("/suppliers/terceiro/next-code")).code;
-  } catch {
-    /* fica «ao gravar» */
+  if (!T) {
+    try {
+      code = (await apiRequest("/suppliers/terceiro/next-code")).code;
+    } catch {
+      /* fica «ao gravar» */
+    }
   }
   try {
     BANCOS = ((await apiRequest("/banks")).items || []).filter((b) => b.active !== false);
   } catch {
     BANCOS = [];
   }
-  const roles = new Set();
+  // «Novo Fornecedor» (lista de Fornecedores) abre esta ficha com ?tipo=fornecedor já marcado.
+  const pre = { fornecedor: "FORNECEDOR", cliente: "CLIENTE" }[String(new URLSearchParams(window.location.search).get("tipo") || "").toLowerCase()];
+  const roles = new Set(T ? (T.roles?.length ? T.roles : ["FORNECEDOR"]) : pre ? [pre] : []);
+  if (T?.clientId) roles.add("CLIENTE");
+  const V = T ? valoresDe(T) : null;
+  const contasIni = T ? (T.bankAccounts || []).map((b) => contaRow(b)).join("") || contaRow() : contaRow();
+  // Os terceiros antigos têm só contacto / telefone / email soltos: passam a ser o primeiro contacto.
+  const contatosT = T ? (Array.isArray(T.contacts) && T.contacts.length ? T.contacts : T.contact || T.phone || T.email ? [{ nome: T.contact, telefone: T.phone, email: T.email }] : []) : [];
+  const contatosIni = contatosT.length ? contatosT.map((c) => contatoRow(c)).join("") : contatoRow();
 
   root.innerHTML = `
     <header class="forn-header">
       <div>
-        <div class="tc-kick">TERCEIRO</div>
-        <h1 class="forn-title">Novo Terceiro</h1>
-        <p class="forn-lead">Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois.</p>
+        <div class="tc-kick">TERCEIRO${T?.code ? ` · ${esc(T.code)}` : ""}</div>
+        <h1 class="forn-title">${T ? "Editar Terceiro" : "Novo Terceiro"}</h1>
+        <p class="forn-lead">${T ? esc(T.name) : "Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois."}</p>
       </div>
       <a href="/fornecedores" class="forn-top-btn"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Lista de Fornecedores</a>
     </header>
@@ -121,7 +184,7 @@ async function render() {
             <div class="forn-nif-row"><input name="nif" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="ex.: 5417XXXXXX"><button type="button" class="forn-nif-btn" data-lookup-nif>Consultar AGT</button></div>
             <p class="forn-nif-status hidden" data-nif-status></p></div>
           <div class="forn-field span-2"><span>Tipo de terceiro <b class="tc-req">*</b></span>
-            <div class="tc-chips">${TIPOS.map(([k, l]) => `<label class="tc-chip"><input type="checkbox" data-role="${k}"> ${l}</label>`).join("")}</div></div>
+            <div class="tc-chips">${TIPOS.map(([k, l]) => `<label class="tc-chip"><input type="checkbox" data-role="${k}"${roles.has(k) ? " checked" : ""}> ${l}</label>`).join("")}</div></div>
           <div class="forn-field tc-setcli hidden"><span>Setor / categoria (cliente)</span><select name="setorCliente">${opts(SET_CLI)}</select></div>
           <div class="forn-field tc-setforn hidden"><span>Setor / categoria (fornecedor)</span><select name="setorFornecedor">${opts(SET_FORN)}</select></div>
           ${fld("País", `<select name="country">${opts(PAISES, "Angola")}</select>`, "", true)}
@@ -132,26 +195,33 @@ async function render() {
       <div id="tcCond"></div>
       <section class="forn-card">
         <div class="forn-bank-head"><h2>Contas Bancárias <small class="tc-muted">(opcional — IBAN e/ou n.º de conta; pode acrescentar mais tarde)</small></h2></div>
-        <div id="tcContas">${contaRow()}</div>
+        <div id="tcContas">${contasIni}</div>
         <button type="button" class="forn-add-bank" data-add="conta">+ Adicionar conta bancária</button>
       </section>
       <section class="forn-card">
         <h2>Contactos</h2>
-        <div id="tcContatos">${contatoRow()}</div>
+        <div id="tcContatos">${contatosIni}</div>
         <button type="button" class="forn-add-bank" data-add="contato">+ Adicionar contacto</button>
       </section>
       <div class="forn-actions">
         <a href="/fornecedores" class="forn-top-btn">Cancelar</a>
-        ${canManage ? '<button class="forn-submit" type="submit">Guardar terceiro</button>' : '<p class="forn-denied">Sem permissão para guardar terceiros.</p>'}
+        ${canManage ? `<button class="forn-submit" type="submit">${T ? "Guardar alterações" : "Guardar terceiro"}</button>` : '<p class="forn-denied">Sem permissão para guardar terceiros.</p>'}
       </div>
     </form>`;
 
   const form = root.querySelector("#tcForm");
+  // Mudar o tipo não apaga o que já estava escrito nas condições (nem ao desmarcar e voltar a marcar).
+  const memoria = {};
   const sincronizar = () => {
     root.querySelector(".tc-setcli").classList.toggle("hidden", !roles.has("CLIENTE"));
     root.querySelector(".tc-setforn").classList.toggle("hidden", !roles.has("FORNECEDOR"));
-    root.querySelector("#tcCond").innerHTML = secCondicoes(roles);
+    const host = root.querySelector("#tcCond");
+    host.querySelectorAll("[name]").forEach((i) => (memoria[i.name] = i.value));
+    host.innerHTML = secCondicoes(roles);
+    preencher(host, memoria);
   };
+  if (roles.size) sincronizar();
+  if (V) preencher(form, V);
   form.addEventListener("change", (e) => {
     const r = e.target.dataset?.role;
     if (r) {
@@ -191,7 +261,7 @@ async function render() {
     register: false,
     onResult: ({ ok, agt, result }) => {
       if (!ok) return;
-      if (result?.existingSupplier) toast(`Este NIF já está registado (${result.existingSupplier.name}).`, { type: "error" });
+      if (result?.existingSupplier && result.existingSupplier.id !== T?.id) toast(`Este NIF já está registado (${result.existingSupplier.name}).`, { type: "error" });
       const nome = form.querySelector("[name=name]");
       if (agt?.nome && !nome.value.trim()) nome.value = agt.nome;
       const ivaTxt = String(agt?.regimeIva || "").toLowerCase();
@@ -244,6 +314,12 @@ async function render() {
     const btn = form.querySelector("[type=submit]");
     btn.disabled = true;
     try {
+      if (T) {
+        const t = await apiRequest(`/suppliers/terceiro/${encodeURIComponent(T.id)}`, { method: "PUT", body });
+        toast(`Terceiro ${t.code || ""} — ${t.name} atualizado.`, { type: "success" });
+        window.location.href = "/fornecedores";
+        return;
+      }
       const t = await apiRequest("/suppliers/terceiro", { method: "POST", body });
       toast(`Terceiro ${t.code} — ${t.name} guardado${roles.has("CLIENTE") ? " (e registado como cliente)" : ""}.`, { type: "success" });
       await render();
