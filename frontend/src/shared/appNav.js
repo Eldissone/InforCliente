@@ -620,6 +620,67 @@ function ensureActiveLinkVisible(sidebar = document.getElementById("appPrimarySi
   }
 }
 
+/*
+ * Algumas páginas estão em mais de uma área do menu (ex.: /frota/custos está em
+ * Financeiro › Frota e abre-se também do Painel de Gestão da Frota; Seguros e
+ * Frota estão também em Financeiro › Registos). Só uma área fica marcada: a do
+ * último clique no menu; senão, a que tem o link exato desta página.
+ */
+const AREA_KEY = "appNav.area";
+
+/** O grupo de topo (área) de um link do menu. */
+function areaDoLink(link) {
+  const lateral = link.closest(".app-sidebar-group");
+  if (lateral) return lateral;
+  let g = link.closest(".app-nav-mobile-group");
+  while (g?.parentElement?.closest(".app-nav-mobile-group")) g = g.parentElement.closest(".app-nav-mobile-group");
+  return g;
+}
+const nomeDaArea = (g) => (g?.querySelector(":scope > summary")?.textContent || "").replace(/expand_more/g, "").replace(/\s+/g, " ").trim();
+
+function lerArea() {
+  try {
+    return sessionStorage.getItem(AREA_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+document.addEventListener(
+  "click",
+  (e) => {
+    const a = e.target.closest?.("#appPrimarySidebar a.app-sidebar-link, #navMenu a");
+    if (!a) return;
+    const nome = nomeDaArea(areaDoLink(a));
+    try {
+      if (nome) sessionStorage.setItem(AREA_KEY, nome);
+    } catch {
+      /* sem sessionStorage: fica a regra do link exato */
+    }
+  },
+  true
+);
+
+function umaSoArea(root) {
+  const ativos = [...root.querySelectorAll("a.is-active")];
+  const areas = [...new Set(ativos.map(areaDoLink).filter(Boolean))];
+  if (areas.length < 2) return;
+  const exato = (a) => {
+    const ap = a.getAttribute("data-active-path");
+    return ap ? locationMatchesHref(ap) : locationMatchesHref(a.getAttribute("href"));
+  };
+  const ultima = lerArea();
+  let fica = areas.filter((g) => ultima && nomeDaArea(g) === ultima);
+  if (fica.length !== 1) {
+    const comExato = areas.filter((g) => ativos.some((a) => areaDoLink(a) === g && exato(a)));
+    fica = comExato.length ? comExato : areas;
+  }
+  const escolhida = fica[fica.length - 1];
+  ativos.forEach((a) => {
+    if (areaDoLink(a) !== escolhida) a.classList.remove("is-active");
+  });
+}
+
 function setActiveState(sidebar = document.getElementById("appPrimarySidebar"), opts = {}) {
   const links = [
     ...(sidebar ? sidebar.querySelectorAll(".app-sidebar-link") : []),
@@ -628,6 +689,7 @@ function setActiveState(sidebar = document.getElementById("appPrimarySidebar"), 
   links.forEach((link) => {
     link.classList.toggle("is-active", isSidebarLinkActive(link));
   });
+  [sidebar, document.getElementById("navMenu")].filter(Boolean).forEach(umaSoArea);
   document.querySelectorAll(".app-sidebar-group, .app-sidebar-subgroup, .app-nav-mobile-group").forEach((group) => {
     const active = Boolean(group.querySelector("a.is-active"));
     group.classList.toggle("has-active-link", active);

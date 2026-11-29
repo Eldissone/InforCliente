@@ -522,9 +522,38 @@ supplierRoutes.patch(
     const id = String(req.params.id);
     const body = supplierBodySchema.partial().extend({
       active: z.boolean().optional(),
+      // «Também é cliente» (Sim/Não). Sim: liga ao cliente com o mesmo nome, ou cria-o — como ao criar o terceiro.
+      tambemCliente: z.boolean().optional(),
     }).parse(req.body);
 
-    const { bankAccounts, ...supplierData } = body;
+    const { bankAccounts, tambemCliente, ...supplierData } = body;
+    if (tambemCliente !== undefined) {
+      const atual = await prisma.supplier.findUnique({ where: { id }, select: { name: true, code: true, region: true, roles: true, clientId: true } });
+      if (!atual) return res.status(404).json({ error: "Fornecedor não encontrado." });
+      const roles = new Set(atual.roles || []);
+      if (tambemCliente) {
+        roles.add("CLIENTE");
+        if (!atual.clientId) {
+          const nome = supplierData.name || atual.name;
+          const ligados = new Set((await prisma.supplier.findMany({ where: { clientId: { not: null }, id: { not: id } }, select: { clientId: true } })).map((x) => x.clientId));
+          const iguais = await prisma.client.findMany({ where: { name: { equals: nome, mode: "insensitive" } }, select: { id: true } });
+          const livre = iguais.find((c) => !ligados.has(c.id));
+          if (livre) supplierData.clientId = livre.id;
+          else {
+            let cc = atual.code || `T-${id.slice(-6).toUpperCase()}`;
+            if (await prisma.client.findUnique({ where: { code: cc }, select: { id: true } })) cc = `${cc}-C`;
+            if (await prisma.client.findUnique({ where: { code: cc }, select: { id: true } })) cc = `${cc}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+            const novo = await prisma.client.create({ data: { code: cc, name: nome, region: atual.region || null, ltvTotal: 0, churnRisk: 0, ltvPotential: 0 } });
+            supplierData.clientId = novo.id;
+          }
+        }
+      } else {
+        roles.delete("CLIENTE");
+        supplierData.clientId = null;
+      }
+      if (!roles.size) roles.add("FORNECEDOR");
+      supplierData.roles = [...roles];
+    }
     if (supplierData.nif != null && supplierData.nif !== "") {
       supplierData.nif = normalizeNif(supplierData.nif);
       const existing = await findSupplierByNif(supplierData.nif);

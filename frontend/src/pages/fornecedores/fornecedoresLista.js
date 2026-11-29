@@ -201,6 +201,7 @@ async function loadSuppliers() {
 function handleEdit(supplierId) {
   const supplier = allSuppliers.find((s) => s.id === supplierId);
   if (!supplier) return;
+  const eCliente = Boolean(supplier.clientId) || (supplier.roles || []).includes("CLIENTE");
 
   const contentHtml = `
     <form id="editSupplierForm" class="flex flex-col gap-4 text-left">
@@ -258,6 +259,16 @@ function handleEdit(supplierId) {
         <textarea name="address" rows="2" placeholder="Localização do fornecedor"
           class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-slate-400 focus:outline-none transition-all">${escapeHtml(supplier.address || "")}</textarea>
       </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Também é cliente</label>
+        <select name="tambemCliente" data-sup-cliente
+          class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-slate-400 focus:outline-none transition-all">
+          <option value="nao"${eCliente ? "" : " selected"}>Não</option>
+          <option value="sim"${eCliente ? " selected" : ""}>Sim</option>
+        </select>
+        <p class="mt-1 text-xs text-slate-500">Sim: a empresa fica registada também como cliente (com o mesmo nome) e pode compensar faturas no Encontro de Contas.</p>
+      </div>
     </form>
   `;
 
@@ -281,6 +292,9 @@ function handleEdit(supplierId) {
       const iban = String(data.get("iban") || "").trim() || null;
       const category = String(data.get("category") || "").trim() || null;
       const address = String(data.get("address") || "").trim() || null;
+      // Só se envia quando muda (editar o resto não mexe na ligação ao cliente).
+      const querCliente = data.get("tambemCliente") === "sim";
+      const ligacao = querCliente !== eCliente ? { tambemCliente: querCliente } : {};
 
       try {
         await apiRequest(`/suppliers/${supplier.id}`, {
@@ -294,6 +308,7 @@ function handleEdit(supplierId) {
             iban,
             category,
             address,
+            ...ligacao,
           },
         });
         toast("Fornecedor atualizado com sucesso!", { type: "success" });
