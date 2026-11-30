@@ -977,7 +977,7 @@ function renderPessoal() {
 
     root.innerHTML = `
       <header class="pessoal-head">
-        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        
         <div>
           <h1>Todo o Pessoal</h1>
           <p>Pesquisar e registar novo funcionário</p>
@@ -1379,7 +1379,7 @@ function renderFolhaPonto() {
 
     root.innerHTML = `
       <header class="pessoal-head">
-        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+        
         <div>
           <h1>Todos os Registos de Ponto</h1>
           <p>Consultar e registar horas de pessoal</p>

@@ -142,7 +142,6 @@ export async function renderProdutosForm() {
     </nav>
     <header class="ps-header">
       <div>
-        <div class="ps-kick">PRODUTO / SERVIÇO</div>
         <h1 class="ps-title">${produto ? `${esc(produto.name)}` : `Novo ${nomeTipo}`}</h1>
         <p class="ps-lead">Registo e configuração do ${isService ? "serviço" : "produto"}${produto?.sku ? ` · código ${esc(produto.sku)}` : ""}.</p>
       </div>
