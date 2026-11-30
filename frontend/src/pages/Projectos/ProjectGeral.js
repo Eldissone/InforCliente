@@ -343,7 +343,15 @@ function renderRow(p, idx = 1) {
   const visual = obraStatusVisual(p.status);
   return `
     <tr data-view-project="${p.id}" title="Abrir a obra">
-      <td data-col="obra" style="white-space:normal"><b>${escapeHtml(p.name)}</b><div class="pg-ref">${numStr} · ${escapeHtml(displayReferencia(p))}</div></td>
+      <td data-col="obra" style="white-space:normal">
+        <div class="pg-obra group">
+          <div style="width:40px;height:40px;min-width:40px" class="relative shrink-0 rounded-xl bg-slate-900 flex items-center justify-center shadow-lg shadow-black/5 group-hover:bg-[#2afc8d] transition-colors duration-300">
+            <span class="material-symbols-outlined text-[#2afc8d] group-hover:text-slate-900 text-lg">${iconFor(p.name)}</span>
+            <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-black shadow-sm border-2 border-white">${numStr}</span>
+          </div>
+          <div class="min-w-0"><b>${escapeHtml(p.name)}</b><div class="pg-ref">${escapeHtml(displayReferencia(p))}</div></div>
+        </div>
+      </td>
       <td data-col="cliente" style="white-space:normal">${p.client?.name ? escapeHtml(p.client.name) : vazio}</td>
       <td data-col="contacto" style="white-space:nowrap">${p.contact ? escapeHtml(p.contact) : vazio}</td>
       <td data-col="morada" style="white-space:normal">${p.location ? escapeHtml(p.location) : vazio}</td>

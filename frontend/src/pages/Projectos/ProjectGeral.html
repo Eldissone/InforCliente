@@ -38,7 +38,10 @@
     .pg-page .pg-t tr[data-view-project]:hover td { background: #f3faf6; }
     /* Nomes de obra muito extensos: largura máxima e quebra de linha (o financeiro.css punha nowrap). */
     .pg-page .pg-t [data-col="obra"] { min-width: 16rem; max-width: 26rem; width: 26rem; }
-    .pg-page .pg-t td[data-col="obra"] > b { white-space: normal !important; overflow-wrap: anywhere; }
+    .pg-page .pg-t td[data-col="obra"] b { white-space: normal !important; overflow-wrap: anywhere; }
+    .pg-page .pg-obra { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+    .pg-page .pg-t tr[data-view-project]:hover .pg-obra > div:first-child { background: #2afc8d; }
+    .pg-page .pg-t tr[data-view-project]:hover .pg-obra > div:first-child > .material-symbols-outlined { color: #0f172a; }
     .pg-page .pg-t [data-col="cliente"] { min-width: 9rem; max-width: 14rem; }
     .pg-page .pg-t [data-col="morada"] { max-width: 12rem; }
     .pg-page .pg-ref { font-size: 12px; color: var(--pt-muted); }
