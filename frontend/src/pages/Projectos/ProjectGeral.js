@@ -159,6 +159,96 @@ function renderPagination() {
   anchor.parentNode.insertBefore(container, anchor.nextSibling);
 }
 
+// ───────────── Colunas visíveis na tabela (escolha guardada neste navegador) ─────────────
+
+const COLUMNS = [
+  ["obra", "Obra", true], // fixa: é por onde se abre a obra
+  ["cliente", "Cliente"],
+  ["contacto", "Contacto"],
+  ["morada", "Morada"],
+  ["orcamento", "Orçamento"],
+  ["progresso", "Progresso"],
+  ["estado", "Estado"],
+];
+const COLUMNS_KEY = "ProjectGeral.hiddenColumns";
+
+function hiddenColumns() {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLUMNS_KEY) || "[]");
+    return new Set(Array.isArray(v) ? v : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveHiddenColumns(set) {
+  try {
+    localStorage.setItem(COLUMNS_KEY, JSON.stringify([...set]));
+  } catch {
+    /* sem armazenamento: a escolha vale só nesta visita */
+  }
+}
+
+/** Esconde, no cabeçalho e nas linhas, as colunas que o utilizador desmarcou. */
+function applyColumnVisibility() {
+  const hidden = hiddenColumns();
+  document.querySelectorAll("#projectsTableContainer [data-col]").forEach((cell) => {
+    cell.hidden = hidden.has(cell.dataset.col);
+  });
+}
+
+function renderColumnsMenu() {
+  const menu = el("columnsMenu");
+  if (!menu) return;
+  const hidden = hiddenColumns();
+  menu.innerHTML =
+    COLUMNS.map(
+      ([key, label, fixed]) => `<label class="${fixed ? "is-fixed" : ""}">
+        <input type="checkbox" data-col-toggle="${key}" ${hidden.has(key) ? "" : "checked"} ${fixed ? "disabled" : ""}> ${escapeHtml(label)}
+      </label>`
+    ).join("") +
+    `<div class="pg-cols-f"><button type="button" data-cols-all>Mostrar todas</button><button type="button" data-cols-close>Fechar</button></div>`;
+}
+
+function initColumnPicker() {
+  const btn = el("btnColumns");
+  const menu = el("columnsMenu");
+  if (!btn || !menu) return;
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) renderColumnsMenu();
+  };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(menu.hidden);
+  });
+  menu.addEventListener("click", (e) => e.stopPropagation());
+  menu.addEventListener("change", (e) => {
+    const key = e.target?.dataset?.colToggle;
+    if (!key) return;
+    const hidden = hiddenColumns();
+    if (e.target.checked) hidden.delete(key);
+    else hidden.add(key);
+    saveHiddenColumns(hidden);
+    applyColumnVisibility();
+  });
+  menu.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cols-all]")) {
+      saveHiddenColumns(new Set());
+      applyColumnVisibility();
+      renderColumnsMenu();
+    } else if (e.target.closest("[data-cols-close]")) {
+      setOpen(false);
+    }
+  });
+  document.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setOpen(false);
+  });
+  applyColumnVisibility();
+}
+
 function renderStatusPill(projectOrStatus) {
   const status = typeof projectOrStatus === "string" ? projectOrStatus : projectOrStatus?.status;
   const visual = obraStatusVisual(status);
@@ -249,52 +339,20 @@ function renderRow(p, idx = 1) {
   const barColor = statusBarColor(p.status);
   const numStr = String(idx).padStart(2, '0');
 
+  const vazio = `<span class="fx2-mut">—</span>`;
+  const visual = obraStatusVisual(p.status);
   return `
-    <tr data-view-project="${p.id}" class="hover:bg-slate-100 transition-all duration-200 group border-b border-slate-50 last:border-0 cursor-pointer">
-      <td class="px-8 py-5">
-        <div class="flex items-center gap-4">
-          <div class="relative min-w-[40px] h-[40px] rounded-xl bg-slate-900 flex items-center justify-center shadow-lg shadow-black/5 group-hover:bg-[#2afc8d] group-hover:text-slate-900 transition-colors duration-300">
-            <span class="material-symbols-outlined text-[#2afc8d] group-hover:text-slate-900 text-lg">${iconFor(p.name)}</span>
-            <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-black shadow-sm border-2 border-white">
-              ${numStr}
-            </span>
-          </div>
-          <div class="min-w-0 max-w-[220px]">
-            <h4 class="font-bold text-slate-900 text-xs uppercase tracking-tight truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
-            <span class="mt-1 inline-block max-w-full truncate text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded" title="${escapeHtml(displayReferencia(p))}">${escapeHtml(displayReferencia(p))}</span>
-          </div>
-        </div>
-      </td>
-      <td class="px-8 py-5">
-        <span class="block max-w-[160px] truncate text-xs font-bold text-slate-700" title="${escapeHtml(p.client?.name || "-")}">${escapeHtml(p.client?.name || "-")}</span>
-      </td>
-      <td class="px-8 py-5 min-w-[200px]">
-        <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(p.contact || "-")}</span>
-      </td>
-      <td class="px-8 py-5">
-        <div class="max-w-[150px] truncate text-[11px] text-slate-500 font-medium" title="${escapeHtml(p.location)}">${escapeHtml(p.location || "-")}</div>
-      </td>
-      <td class="px-8 py-5 text-right min-w-[200px] font-black text-xs text-slate-900">
-        ${formatCurrency(p.budgetTotal || 0, p.currency)}
-      </td>
-      <td class="px-8 py-5 min-w-[140px]">
-        <div class="flex items-center gap-3">
-          <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div class="h-full ${barColor} transition-all duration-1000" style="width: ${progress}%;"></div>
-          </div>
-          <span class="text-[10px] font-black text-slate-900">${progress}%</span>
-        </div>
-      </td>
-      <td class="px-8 py-5 min-w-[200px] text-center">${renderStatusPill(p)}</td>
-      <td class="px-8 py-5 text-right">
-        <div class="flex items-center justify-end gap-1">
-          <button data-edit-project="${p.id}" class="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-900 transition-all">
-            <span class="material-symbols-outlined text-lg">edit</span>
-          </button>
-          <button data-delete-project="${p.id}" data-name="${escapeHtml(p.name)}" class="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-all">
-            <span class="material-symbols-outlined text-lg">delete</span>
-          </button>
-        </div>
+    <tr data-view-project="${p.id}" title="Abrir a obra">
+      <td data-col="obra" style="white-space:normal"><b>${escapeHtml(p.name)}</b><div class="pg-ref">${numStr} · ${escapeHtml(displayReferencia(p))}</div></td>
+      <td data-col="cliente" style="white-space:normal">${p.client?.name ? escapeHtml(p.client.name) : vazio}</td>
+      <td data-col="contacto" style="white-space:nowrap">${p.contact ? escapeHtml(p.contact) : vazio}</td>
+      <td data-col="morada" style="white-space:normal">${p.location ? escapeHtml(p.location) : vazio}</td>
+      <td data-col="orcamento" class="r"><b>${formatCurrency(p.budgetTotal || 0, p.currency)}</b></td>
+      <td data-col="progresso"><div class="pg-bar"><div><div class="${barColor}" style="width:${progress}%"></div></div><span>${progress}%</span></div></td>
+      <td data-col="estado"><span class="pg-pill ${visual.pill}"><i class="${visual.dot}"></i>${escapeHtml(obraEstadoLabel(p))}</span></td>
+      <td class="r" style="white-space:nowrap">
+        <button type="button" data-edit-project="${p.id}" class="pl-ico" title="Editar obra"><span class="material-symbols-outlined">edit</span></button>
+        <button type="button" data-delete-project="${p.id}" data-name="${escapeHtml(p.name)}" class="pl-ico is-danger" title="Eliminar obra"><span class="material-symbols-outlined">delete</span></button>
       </td>
     </tr>
   `;
@@ -408,11 +466,13 @@ async function load() {
 
   const data = await apiRequest(`/projects?${qs.toString()}`);
   state.total = data.total || 0;
+  const countEl = el("projectsCount");
+  if (countEl) countEl.textContent = `${state.total} obra${state.total === 1 ? "" : "s"}`;
 
   if (!data.items?.length) {
     const emptyMsg = `Nenhuma obra encontrada.`;
     if (isGrid) grid.innerHTML = `<div class="col-span-full p-20 text-center text-slate-400 font-bold">${emptyMsg}</div>`;
-    else tbody.innerHTML = `<tr><td class="px-8 py-10 text-center text-slate-400 font-bold" colspan="8">${emptyMsg}</td></tr>`;
+    else tbody.innerHTML = `<tr><td colspan="8"><div class="finance-empty">${emptyMsg}</div></td></tr>`;
     return;
   }
 
@@ -421,7 +481,7 @@ async function load() {
   const sel = el("projectsRegion");
   if (sel && sel.options.length <= 1) {
     const cur = state.region;
-    sel.innerHTML = `<option value="">Todas</option>` + regions.map((r) => `<option value="${r}">${r}</option>`).join("");
+    sel.innerHTML = `<option value="">Todas as regiões</option>` + regions.map((r) => `<option value="${r}">${r}</option>`).join("");
     sel.value = cur;
   }
 
@@ -429,6 +489,7 @@ async function load() {
     grid.innerHTML = data.items.map((p, i) => renderGridItem(p, (state.page - 1) * state.pageSize + i + 1)).join("");
   } else {
     tbody.innerHTML = data.items.map((p, i) => renderRow(p, (state.page - 1) * state.pageSize + i + 1)).join("");
+    applyColumnVisibility();
   }
 
   renderPagination();
@@ -543,6 +604,9 @@ function wireFilters() {
     localStorage.setItem("ProjectGeral.view", "list");
     load();
   });
+
+  // Escolha das colunas da tabela
+  initColumnPicker();
 }
 
 function wireActions() {
