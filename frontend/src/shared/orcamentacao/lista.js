@@ -24,15 +24,17 @@ function desenhar() {
   const L = base.filter((b) => !S.est || b.status === S.est);
   const ed = can("comercial", "edit");
   el.innerHTML = `
-    <div class="t3-bar">
-      ${ed ? '<button type="button" class="finance-btn finance-btn--primary" data-orb="novo">+ Novo Orçamento</button>' : ""}
-    </div>
+   
     <p class="fx2-mut t3-small">Todos os orçamentos, adjudicados ou não. Clique num orçamento para o abrir. Quando o cliente adjudica, a obra nasce a partir do orçamento (Estado e Adjudicação).</p>
     <div class="t3-bar">
       <input type="search" class="finance-input orc-q" data-orbq placeholder="Procurar orçamento…" value="${esc(S.q)}">
       <span class="orc-chips">${[["", "Todos"], ...ESTADOS.map((e) => [e, e])]
         .map(([k, l]) => `<button type="button" class="${S.est === k ? "on" : ""}" data-orbe="${esc(k)}">${esc(l)} (${base.filter((b) => !k || b.status === k).length})</button>`)
         .join("")}</span>
+    </div>
+
+     <div class="t3-bar">
+      ${ed ? '<button type="button" class="finance-btn finance-btn--primary" data-orb="novo">+ Novo Orçamento</button>' : ""}
     </div>
     <section class="t3-sec t3-flush"><div class="fx2-tw"><table class="fx2-t orc-lista">
       <thead><tr><th>Orçamento</th><th>Designação</th><th>Cliente</th><th class="r">Custo (AOA)</th><th class="r">Venda</th><th class="r">Venda (AOA)</th><th class="r">Margem</th><th>Estado</th></tr></thead>

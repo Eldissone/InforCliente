@@ -978,8 +978,8 @@ function renderPessoal() {
     root.innerHTML = `
       <header class="pessoal-head">
         <div>
-          <h1>Todo o Pessoal</h1>
-          <p>Pesquisar e registar novo funcionário</p>
+          <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Todo o Pessoal</h1>
+          <p class="text-slate-500 font-medium max-w-3xl text-sm">Pesquisar e registar novo funcionário</p>
         </div>
       </header>
       <section class="pessoal-toolbar">
@@ -1380,8 +1380,8 @@ function renderFolhaPonto() {
       <header class="pessoal-head">
         
         <div>
-          <h1>Todos os Registos de Ponto</h1>
-          <p>Consultar e registar horas de pessoal</p>
+          <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Todos os Registos de Ponto</h1>
+          <p class="text-slate-500 font-medium max-w-3xl text-sm">Consultar e registar horas de pessoal</p>
         </div>
       </header>
       <section class="pessoal-toolbar">
