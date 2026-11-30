@@ -3285,3 +3285,60 @@ a.fx2-k:hover { background: #f8fafc; }
 .enc-form small { font-weight: 400; color: #64748b; }
 .enc-err { color: #b42318; font-size: 12px; min-height: 1.2em; margin-top: 8px; }
 @media (max-width: 640px) { .enc-form { grid-template-columns: 1fr; } .enc-ck { grid-template-columns: 20px minmax(0, 1fr) 90px; } .enc-ck small { display: none; } }
+
+/* ─── T6 Alocação de Cartões (como o V.faloc do protótipo) ───────────────── */
+.t6-tabs { margin: 0 0 10px; }
+.t6-flt { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 10px; }
+.t6-flt label, .t6-hh label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--pt-muted, #667085); }
+.t6-hh label { flex-direction: row; align-items: center; gap: 6px; }
+.t6-flt .finance-input, .t6-hh .finance-input { height: 2.25rem; width: auto; }
+.t6-flt input[type="search"] { width: 15rem; }
+.t6-cnt { align-self: center; }
+.t6-blk { padding: 0 !important; overflow: hidden; }
+.t6-blk .fx2-tw { border: 0; border-radius: 0; }
+.t6-t { table-layout: fixed; }
+.t6-t td { vertical-align: middle; }
+.t6-t td:first-child { min-width: 0; }
+.t6-t .c { text-align: center; }
+.t6-r { cursor: pointer; }
+.t6-r:hover td { background: #f3faf6; }
+.t6-venc { color: var(--pt-bad, #c2352b); }
+.t6-ext { font-size: 11.5px; color: var(--pt-bad, #c2352b); }
+.t6-vazio { margin: 0; padding: 14px; }
+.t6-hh { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px 6px; }
+.t6-hh h3 { margin: 0; }
+.t6-sp { flex: 1; }
+
+/* Painel lateral «Alocação de Cartão / Conta» */
+.t6d-ov { position: fixed; inset: 0; z-index: 9997; background: rgba(15, 23, 42, 0.35); opacity: 0; transition: opacity 0.2s; }
+.t6d-ov.open { opacity: 1; }
+.t6d {
+  position: fixed; top: 0; right: 0; z-index: 9998; display: flex; flex-direction: column; gap: 14px;
+  width: min(1360px, 72vw); height: 100%; overflow-y: auto; padding: 22px 22px 18px;
+  background: var(--pt-bg, #f6f7f9); box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+  transform: translateX(100%); transition: transform 0.25s ease-out;
+}
+.t6d.open { transform: none; }
+.t6d-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.t6d-k { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: var(--pt-brand, #168a5a); }
+.t6d-h h2 { margin: 2px 0 4px; font-size: 1.5rem; font-weight: 600; color: var(--pt-fg, #1f2937); }
+.t6d-h p { margin: 0; font-size: 13px; color: var(--pt-muted, #667085); }
+.t6d-x { flex-shrink: 0; height: 2.25rem; padding: 0 14px; border: 1px solid var(--pt-line-in, #d5dbe3); border-radius: 6px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.t6d-x:hover { border-color: var(--pt-accent, #1f5fd1); }
+.t6d-sec { padding: 16px 18px; }
+.t6d-sec .fxg { gap: 14px 16px; align-items: start; }
+.t6d-sec label[hidden] { display: none; }
+.t6d-sec label > span { font-size: 13px; color: var(--pt-fg, #1f2937); }
+.t6d-sec .finance-input { height: 2.25rem; border-left: 3px solid #e9c46a; }
+.t6d-sec small { font-size: 11px; color: var(--pt-muted, #667085); }
+.t6d-rq { color: var(--pt-bad, #c2352b); }
+.t6d-good { color: var(--pt-good, #1d8a55) !important; }
+.t6d-bad { color: var(--pt-bad, #c2352b) !important; }
+.t6d-ft { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--pt-line, #e3e7ec); }
+.t6d-st { margin-right: auto; font-size: 12px; color: var(--pt-warn, #a86800); }
+.t6d .t6d-ft .finance-btn.t6d-del { border-color: var(--pt-bad, #c2352b) !important; background: var(--pt-bad, #c2352b) !important; color: #fff !important; }
+.t6d .t6d-ft .finance-btn.t6d-ok { border-color: var(--pt-brand, #168a5a) !important; background: var(--pt-brand, #168a5a) !important; color: #fff !important; }
+@media (max-width: 900px) {
+  .t6d { width: 100%; }
+  .t6d-sec .fxg { grid-template-columns: 1fr 1fr; }
+}

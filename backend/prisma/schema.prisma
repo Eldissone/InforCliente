@@ -1332,6 +1332,8 @@ model CardAllocation {
   cardId      String
   responsible String
   projectId   String?
+  /// Onde está o cartão quando não está numa obra (ex.: «SNG - R. Sul», «Viagem ao Cunene»)
+  location    String?
   startDate   DateTime
   endDate     DateTime?
   /// Estado em que o cartão foi devolvido: BOM ou ESTRAGADO

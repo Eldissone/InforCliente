@@ -3747,11 +3747,14 @@ financeRoutes.post(
         cardId: z.string().min(1),
         responsavel: z.string().trim().min(2).max(120),
         obraId: z.string().nullable().optional(),
+        local: z.string().trim().max(200).nullable().optional(),
         inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
         notas: z.string().max(500).nullable().optional(),
         autoClose: z.boolean().optional().default(true),
       })
       .parse(req.body);
+    if (b.fim && b.fim < b.inicio) return res.status(400).json({ error: "DATA", errors: ["A devolução não pode ser antes da entrega."] });
     const abertas = await prisma.cardAllocation.findMany({ where: { cardId: b.cardId, endDate: null } });
     if (abertas.length && b.autoClose === false) {
       const v = CARDS.podeAlocar(abertas, b.cardId);
@@ -3770,16 +3773,76 @@ financeRoutes.post(
           cardId: b.cardId,
           responsible: b.responsavel,
           projectId: b.obraId || null,
+          // A localização só conta quando o cartão não está numa obra.
+          location: b.obraId ? null : b.local || null,
           startDate,
+          endDate: b.fim ? new Date(`${b.fim}T00:00:00Z`) : null,
+          returnState: b.fim ? "BOM" : null,
           notes: b.notas || null,
           createdBy: req.user?.name || req.user?.email || null,
         },
       });
-      // O responsável do cartão passa a ser o da alocação.
-      await tx.pettyCashCard.update({ where: { id: b.cardId }, data: { responsibleName: b.responsavel } });
+      // O responsável do cartão passa a ser o da alocação (se ainda estiver com a pessoa).
+      if (!b.fim) await tx.pettyCashCard.update({ where: { id: b.cardId }, data: { responsibleName: b.responsavel } });
       return a;
     });
     return res.status(201).json({ item });
+  })
+);
+
+/** T6 › editar uma alocação (o painel «Alocação de Cartão / Conta» do protótipo). */
+financeRoutes.patch(
+  "/card-allocations/:id",
+  edit,
+  asyncHandler(async (req, res) => {
+    const b = z
+      .object({
+        cardId: z.string().min(1).optional(),
+        responsavel: z.string().trim().min(2).max(120).optional(),
+        obraId: z.string().nullable().optional(),
+        local: z.string().trim().max(200).nullable().optional(),
+        inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+        notas: z.string().max(500).nullable().optional(),
+      })
+      .parse(req.body);
+    const a = await prisma.cardAllocation.findUnique({ where: { id: String(req.params.id) } });
+    if (!a) return res.status(404).json({ error: "NOT_FOUND" });
+
+    const ini = b.inicio ?? a.startDate.toISOString().slice(0, 10);
+    const fim = b.fim !== undefined ? b.fim : a.endDate ? a.endDate.toISOString().slice(0, 10) : null;
+    if (fim && fim < ini) return res.status(400).json({ error: "DATA", errors: ["A devolução não pode ser antes da entrega."] });
+
+    const cardId = b.cardId ?? a.cardId;
+    const projectId = b.obraId !== undefined ? b.obraId || null : a.projectId;
+    const responsible = b.responsavel ?? a.responsible;
+
+    // Uma alocação aberta não pode ficar em cima de outra aberta no mesmo cartão.
+    if (!fim) {
+      const outra = await prisma.cardAllocation.findFirst({ where: { cardId, endDate: null, NOT: { id: a.id } } });
+      if (outra) return res.status(409).json({ error: "CARTAO_ENTREGUE", errors: [`Este cartão já está com ${outra.responsible}. Registe primeiro a devolução.`] });
+    }
+
+    const item = await prisma.$transaction(async (tx) => {
+      const up = await tx.cardAllocation.update({
+        where: { id: a.id },
+        data: {
+          cardId,
+          responsible,
+          projectId,
+          location: projectId ? null : b.local !== undefined ? b.local || null : a.location,
+          startDate: new Date(`${ini}T00:00:00Z`),
+          endDate: fim ? new Date(`${fim}T00:00:00Z`) : null,
+          returnState: fim ? a.returnState || "BOM" : null,
+          notes: b.notas !== undefined ? b.notas || null : a.notes,
+        },
+      });
+      // O responsável do cartão acompanha a alocação aberta.
+      if (!a.endDate) await tx.pettyCashCard.updateMany({ where: { id: a.cardId, responsibleName: a.responsible }, data: { responsibleName: null } });
+      if (!fim) await tx.pettyCashCard.update({ where: { id: cardId }, data: { responsibleName: responsible } });
+      return up;
+    });
+    return res.json({ item });
   })
 );
 
