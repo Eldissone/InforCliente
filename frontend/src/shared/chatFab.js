@@ -96,7 +96,7 @@ function isMineMessage(m) {
   return m.sender?.id === me || m.senderId === me;
 }
 
-const AI_AVATAR = `<span class="w-8 h-8 rounded-xl" style="display:flex;align-items:center;justify-content:center;background:#0f172a;color:#2afc8d" aria-label="Assistente IA"><span class="material-symbols-outlined" style="font-size:18px">auto_awesome</span></span>`;
+const AI_AVATAR = `<span class="w-8 h-8 rounded-xl" style="display:flex;align-items:center;justify-content:center;background:#0f172a;color:#2afc8d" aria-label="Assistente IA"><span class="material-symbols-outlined" style="font-size:17px">auto_awesome</span></span>`;
 
 function receiptLabel(status) {
   if (status === "READ") return "Lida";
@@ -400,9 +400,9 @@ function renderConversationList() {
       let previewHTML = escapeHtml(c.lastMessage?.body || "");
       if (!previewHTML && c.lastMessage?.attachments?.length > 0) {
         const mime = c.lastMessage.attachments[0].mimeType || "";
-        if (mime.startsWith('image/')) previewHTML = `<span class="material-symbols-outlined text-[14px] align-text-bottom mr-0.5">image</span> Imagem`;
-        else if (mime.startsWith('audio/')) previewHTML = `<span class="material-symbols-outlined text-[14px] align-text-bottom mr-0.5">mic</span> Áudio`;
-        else previewHTML = `<span class="material-symbols-outlined text-[14px] align-text-bottom mr-0.5">attach_file</span> Anexo`;
+        if (mime.startsWith('image/')) previewHTML = `<span class="material-symbols-outlined text-[13px] align-text-bottom mr-0.5">image</span> Imagem`;
+        else if (mime.startsWith('audio/')) previewHTML = `<span class="material-symbols-outlined text-[13px] align-text-bottom mr-0.5">mic</span> Áudio`;
+        else previewHTML = `<span class="material-symbols-outlined text-[13px] align-text-bottom mr-0.5">attach_file</span> Anexo`;
       }
       previewHTML = previewHTML || (c.lastMessage ? "Nova mensagem" : "Sem mensagens");
 
@@ -585,11 +585,11 @@ function openImageLightbox(url, fileName) {
       <div class="flex items-center gap-3">
         <a href="${url}" download="${escapeHtml(fileName || 'imagem')}" target="_blank"
           class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-all backdrop-blur-sm border border-white/10">
-          <span class="material-symbols-outlined text-[16px]">download</span> Guardar
+          <span class="material-symbols-outlined text-[15px]">download</span> Guardar
         </a>
         <button type="button" id="chatLightboxClose"
           class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-all backdrop-blur-sm border border-white/10">
-          <span class="material-symbols-outlined text-[16px]">close</span> Fechar
+          <span class="material-symbols-outlined text-[15px]">close</span> Fechar
         </button>
       </div>
     </div>
@@ -837,7 +837,7 @@ function handleIncomingAlert(payload) {
 }
 
 const SOUND_MENU_STYLE =
-  "position:absolute;top:60px;right:12px;width:260px;max-height:calc(100% - 72px);overflow-y:auto;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.18);padding:12px;z-index:5;font-size:13px;";
+  "position:absolute;top:60px;right:12px;width:260px;max-height:calc(100% - 72px);overflow-y:auto;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.18);padding:12px;z-index:5;font-size:12px;";
 
 function syncSoundToggleIcon() {
   const icon = el("globalChatSoundIcon");

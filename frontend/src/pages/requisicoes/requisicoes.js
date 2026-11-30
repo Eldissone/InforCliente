@@ -168,7 +168,7 @@ function drawDoc() {
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">${esc(r.number)}</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">
+        <h2 class="cm-panel-title" style="font-size:1rem">
           ${esc(r.project ? `${r.project.code} · ${r.project.name}` : r.department || "Pedido da sede")}
         </h2>
         <p class="cm-lead" style="margin-top:.25rem">
@@ -245,7 +245,7 @@ function drawDoc() {
 
     <section class="cm-panel" style="padding:0;border:0">
       <h3 class="cm-panel-title">Histórico</h3>
-      <ul class="cm-check" style="font-size:.8125rem">
+      <ul class="cm-check" style="font-size:0.75rem">
         ${
           r.history.length
             ? r.history
@@ -339,7 +339,7 @@ function openDeliver() {
     `<div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">${esc(r.number)}</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Entregar do stock</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Entregar do stock</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           O material sai do armazém de origem ao custo médio desse armazém. Se for para o armazém
           da obra continua a ser stock; só a baixa na obra é que passa a custo.
@@ -348,13 +348,13 @@ function openDeliver() {
       <button class="cm-chip" type="button" data-dx="back">Voltar</button>
     </div>
     <div class="cm-wizard-grid">
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Sai do armazém</span>
         <select class="cell-list" id="dvSource">
           ${whs.map((w) => `<option value="${esc(w.id)}"${r.sourceWarehouse?.id === w.id ? " selected" : ""}>${esc(w.name)}</option>`).join("")}
         </select>
       </label>
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Vai para</span>
         <select class="cell-list" id="dvTarget">
           <option value="">— consumo direto (passa logo a custo) —</option>
@@ -379,7 +379,7 @@ function openDeliver() {
         })
         .join("")}</tbody>
     </table></div>
-    <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);margin-top:.75rem">
+    <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);margin-top:.75rem">
       <span>Observações da entrega</span><input class="cell-manual" id="dvNotes">
     </label>
     <div class="cm-head-actions" style="margin-top:1rem;justify-content:flex-end">
@@ -430,7 +430,7 @@ function drawNew() {
     `<div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">Nova requisição</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Pedir material</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Pedir material</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Diga o que precisa e para onde. O armazém entrega do stock que tem; o que não houver
           segue para compra, sem precisar de outro pedido.
@@ -439,7 +439,7 @@ function drawNew() {
       <button class="cm-chip" type="button" data-nx="close">Cancelar</button>
     </div>
     <div class="cm-wizard-grid">
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Para que obra</span>
         <select class="cell-list" data-nf="projectId">
           <option value="">— um departamento da sede —</option>
@@ -449,35 +449,35 @@ function drawNew() {
       ${
         D.projectId
           ? ""
-          : `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+          : `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
                <span>Departamento <b style="color:var(--cm-bad-fg)">*</b></span>
                <input class="cell-manual" data-nf="department" value="${esc(D.department)}" placeholder="Ex.: Logística, Administrativo">
              </label>`
       }
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Categoria de custo</span>
         <select class="cell-list" data-nf="costCategory">
           ${(S.meta.costCategories || []).map(([k, l]) => `<option value="${k}"${D.costCategory === k ? " selected" : ""}>${esc(l)}</option>`).join("")}
         </select>
       </label>
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Preciso até</span>
         <input class="cell-manual" type="date" data-nf="neededBy" value="${esc(D.neededBy)}">
       </label>
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Pedir a que armazém</span>
         <select class="cell-list" data-nf="sourceWarehouseId">
           <option value="">— o armazém decide —</option>
           ${whs.map((w) => `<option value="${esc(w.id)}"${D.sourceWarehouseId === w.id ? " selected" : ""}>${esc(w.name)}</option>`).join("")}
         </select>
       </label>
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);grid-column:span 2">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span 2">
         <span>Para quê (justificação)</span>
         <input class="cell-manual" data-nf="justification" value="${esc(D.justification)}" placeholder="Ex.: rede BT do bairro das Acácias">
       </label>
     </div>
 
-    <h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">O que precisa</h4>
+    <h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">O que precisa</h4>
     <div class="cm-table-wrap"><table class="cm-table">
       <thead><tr><th>Material ou serviço</th><th>Un.</th><th class="num">Quantidade</th><th>Obs.</th><th></th></tr></thead>
       <tbody>${D.items
@@ -568,7 +568,7 @@ function drawWarehouse() {
     `<div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">${esc(W.warehouse.project ? W.warehouse.project.code : "Armazém")}</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">${esc(W.warehouse.name)}</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">${esc(W.warehouse.name)}</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Material que está aqui. Ao <b>dar baixa</b>, o material é consumido e passa a custo da obra.
           No fim, devolva ao armazém geral o que sobrou; perdas e roubos registam-se com o motivo.
@@ -620,7 +620,7 @@ function drawWarehouse() {
 
     ${
       W.movements.length
-        ? `<h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">Últimos movimentos</h4>
+        ? `<h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">Últimos movimentos</h4>
            <div class="cm-table-wrap"><table class="cm-table">
              <thead><tr><th>Quando</th><th>Movimento</th><th>Material</th><th class="num">Qtd.</th>
                <th class="num">Custo unit.</th><th class="num">Valor</th><th>Nota</th></tr></thead>

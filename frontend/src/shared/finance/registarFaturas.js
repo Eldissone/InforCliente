@@ -333,7 +333,7 @@ function renderFiltros2() {
       <button type="button" class="finance-btn finance-btn--sm${f.until === hoje ? " is-on" : ""}" data-ate="hoje">Hoje</button>
       <button type="button" class="finance-btn finance-btn--sm${f.until === fimMes ? " is-on" : ""}" data-ate="fim">Fim do mês</button>
       <input id="invAte" class="finance-input" type="date" value="${esc(f.until || "")}">
-      ${f.until ? `<button type="button" class="finance-btn finance-btn--sm" data-ate="" title="Sem limite"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>` : ""}
+      ${f.until ? `<button type="button" class="finance-btn finance-btn--sm" data-ate="" title="Sem limite"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>` : ""}
     </span>`;
 }
 
@@ -779,15 +779,15 @@ function renderTable() {
                 ? `${
                     falta > 0.5
                       ? `<button type="button" class="fin-icon-btn fin-icon-btn--emerald" title="Registar recebimento" data-action="receipt">
-                           <span class="material-symbols-outlined" style="font-size:16px">payments</span>
+                           <span class="material-symbols-outlined" style="font-size:15px">payments</span>
                          </button>`
                       : ""
                   }
                    <button type="button" class="fin-icon-btn fin-icon-btn--blue" title="Editar" data-action="edit">
-                     <span class="material-symbols-outlined" style="font-size:16px">edit</span>
+                     <span class="material-symbols-outlined" style="font-size:15px">edit</span>
                    </button>
                    <button type="button" class="fin-icon-btn fin-icon-btn--red" title="Eliminar" data-action="delete">
-                     <span class="material-symbols-outlined" style="font-size:16px">delete</span>
+                     <span class="material-symbols-outlined" style="font-size:15px">delete</span>
                    </button>`
                 : ""
             }
@@ -1262,10 +1262,10 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
                 <span class="t3-small"><b>Recebimento:</b></span>
                 <div class="finance-choice-grid" id="rcv_choice" style="display:flex;gap:8px;flex:1">
                   <button type="button" class="finance-choice active" data-mode="aberto" style="padding:6px 10px">
-                    <span><span class="finance-choice-title" style="font-size:12.5px">Fica em aberto</span></span>
+                    <span><span class="finance-choice-title" style="font-size:12px">Fica em aberto</span></span>
                   </button>
                   <button type="button" class="finance-choice" data-mode="recebido" style="padding:6px 10px">
-                    <span><span class="finance-choice-title" style="font-size:12.5px">Já recebi do cliente</span></span>
+                    <span><span class="finance-choice-title" style="font-size:12px">Já recebi do cliente</span></span>
                   </button>
                 </div>
                 <span class="t3-small fx2-mut">Recebido: <b id="rcv_sum_received">—</b> · Falta: <b id="rcv_sum_missing">—</b></span>
@@ -1678,7 +1678,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
           if (picked && aiReady) {
             void runScan();
           } else if (picked) {
-            setScanState("ready", `<span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">attach_file</span> Ficheiro selecionado (${esc(picked.name)}). Preencha os valores e clique em Gravar.`);
+            setScanState("ready", `<span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">attach_file</span> Ficheiro selecionado (${esc(picked.name)}). Preencha os valores e clique em Gravar.`);
           }
         });
       }

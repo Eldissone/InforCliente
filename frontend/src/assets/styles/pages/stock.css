@@ -114,13 +114,13 @@ body[data-shell="figma"] main {
 
 body[data-shell="figma"] main > header h1 {
   color: #272525;
-  font-size: 28px;
+  font-size: 26.5px;
   font-weight: 800;
   letter-spacing: 0;
 }
 
 body[data-shell="figma"] main > header nav {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -136,7 +136,7 @@ body[data-shell="figma"] main .tab-btn {
   padding-top: 0;
   padding-bottom: 0;
   color: #777;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -151,7 +151,7 @@ body[data-shell="figma"] #modalContainer button[class*="2afc8d"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -180,7 +180,7 @@ body[data-shell="figma"] #modalContainer select {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -195,10 +195,10 @@ body.lg-proto .lg-page .finance-page-header { align-items: flex-end; margin-bott
 body.lg-proto .lg-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 2.25rem; padding: 0 12px;
   border: 1px solid var(--pt-line-in); border-radius: 6px; background: #fff;
-  font: inherit; font-size: 13px; font-weight: 600; color: var(--pt-fg); white-space: nowrap; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--pt-fg); white-space: nowrap; cursor: pointer;
 }
 body.lg-proto .lg-btn:hover { border-color: var(--pt-accent); }
-body.lg-proto .lg-btn .material-symbols-outlined { font-size: 17px; }
+body.lg-proto .lg-btn .material-symbols-outlined { font-size: 16px; }
 body.lg-proto .lg-btn--pri { border-color: var(--pt-brand); background: var(--pt-brand); color: #fff; }
 body.lg-proto .lg-btn--pri:hover { background: var(--pt-brand2); border-color: var(--pt-brand2); }
 
@@ -207,10 +207,10 @@ body.lg-proto .lg-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 1
 body.lg-proto main .lg-tabs .tab-btn {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
   height: auto; padding: 6px 12px; border: 1px solid var(--pt-line); border-radius: 6px;
-  background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--pt-fg); cursor: pointer;
+  background: #fff; font: inherit; font-size: 12px; font-weight: 500; color: var(--pt-fg); cursor: pointer;
 }
 body.lg-proto main .lg-tabs .tab-btn:hover { border-color: var(--pt-accent); }
-body.lg-proto main .lg-tabs .tab-btn .material-symbols-outlined { font-size: 17px; color: var(--pt-muted); }
+body.lg-proto main .lg-tabs .tab-btn .material-symbols-outlined { font-size: 16px; color: var(--pt-muted); }
 body.lg-proto main .lg-tabs .tab-btn.tab-active {
   border-color: var(--pt-brand); background: var(--pt-brand); color: #fff; font-weight: 600;
 }
@@ -228,7 +228,7 @@ body.lg-proto #tabContent .bg-white { border-color: var(--pt-line) !important; }
 body.lg-proto #tabContent :is(h2, h3) {
   font-family: var(--pt-display) !important; font-weight: 600 !important; letter-spacing: 0.01em; color: var(--pt-fg);
 }
-body.lg-proto #tabContent h2 { font-size: 1.25rem !important; }
+body.lg-proto #tabContent h2 { font-size: 1.1875rem !important; }
 body.lg-proto #tabContent table th {
   font-family: var(--pt-body); font-size: 11px !important; font-weight: 600 !important;
   letter-spacing: 0.04em !important; color: var(--pt-muted) !important; background: var(--pt-surface2);
@@ -236,17 +236,17 @@ body.lg-proto #tabContent table th {
 body.lg-proto #tabContent button.bg-slate-900:not(.w-10),
 body.lg-proto #tabContent button[class*="2afc8d"] {
   height: 2.25rem; border-radius: 6px !important; background: var(--pt-brand) !important; color: #fff !important;
-  font-size: 13px; font-weight: 600; box-shadow: none !important;
+  font-size: 12px; font-weight: 600; box-shadow: none !important;
 }
 body.lg-proto #tabContent input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 body.lg-proto #tabContent select {
-  height: 2.25rem; border: 1px solid var(--pt-line-in); border-radius: 6px !important; font-size: 13px;
+  height: 2.25rem; border: 1px solid var(--pt-line-in); border-radius: 6px !important; font-size: 12px;
 }
 
 /* Pedidos de Obra pendentes (renderRequests) */
 body.lg-proto .lg-sec-h { margin: 0 0 10px; }
 body.lg-proto .lg-sec-h h3 {
-  margin: 0; font-family: var(--pt-display); font-size: 13px !important; font-weight: 600;
+  margin: 0; font-family: var(--pt-display); font-size: 12px !important; font-weight: 600;
   letter-spacing: 0.04em; text-transform: uppercase; color: var(--pt-muted2) !important;
 }
 body.lg-proto .lg-pedido {
@@ -255,22 +255,22 @@ body.lg-proto .lg-pedido {
   border-radius: 8px; background: var(--pt-surface);
 }
 body.lg-proto .lg-pedido-main { flex: 1 1 32rem; min-width: 0; }
-body.lg-proto .lg-pedido-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12.5px; color: var(--pt-muted); }
+body.lg-proto .lg-pedido-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; color: var(--pt-muted); }
 body.lg-proto .lg-pedido-meta b { color: var(--pt-fg); }
-body.lg-proto .lg-pedido-t { margin: 0; font-size: 15px; font-weight: 600; color: var(--pt-fg); }
+body.lg-proto .lg-pedido-t { margin: 0; font-size: 14px; font-weight: 600; color: var(--pt-fg); }
 body.lg-proto .lg-itens { margin-top: 8px; }
 body.lg-proto .lg-itens-h { margin: 6px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pt-muted); }
 body.lg-proto .lg-itens-l { display: flex; flex-wrap: wrap; gap: 6px; }
 body.lg-proto .lg-itens-l > * { border-radius: 6px !important; }body.lg-proto .lg-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px;
-  border: 1px solid var(--pt-line); border-radius: 6px; background: var(--pt-surface2); font-size: 12.5px;
+  border: 1px solid var(--pt-line); border-radius: 6px; background: var(--pt-surface2); font-size: 12px;
 }
 body.lg-proto .lg-chip b { font-weight: 600; color: var(--pt-brand); white-space: nowrap; }
 /* Os botões do cabeçalho tinham regras antigas com !important (#btnNewExtra, #btnNewEntry, #btnTransfer). */
 body.lg-proto main .finance-page-actions .lg-btn {
   height: 2.25rem !important; padding: 0 12px !important; border: 1px solid var(--pt-line-in) !important;
   border-radius: 6px !important; background: #fff !important; color: var(--pt-fg) !important;
-  box-shadow: none !important; font-size: 13px !important; font-weight: 600 !important; transform: none !important;
+  box-shadow: none !important; font-size: 12px !important; font-weight: 600 !important; transform: none !important;
 }
 body.lg-proto main .finance-page-actions .lg-btn:hover { border-color: var(--pt-accent) !important; }
 body.lg-proto main .finance-page-actions .lg-btn--pri {

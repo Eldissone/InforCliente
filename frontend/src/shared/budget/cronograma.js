@@ -921,7 +921,7 @@ window.gerarParcelasAutomaticas = function () {
       </td>
       <td class="py-2 px-2 text-center">
         <button type="button" onclick="this.closest('tr').remove()" class="w-7 h-7 rounded bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors">
-          <span class="material-symbols-outlined text-[14px]">close</span>
+          <span class="material-symbols-outlined text-[13px]">close</span>
         </button>
       </td>
     `;

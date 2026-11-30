@@ -1156,7 +1156,7 @@ function renderProgressTaskRow(t, index, isSub = false, parentGroup = null, hasC
   const indentPx = depth > 0 ? 12 + depth * 14 : 0;
   const indentStyle = depth > 0 ? `bg-slate-50/30` : "px-6";
   const indentAttr = depth > 0 ? `style="padding-left:${indentPx}px"` : "";
-  const iconSub = depth > 0 ? `<span class="material-symbols-outlined text-[16px] text-slate-300 mr-2">subdirectory_arrow_right</span>` : "";
+  const iconSub = depth > 0 ? `<span class="material-symbols-outlined text-[15px] text-slate-300 mr-2">subdirectory_arrow_right</span>` : "";
   const wbsLabel = resolveWbsCode(t, index);
   const parentClass = hasChildren ? "bg-blue-50/40 border-y border-blue-100/50 cursor-pointer select-none" : "";
   const descClass = hasChildren ? "font-black text-[#1e293b]" : "font-bold text-[#212e3e]";
@@ -6625,7 +6625,7 @@ window.viewPlanDetails = async function (planId) {
             <div class="flex flex-wrap gap-1.5 mt-1">
               ${uniqueTechnicians.length > 0 ? uniqueTechnicians.map(t => `
                 <span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-xl font-bold text-[11px] flex items-center gap-1 border border-blue-100">
-                  <span class="material-symbols-outlined text-[14px]">person</span>
+                  <span class="material-symbols-outlined text-[13px]">person</span>
                   ${escapeHtml(t.name || t.email)}
                 </span>
               `).join('') : '<span class="text-xs text-slate-400 italic">Sem técnico atribuído</span>'}

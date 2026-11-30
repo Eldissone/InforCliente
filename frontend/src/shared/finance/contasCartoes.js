@@ -469,7 +469,7 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
                     </div>`
                   : ""
               }
-              <div style="font-size:13px;margin-bottom:10px">
+              <div style="font-size:12px;margin-bottom:10px">
                 ${
                   al
                     ? `<b>${esc(al.responsible)}</b> · ${esc(obraNome(al.project))} · desde ${fmtData(al.startDate)}`
@@ -488,7 +488,7 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
           : ""
       }
 
-      <div id="ct_st" style="margin-top:10px;font-size:12.5px;min-height:18px"></div>
+      <div id="ct_st" style="margin-top:10px;font-size:12px;min-height:18px"></div>
 
       <div class="app-modal__footer" style="margin-top:12px;padding:12px 0 0;border-top:1px solid var(--pt-bdr, #e2e8f0);display:flex;align-items:center;gap:8px">
         ${

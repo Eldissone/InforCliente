@@ -24,7 +24,7 @@ export const FIN_OBRA = [
 let C = null;
 
 const head = (tag, titulo, lead, acoes = "") => `<div class="cm-head" style="margin-bottom:.5rem">
-  <div><div class="cm-head-num">${tag}</div><h2 class="cm-panel-title" style="font-size:1.0625rem">${esc(titulo)}</h2>
+  <div><div class="cm-head-num">${tag}</div><h2 class="cm-panel-title" style="font-size:1rem">${esc(titulo)}</h2>
   <p class="cm-lead" style="margin-top:.25rem">${esc(lead)}</p></div><div class="cm-head-actions">${acoes}</div></div>`;
 
 function calc() {

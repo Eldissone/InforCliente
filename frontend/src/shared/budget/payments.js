@@ -1221,7 +1221,7 @@ window.openPaymentAside = function (data, type) {
         <div class="relative w-full h-full flex flex-col items-center justify-center">
           <img src="${getAssetUrl(url)}" alt="${title}" class="w-full h-auto object-contain max-h-full rounded-lg shadow-sm border border-slate-200 cursor-pointer hover:opacity-90 transition-opacity" onclick="window.open('${getAssetUrl(url)}','_blank')">
           <button type="button" onclick="window.open('${getAssetUrl(url)}','_blank')" class="absolute top-2 right-2 w-8 h-8 bg-white/80 backdrop-blur-md border border-slate-200 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-emerald-600 transition-all shadow-sm" title="Expandir Imagem">
-            <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
           </button>
         </div>
       `;
@@ -1230,7 +1230,7 @@ window.openPaymentAside = function (data, type) {
         <div class="relative w-full h-full min-h-[300px]">
           <iframe src="${getAssetUrl(url)}" class="w-full h-full rounded-lg shadow-sm border border-slate-200"></iframe>
           <button type="button" onclick="window.open('${getAssetUrl(url)}','_blank')" class="absolute top-2 right-2 w-8 h-8 bg-white/80 backdrop-blur-md border border-slate-200 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-emerald-600 transition-all shadow-sm" title="Expandir Documento">
-            <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
           </button>
         </div>
       `;

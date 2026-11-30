@@ -97,7 +97,7 @@ function desenhar() {
                 <td class="r">${fmt(liq)}</td>
                 <td class="fx2-mut">${esc((x.parts || []).map((p) => `${p.nome} ${p.pct}%`).join(" · "))}</td>
                 <td><span class="fcal-pill fcal-pill--${d.remanescente <= 0.5 && d.pago > 0 ? "good" : "blue"}">${d.remanescente <= 0.5 && d.pago > 0 ? "Liquidado" : "Aprovado"}</span></td>
-                <td>${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-e4del="${esc(x.id)}"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>` : ""}</td>
+                <td>${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-e4del="${esc(x.id)}"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>` : ""}</td>
               </tr>`;
             })
             .join("")}</tbody></table></div>`
@@ -123,7 +123,7 @@ function desenhar() {
                 <td class="g1-acts">${
                   ed
                     ? `<button type="button" class="finance-btn finance-btn--sm" data-e4ldev="${esc(e.id)}">Devolução</button>
-                       <button type="button" class="finance-btn finance-btn--sm" data-e4ldel="${esc(e.id)}"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>`
+                       <button type="button" class="finance-btn finance-btn--sm" data-e4ldel="${esc(e.id)}"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>`
                     : ""
                 }</td>
               </tr>`;
@@ -145,7 +145,7 @@ function desenhar() {
                 <td><b>${esc(m.socio)}</b></td>
                 <td class="fx2-mut">${esc(m.descricao)}</td>
                 <td class="r${m.valor < 0 ? " fcal-in" : ""}">${fmt(Math.abs(m.valor))}</td>
-                <td>${ed && m.delAttr ? `<button type="button" class="finance-btn finance-btn--sm" ${m.delAttr}><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>` : ""}</td>
+                <td>${ed && m.delAttr ? `<button type="button" class="finance-btn finance-btn--sm" ${m.delAttr}><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>` : ""}</td>
               </tr>`
             )
             .join("")}</tbody></table></div>`

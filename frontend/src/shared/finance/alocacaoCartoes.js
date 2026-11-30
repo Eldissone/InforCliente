@@ -53,7 +53,7 @@ function desenhar() {
       { tom: estragados ? "bad" : "neu", titulo: "Devolvidos Estragados", valor: String(estragados), nota: estragados ? "verificar estado" : "nenhum estragado" },
     ])}
     <section class="t3-sec" style="margin-bottom:12px">
-      <h3 style="margin:0 0 8px;font-size:14px">Cartões Disponíveis</h3>
+      <h3 style="margin:0 0 8px;font-size:13px">Cartões Disponíveis</h3>
       ${
         livres.length
           ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${livres
@@ -111,7 +111,7 @@ function desenhar() {
           <td class="g1-acts">${
             podeEditar()
               ? `${a.endDate ? "" : `<button type="button" class="finance-btn finance-btn--sm" data-t6dev="${esc(a.id)}">Devolver</button>`}
-                 <button type="button" class="finance-btn finance-btn--sm" data-t6del="${esc(a.id)}" title="Apagar (registado por engano)"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>`
+                 <button type="button" class="finance-btn finance-btn--sm" data-t6del="${esc(a.id)}" title="Apagar (registado por engano)"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>`
               : ""
           }</td></tr>`;
       }).join("")}</tbody></table></div>`

@@ -7,7 +7,7 @@ body {
             position: relative;
             height: 48px;
             padding: 0 24px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             color: #64748b;
             transition: all 0.3s;
@@ -61,7 +61,7 @@ body {
         .sub-tab-btn {
             height: 40px;
             padding: 0 16px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
             color: #64748b;
             display: inline-flex;
@@ -131,7 +131,7 @@ body {
 
         .supplier-action-link:hover { background: #f1f5f9; color: #212e3e; }
         .supplier-action-link.is-danger:hover { background: #fef2f2; color: #dc2626; }
-        .supplier-action-link .material-symbols-outlined { font-size: 16px; }
+        .supplier-action-link .material-symbols-outlined { font-size: 15px; }
 
         .nomenclature-results {
             position: absolute;
@@ -182,7 +182,7 @@ body {
 .cot-btn {
   display: inline-flex; align-items: center; height: 28px; padding: 0 10px;
   border: 1px solid var(--pt-line-in, #d5dbe3); border-radius: 6px; background: #fff;
-  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--pt-fg, #1f2937);
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--pt-fg, #1f2937);
   white-space: nowrap; cursor: pointer;
 }
 .cot-btn:hover { border-color: var(--pt-accent, #1f5fd1); }

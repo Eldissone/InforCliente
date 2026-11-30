@@ -38,10 +38,10 @@ function injectStyles() {
     .al-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
     .al-modal{background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
     .al-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;background:#7f1d1d;color:#fff}
-    .al-head h2{font-size:17px;font-weight:700;margin:0}
+    .al-head h2{font-size:16px;font-weight:700;margin:0}
     .al-head p{font-size:12px;color:#fecaca;margin:4px 0 0}
     .al-close{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
-    .al-body{padding:16px 20px;overflow:auto;font-size:14px;color:#0f172a}
+    .al-body{padding:16px 20px;overflow:auto;font-size:13px;color:#0f172a}
     .al-item{border:1px solid #e2e8f0;border-left:4px solid #f59e0b;border-radius:12px;padding:12px 14px;margin:0 0 10px}
     .al-item.high{border-left-color:#dc2626}
     .al-item.done{opacity:.6}
@@ -49,14 +49,14 @@ function injectStyles() {
     .al-chip{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:#fef3c7;color:#92400e}
     .al-chip.high{background:#fee2e2;color:#b91c1c}
     .al-chip.kind{background:#f1f5f9;color:#475569}
-    .al-title{font-weight:700;margin:0 0 4px;font-size:14px}
-    .al-text{margin:0;color:#334155;line-height:1.45;font-size:13px}
-    .al-ai{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#f5f3ff;color:#4c1d95;font-size:13px;line-height:1.45}
+    .al-title{font-weight:700;margin:0 0 4px;font-size:13px}
+    .al-text{margin:0;color:#334155;line-height:1.45;font-size:12px}
+    .al-ai{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#f5f3ff;color:#4c1d95;font-size:12px;line-height:1.45}
     .al-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .al-btn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:10px;padding:6px 10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer;text-decoration:none}
     .al-btn.primary{background:#0f172a;border-color:#0f172a;color:#fff}
     .al-btn[disabled]{opacity:.5;cursor:default}
-    .al-empty{color:#64748b;font-size:13px}
+    .al-empty{color:#64748b;font-size:12px}
   `;
   document.head.appendChild(style);
 }
@@ -79,7 +79,7 @@ export function renderAlertsHtml(list, { actions = true } = {}) {
         </div>
         <p class="al-title">${esc(a.title)}</p>
         <p class="al-text">${esc(a.body)}</p>
-        ${a.aiExplanation ? `<p class="al-ai"><span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">auto_awesome</span> ${esc(a.aiExplanation)}</p>` : ""}
+        ${a.aiExplanation ? `<p class="al-ai"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">auto_awesome</span> ${esc(a.aiExplanation)}</p>` : ""}
         ${
           actions
             ? `<div class="al-actions">

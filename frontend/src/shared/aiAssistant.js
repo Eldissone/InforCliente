@@ -60,10 +60,10 @@ function injectStyles() {
   const style = document.createElement("style");
   style.id = "aiAssistantStyles";
   style.textContent = `
-    #aiAssistantPanel{position:fixed;top:0;right:0;height:100vh;height:100dvh;width:min(440px,100vw);background:#fff;box-shadow:-18px 0 48px rgba(15,23,42,.18);z-index:140;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;font-size:14px;color:#0f172a}
+    #aiAssistantPanel{position:fixed;top:0;right:0;height:100vh;height:100dvh;width:min(440px,100vw);background:#fff;box-shadow:-18px 0 48px rgba(15,23,42,.18);z-index:140;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;font-size:13px;color:#0f172a}
     #aiAssistantPanel[data-open="true"]{transform:none}
     .aia-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#0f172a;color:#fff}
-    .aia-head h2{margin:0;font-size:15px;font-weight:800}
+    .aia-head h2{margin:0;font-size:14px;font-weight:800}
     .aia-head p{margin:2px 0 0;font-size:11px;color:#94a3b8}
     .aia-ib{border:0;background:transparent;color:#94a3b8;width:34px;height:34px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
     .aia-ib:hover{background:rgba(255,255,255,.1);color:#fff}
@@ -80,7 +80,7 @@ function injectStyles() {
     .aia-photo span{display:block;padding:3px 6px;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .aia-chip{display:inline-block;margin:3px 4px 0 0;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#334155;font-weight:700}
     .aia-sugg{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-    .aia-sugg button{text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;color:#0f172a;cursor:pointer}
+    .aia-sugg button{text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:10px 12px;font-size:12px;font-weight:600;color:#0f172a;cursor:pointer}
     .aia-sugg button:hover{border-color:#0f172a}
     .aia-foot{padding:12px;border-top:1px solid #f1f5f9;background:#fff}
     .aia-form{display:flex;gap:8px;align-items:flex-end}
@@ -235,9 +235,9 @@ function render() {
     return;
   }
   if (!st.enabled) {
-    body.innerHTML = `<div class="aia-empty"><span class="material-symbols-outlined" style="font-size:36px;color:#cbd5e1">smart_toy</span><p>${esc(st.reason)}</p>${
+    body.innerHTML = `<div class="aia-empty"><span class="material-symbols-outlined" style="font-size:34px;color:#cbd5e1">smart_toy</span><p>${esc(st.reason)}</p>${
       st.canConfigure
-        ? `<a href="/Users/index.html?section=ai" style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:8px 14px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:600;font-size:13px;text-decoration:none"><span class="material-symbols-outlined" style="font-size:18px">settings</span>Abrir definições de IA</a>`
+        ? `<a href="/Users/index.html?section=ai" style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:8px 14px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:600;font-size:12px;text-decoration:none"><span class="material-symbols-outlined" style="font-size:17px">settings</span>Abrir definições de IA</a>`
         : ""
     }</div>`;
     return;

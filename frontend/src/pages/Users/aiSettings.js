@@ -50,22 +50,22 @@ function injectStyles() {
   style.textContent = `
     .ai-card{background:#fff;border:1px solid #f1f5f9;border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.04);padding:22px;margin-bottom:20px}
     .ai-h2{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin:0 0 6px}
-    .ai-sub{font-size:13px;color:#64748b;margin:0 0 16px}
+    .ai-sub{font-size:12px;color:#64748b;margin:0 0 16px}
     .ai-grid{display:grid;grid-template-columns:1fr;gap:14px}
     @media(min-width:768px){.ai-grid.cols-2{grid-template-columns:1fr 1fr}.ai-grid.cols-3{grid-template-columns:repeat(3,1fr)}}
     .ai-label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:6px}
-    .ai-input,.ai-select{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:14px;font-weight:500;color:#0f172a}
+    .ai-input,.ai-select{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:13px;font-weight:500;color:#0f172a}
     .ai-input:focus,.ai-select:focus{outline:2px solid rgba(42,252,141,.45);outline-offset:1px}
     .ai-hint{font-size:12px;color:#64748b;margin:6px 0 0}
     .ai-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9}
     .ai-row:last-child{border-bottom:0}
-    .ai-row-label{font-size:14px;font-weight:600;color:#0f172a}
-    .ai-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;font-weight:700;font-size:13px;color:#0f172a;cursor:pointer}
+    .ai-row-label{font-size:13px;font-weight:600;color:#0f172a}
+    .ai-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;font-weight:700;font-size:12px;color:#0f172a;cursor:pointer}
     .ai-btn.primary{background:#0f172a;color:#fff;border-color:#0f172a}
     .ai-btn:disabled{opacity:.55;cursor:not-allowed}
     .ai-stat{background:#fff;border:1px solid #f1f5f9;border-radius:16px;padding:18px}
     .ai-stat-k{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin-bottom:6px}
-    .ai-stat-v{font-size:14px;font-weight:800;color:#0f172a}
+    .ai-stat-v{font-size:13px;font-weight:800;color:#0f172a}
     .ai-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
     .ai-pill.ok{background:#dcfce7;color:#166534}.ai-pill.off{background:#f1f5f9;color:#475569}.ai-pill.warn{background:#fef3c7;color:#92400e}.ai-pill.err{background:#fee2e2;color:#991b1b}
     .ai-seg{display:inline-flex;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;flex:none}
@@ -74,7 +74,7 @@ function injectStyles() {
     .ai-seg button[aria-pressed="true"]{background:#0f172a;color:#2afc8d}
     .ai-seg button:disabled{color:#cbd5e1;cursor:not-allowed}
     .ai-checklist{max-height:200px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:12px;padding:6px 10px;background:#f8fafc}
-    .ai-checklist label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;color:#0f172a}
+    .ai-checklist label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:#0f172a}
     .ai-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
     .ai-tabs button{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;color:#475569;cursor:pointer}
     .ai-tabs button[aria-pressed="true"]{background:#0f172a;border-color:#0f172a;color:#2afc8d}
@@ -147,13 +147,13 @@ function providerCard() {
           <p class="ai-hint">Guardada cifrada no servidor. Nunca volta a ser mostrada.</p>
           ${
             data.settings.apiKey.source === "stored"
-              ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#475569"><input id="aiClearKey" type="checkbox" class="ai-switch" /> Apagar a chave guardada</label>`
+              ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#475569"><input id="aiClearKey" type="checkbox" class="ai-switch" /> Apagar a chave guardada</label>`
               : ""
           }</div>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px">
-        <button type="button" id="aiTestBtn" class="ai-btn"><span class="material-symbols-outlined" style="font-size:18px">wifi_tethering</span>Testar ligação</button>
-        <span id="aiTestResult" role="status" style="font-size:13px;font-weight:600"></span>
+        <button type="button" id="aiTestBtn" class="ai-btn"><span class="material-symbols-outlined" style="font-size:17px">wifi_tethering</span>Testar ligação</button>
+        <span id="aiTestResult" role="status" style="font-size:12px;font-weight:600"></span>
       </div>
     </section>`;
 }
@@ -264,8 +264,8 @@ function recipientsCard() {
         <div class="ai-group-body">
           <div class="ai-grid cols-3">
             <div><span class="ai-label">Canal</span>
-              <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" class="ai-switch" data-ai-rule-channel="in_app" ${ch.has("in_app") ? "checked" : ""} /> No sistema</label>
-              <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:4px"><input type="checkbox" class="ai-switch" data-ai-rule-channel="email" ${ch.has("email") ? "checked" : ""} /> Email</label></div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px"><input type="checkbox" class="ai-switch" data-ai-rule-channel="in_app" ${ch.has("in_app") ? "checked" : ""} /> No sistema</label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:4px"><input type="checkbox" class="ai-switch" data-ai-rule-channel="email" ${ch.has("email") ? "checked" : ""} /> Email</label></div>
             <div><label class="ai-label">Conteúdo</label>
               <select class="ai-select" data-ai-rule-content>${data.catalog.contentTypes
                 .map((c) => `<option value="${esc(c.key)}" ${c.key === rule.content ? "selected" : ""}>${esc(c.label)}</option>`)
@@ -276,10 +276,10 @@ function recipientsCard() {
           ${g.selectsUsers ? `<div style="margin-top:12px"><span class="ai-label">Utilizadores</span>${userChecklist(rule)}</div>` : ""}
           ${g.key !== "PROJECT_DIRECTOR" ? `<div style="margin-top:12px"><span class="ai-label">Obras</span>${projectChecklist(rule)}</div>` : ""}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
-            <button type="button" class="ai-btn" data-ai-preview><span class="material-symbols-outlined" style="font-size:18px">visibility</span>Pré-visualizar</button>
+            <button type="button" class="ai-btn" data-ai-preview><span class="material-symbols-outlined" style="font-size:17px">visibility</span>Pré-visualizar</button>
             ${
               activeDigest !== "URGENT_ALERTS"
-                ? '<button type="button" class="ai-btn" data-ai-sendnow><span class="material-symbols-outlined" style="font-size:18px">send</span>Enviar agora</button>'
+                ? '<button type="button" class="ai-btn" data-ai-sendnow><span class="material-symbols-outlined" style="font-size:17px">send</span>Enviar agora</button>'
                 : ""
             }
           </div>
@@ -292,7 +292,7 @@ function recipientsCard() {
       <h2 class="ai-h2">Destinatários dos resumos e alertas</h2>
       <p class="ai-sub">Quem recebe cada envio, por que canal, com que conteúdo e a que horas. Os resumos diário (segunda a sábado) e semanal (à segunda-feira) são enviados à hora escolhida quando "Resumos diários e semanais" está ligado. Os números vêm sempre do sistema; a IA só escreve os pontos de atenção, com os dados autorizados acima. </p>
       <p class="ai-sub">Com "Alertas preditivos" ligado, o sistema verifica as obras a cada 30 minutos: atrasos em cadeia nos planos, materiais sem stock para os próximos 5 dias, necessidades à espera de aprovação há 3 ou mais dias e centros de custo acima do previsto. Os <b>alertas urgentes</b> saem logo, uma vez por alerta; os <b>alertas preditivos</b> chegam como lista diária à hora escolhida (segunda a sábado). Os alertas fecham sozinhos quando a situação se resolve e nunca aparecem no portal do cliente.</p>
-      <div style="margin:0 0 12px"><button type="button" class="ai-btn" id="aiScanBtn"><span class="material-symbols-outlined" style="font-size:18px">radar</span>Verificar obras agora</button></div>
+      <div style="margin:0 0 12px"><button type="button" class="ai-btn" id="aiScanBtn"><span class="material-symbols-outlined" style="font-size:17px">radar</span>Verificar obras agora</button></div>
       <div class="ai-tabs" role="group" aria-label="Tipo de envio">${tabs}</div>
       ${groups}
     </section>`;
@@ -305,7 +305,7 @@ function usageCard() {
   const catLabel = (k) => data.catalog.dataCategories.find((c) => c.key === k)?.label || k;
   const list = (rows, label, value) =>
     rows.length
-      ? rows.map((r) => `<div class="ai-row"><span style="font-size:13px">${esc(label(r))}</span><strong style="font-size:13px">${value(r)}</strong></div>`).join("")
+      ? rows.map((r) => `<div class="ai-row"><span style="font-size:12px">${esc(label(r))}</span><strong style="font-size:12px">${value(r)}</strong></div>`).join("")
       : '<p class="ai-hint">Sem pedidos este mês.</p>';
   const statusPill = (s) =>
     s === "OK" ? '<span class="ai-pill ok">OK</span>' : s === "BLOCKED" ? '<span class="ai-pill warn">Bloqueado</span>' : '<span class="ai-pill err">Erro</span>';
@@ -355,7 +355,7 @@ function render() {
         <p class="text-slate-500 font-medium mt-1">Fornecedor, dados enviados, limites e destinatários. Só administradores.</p>
       </div>
       <button type="button" id="aiSaveBtn" class="ai-btn primary" style="height:48px;padding:0 22px">
-        <span class="material-symbols-outlined" style="font-size:20px">save</span>Guardar alterações</button>
+        <span class="material-symbols-outlined" style="font-size:19px">save</span>Guardar alterações</button>
     </div>
     ${statusCards()}
     ${providerCard()}
@@ -604,7 +604,7 @@ async function previewDigest(group, userId) {
           : "Lista que este destinatário receberia agora (alertas abertos das suas obras).";
       body.innerHTML = `${select}<p class="dg-empty" style="margin:0 0 10px">${note}</p>${renderAlertsHtml(res.alerts, { actions: false })}`;
     } else {
-      body.innerHTML = `${select}<h3 style="font-size:15px;font-weight:700;margin:0 0 8px">${esc(res.digest.title)}</h3>${renderDigestHtml(res.digest.content, { aiUsed: res.digest.aiUsed })}`;
+      body.innerHTML = `${select}<h3 style="font-size:14px;font-weight:700;margin:0 0 8px">${esc(res.digest.title)}</h3>${renderDigestHtml(res.digest.content, { aiUsed: res.digest.aiUsed })}`;
     }
     body.querySelector("#aiPreviewUser").addEventListener("change", (e) => previewDigest(group, e.target.value));
   } catch (error) {

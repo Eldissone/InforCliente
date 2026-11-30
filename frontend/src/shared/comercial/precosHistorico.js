@@ -59,7 +59,7 @@ function envolver(corpo) {
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">Comercial · preços de compra</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">${S.ctx?.file ? "Preços da fatura pró-forma" : "Preços do histórico"}</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">${S.ctx?.file ? "Preços da fatura pró-forma" : "Preços do histórico"}</h2>
       </div>
       <button class="cm-chip" type="button" id="phFechar">Fechar</button>
     </div>

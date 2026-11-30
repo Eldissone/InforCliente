@@ -65,7 +65,7 @@
 
 .cm-title {
   font-family: Inter, sans-serif;
-  font-size: 1.625rem;
+  font-size: 1.5313rem;
   font-weight: 700;
   line-height: 1.15;
   color: var(--cm-ink);
@@ -75,7 +75,7 @@
 .cm-lead {
   margin: 0.5rem 0 0;
   max-width: 78ch;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--cm-muted);
 }
@@ -129,7 +129,7 @@
 
 .cm-panel-title {
   font-family: Inter, sans-serif;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--cm-ink);
   margin: 0 0 0.25rem;
@@ -137,7 +137,7 @@
 
 .cm-panel-sub {
   margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--cm-muted);
 }
 
@@ -213,7 +213,7 @@
 }
 
 .cm-chip b {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 800;
   color: var(--cm-ink);
 }
@@ -257,7 +257,7 @@
 table.cm-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 table.cm-table th {
@@ -313,7 +313,7 @@ table.cm-table tr.cm-total td {
   border-radius: 6px;
   border: 1px solid transparent;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
@@ -390,7 +390,7 @@ input.cell-manual[type="date"] {
   padding: 0;
   display: grid;
   gap: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .cm-check li {
@@ -415,7 +415,7 @@ input.cell-manual[type="date"] {
 .cm-note {
   border-radius: 10px;
   padding: 0.75rem 0.875rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   background: var(--cm-list-bg);
   color: #123a86;
@@ -446,13 +446,13 @@ input.cell-manual[type="date"] {
 }
 
 .cm-soon .material-symbols-outlined {
-  font-size: 2.25rem;
+  font-size: 2.125rem;
   color: #a9b6c6;
 }
 
 .cm-soon h3 {
   font-family: Inter, sans-serif;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--cm-ink);
   margin: 0.5rem 0 0.25rem;
@@ -461,7 +461,7 @@ input.cell-manual[type="date"] {
 .cm-soon p {
   margin: 0 auto;
   max-width: 62ch;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.55;
 }
 
@@ -473,7 +473,7 @@ input.cell-manual[type="date"] {
   gap: 0.25rem;
   max-width: 62ch;
   text-align: left;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .cm-soon ul li {
@@ -535,7 +535,7 @@ input.cell-manual[type="date"] {
 
 .cm-bh-kpis b {
   font-family: Inter, sans-serif;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--cm-ink);
@@ -623,7 +623,7 @@ input.cell-manual[type="date"] {
   border-radius: 8px;
   background: none;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--cm-ink);
   cursor: pointer;
   text-align: left;
@@ -707,7 +707,7 @@ input.cell-manual[type="date"] {
   gap: 0.125rem;
   padding: 0.5rem 0.875rem;
   border-right: 1px solid var(--cm-line);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .cm-codechain > span:last-child { border-right: 0; }
@@ -721,7 +721,7 @@ input.cell-manual[type="date"] {
 
 .cm-codechain b {
   font-family: Inter, sans-serif;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--cm-ink);
 }
 
@@ -753,7 +753,7 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
   align-items: center;
   gap: 0.625rem;
   padding: 0.25rem 0;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .cm-bar-label {
@@ -875,7 +875,7 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
 .cm-cat-item:hover { background: #f1f5fa; }
 
 .cm-cat-desc {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--cm-ink);
 }
@@ -961,7 +961,7 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
 .pe-sec > summary {
     cursor: pointer;
     padding: 0.5rem 0.7rem;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: #0f172a;
     list-style: none;
@@ -1166,7 +1166,7 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
     padding: 0.5rem 0.7rem;
     border-radius: 0.5rem;
     background: #f1f5f9;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: #475569;
 }
 
@@ -1265,19 +1265,19 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
 
 .ba-res-cab h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.9063rem;
     font-weight: 700;
 }
 
 .ba-custo {
     margin-left: auto;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     color: var(--cm-muted, #64748b);
 }
 
 .ba-tabela {
     width: 100%;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     margin-top: 0.5rem;
 }
 
@@ -1304,14 +1304,14 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
 
 .ba-res h4 {
     margin: 0.9rem 0 0.25rem;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 
 .ba-lista {
     margin: 0;
     padding-left: 1.1rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: #475569;
     display: grid;
     gap: 0.15rem;
@@ -1329,7 +1329,7 @@ table.cm-table tr.cm-total td:first-child { background: #f6f8fb; }
     border-radius: 0.5rem;
     background: #f8fafc;
     border: 1px solid var(--cm-line, #e2e8f0);
-    font-size: 0.82rem;
+    font-size: 0.7813rem;
     line-height: 1.55;
     white-space: pre-wrap;
 }

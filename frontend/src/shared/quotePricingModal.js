@@ -156,7 +156,7 @@ function buildQuoteProformaUpload(quote) {
       style="background:#d97706; color:#fff;"
       title="Carregar proforma">
       <input type="file" class="hidden" data-proforma-input="${quote.id}" accept="image/*,.pdf,.png,.jpg,.jpeg,.webp">
-      <span class="material-symbols-outlined text-[22px] leading-none">upload_file</span>
+      <span class="material-symbols-outlined text-[20.5px] leading-none">upload_file</span>
     </label>`;
 }
 
@@ -166,7 +166,7 @@ function buildQuoteProformaStatus(quote) {
   return `<button type="button" data-view-proforma="${getAssetUrl(quote.proformaUrl)}" title="Ver proforma"
     class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-emerald-300"
     style="background:#059669;color:#fff">
-    <span class="material-symbols-outlined text-[22px] leading-none">description</span>
+    <span class="material-symbols-outlined text-[20.5px] leading-none">description</span>
   </button>`;
 }
 
@@ -176,7 +176,7 @@ function buildQuotePdfIcon(quote) {
     class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
     style="background:#212e3e;color:#2afc8d"
     title="PDF encomenda">
-    <span class="material-symbols-outlined text-[22px] leading-none">picture_as_pdf</span>
+    <span class="material-symbols-outlined text-[20.5px] leading-none">picture_as_pdf</span>
   </a>`;
 }
 
@@ -1838,7 +1838,7 @@ function wireQuoteInvoiceScanner({ need, suppliers, apiRequest, showToast }) {
       <div>Fornecedor: ${supplierHtml}${res.supplier && f.supplierNif ? ` · NIF ${escHtml(f.supplierNif)}` : ""}</div>
       <div>${match?.quotedPrice != null ? `Preço unit.: <strong>${fmtMoney(match.quotedPrice, currency)}</strong>${match.estimated ? " <em>(estimado)</em>" : ""}` : "Preço unitário não identificado"}${f.vatPercent != null ? ` · IVA ${f.vatPercent}%` : ""}${f.docNumber ? ` · Doc ${escHtml(f.docNumber)}` : ""}</div>
       ${lineSelect}
-      ${warnings.map((w) => `<div class="mt-1 text-amber-800"><span class="material-symbols-outlined" style="font-size:13px;vertical-align:text-bottom">warning</span> ${escHtml(w)}</div>`).join("")}`;
+      ${warnings.map((w) => `<div class="mt-1 text-amber-800"><span class="material-symbols-outlined" style="font-size:12px;vertical-align:text-bottom">warning</span> ${escHtml(w)}</div>`).join("")}`;
 
     banner.querySelector("#quoteAiLineSelect")?.addEventListener("change", (e) => {
       const line = candidates.find((c) => String(c.index) === e.target.value);

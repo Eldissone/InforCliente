@@ -178,7 +178,7 @@
     justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
-    font-size: 1.35rem;
+    font-size: 1.2813rem;
     color: #475569;
     flex-shrink: 0;
   }
@@ -187,7 +187,7 @@
     width: 0;
     max-width: 0;
     overflow: hidden;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: #0f172a;
     letter-spacing: -0.01em;
@@ -266,7 +266,7 @@
   }
 
   .app-sidebar-search-icon {
-    font-size: 1.15rem;
+    font-size: 1.0938rem;
     color: #71717a;
     flex-shrink: 0;
   }
@@ -277,7 +277,7 @@
     border: 0;
     background: transparent;
     padding: 0;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     color: #09090b;
     outline: none;
     font-family: inherit;
@@ -342,7 +342,7 @@
     padding: 0;
     border-radius: 0.85rem;
     color: #52525b;
-    font-size: 0.84rem;
+    font-size: 0.7813rem;
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
@@ -400,7 +400,7 @@
   }
 
   .app-sidebar-icon-wrap .material-symbols-outlined {
-    font-size: 1.25rem;
+    font-size: 1.1875rem;
   }
 
   /* --- Active State --- */
@@ -437,7 +437,7 @@
   }
 
   .app-primary-sidebar:is(:hover, :focus-within, .is-pinned) .app-sidebar-link.is-active .app-sidebar-icon-wrap .material-symbols-outlined {
-    font-size: 1.15rem;
+    font-size: 1.0938rem;
   }
 
   /* --- Labels & Badges with Smooth Fade In --- */
@@ -477,7 +477,7 @@
   }
 
   .app-sidebar-chevron {
-    font-size: 1.15rem !important;
+    font-size: 1.0938rem !important;
     line-height: 1;
     color: #94a3b8;
     flex-shrink: 0;
@@ -560,7 +560,7 @@
 
   .app-sidebar-children .app-sidebar-link {
     height: 2.15rem;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     padding: 0 0.5rem;
     border-radius: 0.65rem;
     color: #64748b;
@@ -574,7 +574,7 @@
   }
 
   .app-sidebar-children .app-sidebar-link .app-sidebar-icon-wrap .material-symbols-outlined {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     color: #94a3b8;
   }
 
@@ -601,7 +601,7 @@
     justify-content: flex-start !important;
     gap: 0.5rem;
     height: 2.1rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #64748b;
     padding: 0 0.5rem !important;
@@ -621,7 +621,7 @@
   }
 
   .app-sidebar-subgroup-icon {
-    font-size: 1.05rem !important;
+    font-size: 1rem !important;
     color: #94a3b8;
     flex-shrink: 0;
   }
@@ -655,14 +655,14 @@
 
   .app-sidebar-subgroup-links .app-sidebar-link {
     height: 2rem;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     padding: 0 0.5rem;
     border-radius: 0.55rem;
     color: #64748b;
   }
 
   .app-sidebar-subgroup-links .app-sidebar-link .app-sidebar-icon-wrap .material-symbols-outlined {
-    font-size: 0.95rem;
+    font-size: 0.9063rem;
   }
 
   /* --- Footer & User Profile Card --- */
@@ -1028,7 +1028,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
   width: 100%;
   text-align: left;
   padding: 0.5rem 0.875rem;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: rgb(51 65 85);
   background: transparent;
@@ -1293,7 +1293,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.75rem;
+  font-size: 1.6563rem;
   font-weight: 800;
   color: var(--pill-color);
   line-height: 1;
@@ -1368,7 +1368,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
 }
 
 .cost-type-pill__title {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 800;
   color: #212e3e;
   line-height: 1.25;
@@ -1422,7 +1422,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
   .cost-type-pill__badge {
     width: 3.25rem;
     height: 3.25rem;
-    font-size: 1.35rem;
+    font-size: 1.2813rem;
   }
 
   .cost-type-pill__body {
@@ -1490,7 +1490,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
 }
 
 .cost-catalog-action .material-symbols-outlined {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .cost-rubric-chip:hover {
@@ -1571,7 +1571,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 0.75rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #212e3e;
 }
@@ -1636,7 +1636,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
 }
 
 .cost-row-action .material-symbols-outlined {
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
 }
 
 .cost-row-action:hover {
@@ -1669,7 +1669,7 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
 }
 
 .cost-count-pill .material-symbols-outlined {
-  font-size: 0.95rem;
+  font-size: 0.9063rem;
 }
 
 .cost-catalog-table--extrato tbody tr {

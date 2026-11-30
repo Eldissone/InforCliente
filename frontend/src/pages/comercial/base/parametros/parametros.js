@@ -113,7 +113,7 @@ function renderParamField(f) {
     input = `<input class="cell-manual" type="number" step="any" data-p="${f.k}" value="${v ?? ""}" ${dis}>`;
   }
 
-  return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+  return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
     <span>${esc(f.l)}${differs ? ` <span class="cm-pill is-warn" title="Diferente do valor de origem (${esc(formatDefault(f, def))})">alterado</span>` : ""}</span>
     ${input}
     ${f.help ? `<small style="color:var(--cm-muted)">${esc(f.help)}</small>` : ""}
@@ -196,7 +196,7 @@ function renderList(key) {
   const dis = S.readonly ? "disabled" : "";
   return `
     <div>
-      <div style="font-size:.8125rem;font-weight:700;margin-bottom:.375rem">
+      <div style="font-size:0.75rem;font-weight:700;margin-bottom:.375rem">
         ${esc(S.listLabels[key])} <span class="cm-calc">(${items.length})</span>
       </div>
       <div style="display:grid;gap:.25rem;max-height:14rem;overflow:auto;padding-right:.25rem">
@@ -207,7 +207,7 @@ function renderList(key) {
               ${S.readonly ? "" : `<button class="cm-chip" type="button" data-listdel="${esc(key)}|${i}" aria-label="Retirar">×</button>`}
             </div>`
           )
-          .join("") || `<p class="cm-calc" style="font-size:.8125rem">Lista vazia.</p>`}
+          .join("") || `<p class="cm-calc" style="font-size:0.75rem">Lista vazia.</p>`}
       </div>
       ${
         S.readonly

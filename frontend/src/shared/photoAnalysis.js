@@ -30,10 +30,10 @@ function injectStyles() {
     .ph-overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
     .ph-modal{background:#fff;border-radius:18px;max-width:880px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
     .ph-head{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;background:#212e3e;color:#fff}
-    .ph-head h2{font-size:17px;font-weight:700;margin:0}
+    .ph-head h2{font-size:16px;font-weight:700;margin:0}
     .ph-head p{font-size:12px;color:#cbd5e1;margin:4px 0 0}
     .ph-close{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
-    .ph-body{padding:16px 20px;overflow:auto;font-size:14px;color:#0f172a}
+    .ph-body{padding:16px 20px;overflow:auto;font-size:13px;color:#0f172a}
     .ph-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
     @media (max-width:720px){.ph-cols{grid-template-columns:1fr}}
     .ph-img{width:100%;border-radius:12px;border:1px solid #e2e8f0;max-height:420px;object-fit:contain;background:#f8fafc}
@@ -50,7 +50,7 @@ function injectStyles() {
     .ph-risk{border-top:1px solid #f1f5f9;padding:8px 0}
     .ph-risk:first-of-type{border-top:0}
     .ph-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-    .ph-input,.ph-select{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:13px;box-sizing:border-box;background:#fff}
+    .ph-input,.ph-select{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:12px;box-sizing:border-box;background:#fff}
     .ph-row{display:flex;gap:12px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin:8px 0}
     .ph-row img{width:84px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0}
     .ph-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -89,7 +89,7 @@ function riskHtml(o, canReview) {
   if (canReview && o.status === "CONFIRMED") actions.push(`<button type="button" class="ph-btn ok" data-review="RESOLVED" data-id="${esc(o.id)}">Marcar como resolvido</button>`);
   return `<div class="ph-risk">
     <span class="ph-chip ${esc(o.severity)}">${esc(SEV[o.severity] || o.severity)}</span><span class="ph-chip">${esc(o.categoryLabel || o.category)}</span><span class="ph-chip ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
-    <div style="margin-top:4px;font-size:13px">${esc(o.description)}</div>
+    <div style="margin-top:4px;font-size:12px">${esc(o.description)}</div>
     ${o.reviewedByName ? `<div class="ph-hint">${esc(STATUS[o.status])} por ${esc(o.reviewedByName)} a ${fmtDate(o.reviewedAt)}${o.reviewNotes ? ` · ${esc(o.reviewNotes)}` : ""}</div>` : ""}
     ${actions.length ? `<div class="ph-actions">${actions.join("")}</div>` : ""}
   </div>`;
@@ -112,19 +112,19 @@ export async function openPhotoAnalysis({ projectId, photo, onChanged } = {}) {
     const a = current.aiAnalysis;
     const analysis = a
       ? `<div class="ph-box"><h3>Legenda sugerida</h3>
-          <div style="font-size:13px">${esc(a.caption || "—")}</div>
+          <div style="font-size:12px">${esc(a.caption || "—")}</div>
           ${status.canReview && a.caption ? `<div class="ph-actions"><button type="button" class="ph-btn" data-apply-caption>Usar como descrição da foto</button></div><p class="ph-hint">A descrição é visível ao cliente na galeria.</p>` : ""}
         </div>
         <div class="ph-box"><h3>Tarefa do plano de trabalhos</h3>
           ${
             a.taskId
-              ? `<div style="font-size:13px">${esc(a.taskLabel)} <span class="ph-chip">confiança ${esc(a.taskConfidence)}</span></div>
+              ? `<div style="font-size:12px">${esc(a.taskLabel)} <span class="ph-chip">confiança ${esc(a.taskConfidence)}</span></div>
                  ${status.canReview ? `<div class="ph-actions"><button type="button" class="ph-btn" data-apply-task ${current.progressTaskId === a.taskId ? "disabled" : ""}>${current.progressTaskId === a.taskId ? "Associada" : "Associar a esta tarefa"}</button></div>` : ""}`
               : `<div class="ph-hint" style="margin:0">${status.withTasks ? "A IA não identificou a tarefa com segurança." : 'Sem associação: "Progresso e planeamento" não está autorizado para a IA.'}</div>`
           }
         </div>
         <div class="ph-box"><h3>Segurança</h3>
-          ${a.ppe ? `<div style="font-size:13px;margin-bottom:6px">${esc(PPE[a.ppe] || a.ppe)}</div>` : ""}
+          ${a.ppe ? `<div style="font-size:12px;margin-bottom:6px">${esc(PPE[a.ppe] || a.ppe)}</div>` : ""}
           ${risks.length ? risks.map((o) => riskHtml(o, status.canReview)).join("") : '<div class="ph-hint" style="margin:0">Sem riscos visíveis indicados.</div>'}
         </div>
         <p class="ph-hint">Analisada a ${fmtDate(current.aiAnalyzedAt)}${a.model ? ` · ${esc(a.model)}` : ""}. Os riscos sugeridos só entram no histórico de segurança depois de confirmados.</p>`
@@ -135,7 +135,7 @@ export async function openPhotoAnalysis({ projectId, photo, onChanged } = {}) {
       <div>${analysis}
         ${
           status.enabled
-            ? `<div class="ph-actions" style="margin-top:4px"><button type="button" class="ph-btn primary" data-analyze><span class="material-symbols-outlined" style="font-size:16px">auto_awesome</span>${a ? "Analisar de novo" : "Analisar com IA"}</button></div>`
+            ? `<div class="ph-actions" style="margin-top:4px"><button type="button" class="ph-btn primary" data-analyze><span class="material-symbols-outlined" style="font-size:15px">auto_awesome</span>${a ? "Analisar de novo" : "Analisar com IA"}</button></div>`
             : `<p class="ph-hint">${esc(status.reason)}</p>`
         }
       </div></div>`;
@@ -198,7 +198,7 @@ export async function openSafetyHistory({ projectId } = {}) {
       <div class="ph-filters">${tabs.map(([k, l]) => `<button type="button" class="ph-btn ${k === filter ? "on" : ""}" data-filter="${k}">${esc(l)}</button>`).join("")}</div>
       ${
         data.canReview
-          ? `<details class="ph-box"><summary style="cursor:pointer;font-size:13px;font-weight:600">Registar observação manual</summary>
+          ? `<details class="ph-box"><summary style="cursor:pointer;font-size:12px;font-weight:600">Registar observação manual</summary>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
                 <select class="ph-select" id="phCat">${Object.entries(data.categories).map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("")}</select>
                 <select class="ph-select" id="phSev"><option value="HIGH">Grave</option><option value="MEDIUM" selected>Médio</option><option value="LOW">Baixo</option></select>
@@ -213,7 +213,7 @@ export async function openSafetyHistory({ projectId } = {}) {
           ? shown
               .map(
                 (o) => `<div class="ph-row">
-                  ${o.photo ? `<img src="${esc(getAssetUrl(o.photo.path))}" alt="" />` : '<span class="material-symbols-outlined" style="font-size:40px;color:#cbd5e1">engineering</span>'}
+                  ${o.photo ? `<img src="${esc(getAssetUrl(o.photo.path))}" alt="" />` : '<span class="material-symbols-outlined" style="font-size:37.5px;color:#cbd5e1">engineering</span>'}
                   <div style="flex:1;min-width:0">${riskHtml({ ...o, categoryLabel: data.categories[o.category] }, data.canReview)}
                     <div class="ph-hint">${o.source === "MANUAL" ? "Registo manual" : "Visto pela IA numa foto"} · ${fmtDate(o.createdAt)}</div></div>
                 </div>`

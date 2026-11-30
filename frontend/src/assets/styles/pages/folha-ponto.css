@@ -16,7 +16,7 @@ body[data-registry="folha-ponto"] {
 .ponto-form-card h2 {
   margin: 0;
   color: #121212;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
 }
 
@@ -30,7 +30,7 @@ body[data-registry="folha-ponto"] {
   flex-direction: column;
   gap: 8px;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -44,7 +44,7 @@ body[data-registry="folha-ponto"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
 }
 
 .ponto-employee select:focus,
@@ -63,7 +63,7 @@ body[data-registry="folha-ponto"] {
   width: 100%;
   min-width: 1100px;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -105,7 +105,7 @@ body[data-registry="folha-ponto"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -115,7 +115,7 @@ body[data-registry="folha-ponto"] {
 
 .ponto-extenso {
   color: #515151;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -136,7 +136,7 @@ body[data-registry="folha-ponto"] {
   grid-column: 1 / -1;
   margin: 0;
   color: #121212;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
 }
 

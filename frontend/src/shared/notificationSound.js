@@ -184,7 +184,7 @@ function showBlockedHint() {
   blockedHintEl.type = "button";
   blockedHintEl.id = "notifySoundBlockedHint";
   blockedHintEl.setAttribute("role", "status");
-  blockedHintEl.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;">volume_off</span>
+  blockedHintEl.innerHTML = `<span class="material-symbols-outlined" style="font-size:17px;">volume_off</span>
     <span>Chegou uma notificação, mas o browser bloqueou o som. Clique aqui para o ativar.</span>`;
   blockedHintEl.setAttribute(
     "style",

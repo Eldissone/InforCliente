@@ -91,7 +91,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
   };
 
   const anexos = (L, tipo) =>
-    L.map((f, i) => `<span class="cs-file"><span class="material-symbols-outlined" style="font-size:15px">attach_file</span>${esc(f.name)} <button type="button" class="t2-mini" data-csdel="${tipo}|${i}" title="Retirar">×</button></span>`).join("");
+    L.map((f, i) => `<span class="cs-file"><span class="material-symbols-outlined" style="font-size:14px">attach_file</span>${esc(f.name)} <button type="button" class="t2-mini" data-csdel="${tipo}|${i}" title="Retirar">×</button></span>`).join("");
 
   const multiOrdersSection = () => {
     if (!st.pick || !st.itens) return "";

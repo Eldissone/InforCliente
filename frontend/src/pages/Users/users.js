@@ -27,7 +27,7 @@ let activeSection = "overview";
 function roleBadge(role) {
   const d = roleDef(role);
   return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${d.cls}">
-    <span class="material-symbols-outlined text-[13px]">${d.icon}</span>${d.short}
+    <span class="material-symbols-outlined text-[12px]">${d.icon}</span>${d.short}
   </span>`;
 }
 // Avatar — inline styles evitam purge de classes dinâmicas pelo Tailwind
@@ -669,7 +669,7 @@ function renderPermissionsTable() {
         <td colspan="8">
           ${(group.pages || []).map((p) => `
             <span class="perm-page-chip" title="${esc(p.route || "")}">
-              <span class="material-symbols-outlined text-[14px]">web</span>${esc(p.label)}
+              <span class="material-symbols-outlined text-[13px]">web</span>${esc(p.label)}
             </span>`).join("")}
         </td>
       </tr>`;

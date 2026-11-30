@@ -23,7 +23,7 @@ body[data-cost-catalog] {
   margin: 0 0 0.45rem;
   color: #17191d;
   font-family: Inter, sans-serif;
-  font-size: clamp(1.85rem, 3vw, 2.15rem);
+  font-size: clamp(1.75rem, 3vw, 2.0313rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -32,7 +32,7 @@ body[data-cost-catalog] {
 .cc-lead {
   margin: 0 0 1.75rem;
   color: #8d95a3;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -52,7 +52,7 @@ body[data-cost-catalog] {
 .cc-card h2 {
   margin: 0 0 1.35rem;
   color: #17191d;
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -69,7 +69,7 @@ body[data-cost-catalog] {
   gap: 0.45rem;
   min-width: 0;
   color: #2a2e36;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -86,7 +86,7 @@ body[data-cost-catalog] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, sans-serif;
+  font: 400 0.8438rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -139,7 +139,7 @@ body[data-cost-catalog] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 600 0.92rem/1 Inter, sans-serif;
+  font: 600 0.875rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -160,7 +160,7 @@ body[data-cost-catalog] {
   border-radius: 999px;
   background: #eef0f4;
   color: #212e3e;
-  font: 600 0.92rem/1 Inter, sans-serif;
+  font: 600 0.875rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -171,7 +171,7 @@ body[data-cost-catalog] {
 .cc-denied {
   margin: 0;
   color: #8d95a3;
-  font-size: 0.88rem;
+  font-size: 0.8125rem;
 }
 
 /* Modal Editar tipo de custo (costCatalogApp #modalCostCategory) */
@@ -201,7 +201,7 @@ body[data-cost-catalog] {
 .cc-modal-head h2 {
   margin: 0;
   color: #17191d;
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -229,7 +229,7 @@ body[data-cost-catalog] {
 }
 
 .cc-modal-close .material-symbols-outlined {
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
 }
 
 .cc-context:not(.hidden) {
@@ -250,7 +250,7 @@ body[data-cost-catalog] {
 .cc-context-path {
   margin: 0;
   color: #2a2e36;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -275,7 +275,7 @@ body[data-cost-catalog] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   cursor: pointer;
 }
@@ -317,7 +317,7 @@ body[data-cost-catalog] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, sans-serif;
+  font: 400 0.8438rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -336,12 +336,12 @@ body[data-cost-catalog] {
   border: 0;
   background: none;
   color: #212e3e;
-  font: 600 0.86rem/1 Inter, sans-serif;
+  font: 600 0.8125rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
 .cc-batch-add .material-symbols-outlined {
-  font-size: 1.1rem;
+  font-size: 1.0313rem;
 }
 
 .cc-batch-remove,

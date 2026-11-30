@@ -61,7 +61,7 @@ function desenhar() {
     ])}
     ${
       acima.length
-        ? `<ul class="fx3-alertas"><li><span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">warning</span> ${[...new Set(acima.map((l) => l.obra))]
+        ? `<ul class="fx3-alertas"><li><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">warning</span> ${[...new Set(acima.map((l) => l.obra))]
             .map((o) => esc(o))
             .join(", ")}: os autos já medem mais do que a venda prevista da obra (até ${pc(Math.max(...acima.map((l) => l.pctAcum)))}). Ou a venda prevista está incompleta, ou há autos a mais.</li></ul>`
         : ""

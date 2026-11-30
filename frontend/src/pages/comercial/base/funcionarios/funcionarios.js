@@ -181,7 +181,7 @@ function fld(label, key, { ty = "text", options = null, list = null, span = 1, h
   } else {
     input = `<input class="cell-manual" type="${ty}" data-f="${key}" value="${esc(v)}" ${list ? `list="${list}"` : ""} ${dis}>`;
   }
-  return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);grid-column:span ${span}">
+  return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span ${span}">
     <span>${label}</span>${input}
     ${help ? `<small style="color:var(--cm-muted)">${help}</small>` : ""}
   </label>`;
@@ -200,7 +200,7 @@ function drawFicha() {
         <button class="cm-chip" type="button" data-fclose="1">Fechar</button>
       </div>
 
-      <h4 class="cm-panel-title" style="font-size:.875rem;margin:.5rem 0">Identificação</h4>
+      <h4 class="cm-panel-title" style="font-size:0.8125rem;margin:.5rem 0">Identificação</h4>
       <div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">
         ${fld("N.º de funcionário", "employeeCode")}
         ${fld('Nome <b style="color:var(--cm-bad-fg)">*</b>', "firstName", { span: 1 })}
@@ -216,7 +216,7 @@ function drawFicha() {
         ${fld("Tipo", "type", { options: ["INTERNO", "SUBCONTRATADO"] })}
       </div>
 
-      <h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">Contactos</h4>
+      <h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">Contactos</h4>
       <div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">
         ${fld("Telefone", "phone", { ty: "tel" })}
         ${fld("E-mail", "email", { ty: "email" })}
@@ -224,11 +224,11 @@ function drawFicha() {
         ${fld("Telefone de emergência", "emergencyPhone", { ty: "tel" })}
       </div>
 
-      <h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">Documentos</h4>
+      <h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">Documentos</h4>
       <div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">
         ${fld("N.º do BI", "idNumber")}
         ${fld("NIF", "taxNumber")}
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>Estado</span>
           <select class="cell-list" data-f="active" ${S.readonly ? "disabled" : ""}>
             <option value="true"${p.active !== false ? " selected" : ""}>Ativo</option>

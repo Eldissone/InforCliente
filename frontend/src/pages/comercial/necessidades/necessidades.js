@@ -20,9 +20,9 @@ const fmt = (v, d = 0) => (Number(v) || 0).toLocaleString("pt-PT", { minimumFrac
 const dt = (k) => (k ? String(k).slice(0, 10).split("-").reverse().join("/") : "—");
 const SHEETJS = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
 const EST = {
-  none: ['<span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom;color:#dc2626">cancel</span>', "Sem preço", "Sem preço"],
-  old: ['<span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom;color:#d97706">schedule</span>', "Preço antigo ou de barém", "Preço antigo ou de barém"],
-  ok: ['<span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom;color:#16a34a">check_circle</span>', "Cotado e válido", "Cotado e válido"],
+  none: ['<span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom;color:#dc2626">cancel</span>', "Sem preço", "Sem preço"],
+  old: ['<span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom;color:#d97706">schedule</span>', "Preço antigo ou de barém", "Preço antigo ou de barém"],
+  ok: ['<span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom;color:#16a34a">check_circle</span>', "Cotado e válido", "Cotado e válido"],
 };
 const ESTADO = { EM_ELABORACAO: "Em elaboração", EM_ANALISE: "Em análise", APROVADO: "Aprovado", PROPOSTA_ENVIADA: "Proposta enviada" };
 
@@ -40,10 +40,10 @@ function lista() {
   if (!L.length) return `<p class="cm-lead">Não há orçamentos em curso com artigos para comprar. Os orçamentos aparecem aqui quando têm materiais, EPI, ferramentas ou mantimentos com quantidade.</p>`;
   return `<div class="nc-grid">${L.map(
     (o) => `<button type="button" class="nc-card" data-ncsrc="${esc(o.id)}">
-      <div class="nc-t"><b>${esc(o.numero)}</b> <span class="cm-pill">${esc(ESTADO[o.estado] || o.estado)}</span>${o.pronto ? ' <span class="cm-pill is-good"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">check</span> pronto para cotação</span>' : ' <span class="cm-pill">pode mudar</span>'}</div>
+      <div class="nc-t"><b>${esc(o.numero)}</b> <span class="cm-pill">${esc(ESTADO[o.estado] || o.estado)}</span>${o.pronto ? ' <span class="cm-pill is-good"><span class="material-symbols-outlined" style="font-size:13px;vertical-align:text-bottom">check</span> pronto para cotação</span>' : ' <span class="cm-pill">pode mudar</span>'}</div>
       <div class="nc-o">${esc(o.obra || "")}</div>
       <div class="nc-m">${o.inicio ? `Início ${dt(o.inicio)} · ` : ""}${o.artigos} artigos · ${cats.map(([k, l]) => (o.porCat[k] ? `${l} ${o.porCat[k]}` : "")).filter(Boolean).join(" · ")}</div>
-      <div class="nc-s"><span>${EST.none[0]} ${o.semPreco} sem preço</span><span>${EST.old[0]} ${o.antigo} preço antigo/barém</span><span>${EST.ok[0]} ${o.cotados} cotados</span>${o.pedidos ? `<span><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">forward_to_inbox</span> ${o.pedidos} pedido(s) de cotação</span>` : ""}</div>
+      <div class="nc-s"><span>${EST.none[0]} ${o.semPreco} sem preço</span><span>${EST.old[0]} ${o.antigo} preço antigo/barém</span><span>${EST.ok[0]} ${o.cotados} cotados</span>${o.pedidos ? `<span><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">forward_to_inbox</span> ${o.pedidos} pedido(s) de cotação</span>` : ""}</div>
       <span class="nc-a">Abrir ›</span></button>`
   ).join("")}</div>
   ${L.length > 1 ? `<p class="cm-calc" style="margin-top:.75rem">Para juntar o mesmo artigo de vários orçamentos num só pedido (mais volume, melhor preço): <a href="#" data-ncsrc="__all">vista consolidada de todos os orçamentos</a>.</p>` : ""}`;

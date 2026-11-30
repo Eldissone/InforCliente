@@ -597,7 +597,7 @@ function formIntervencao(o) {
         k: "_tot", t: "calc",
         html: (v) => {
           const p = painelRef && pecas(painelRef).some((l) => l.desc || l.qtd) ? totPecas(painelRef) : nr(v.partsCost) || 0;
-          return `<div class="fr-perfil"><div><span>Custo total</span><b style="font-size:1.15rem">${kz((nr(v.laborCost) || 0) + (nr(v.otherCost) || 0) + p)}</b></div></div>`;
+          return `<div class="fr-perfil"><div><span>Custo total</span><b style="font-size:1.0938rem">${kz((nr(v.laborCost) || 0) + (nr(v.otherCost) || 0) + p)}</b></div></div>`;
         },
       },
       { sec: "Planos Preventivos Cumpridos", nota: "Os planos marcados ficam com a última manutenção nesta data e nestes km." },

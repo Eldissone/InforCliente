@@ -2138,7 +2138,7 @@ async function renderMovements(container) {
                                 <span class="text-xs font-bold text-slate-700 truncate" title="Entregou">${esc(deliveredLabel)}</span>
                                 ${receivedLabel ? `
                                 <div class="flex items-center gap-1 min-w-0">
-                                    <span class="material-symbols-outlined text-[14px] text-slate-300 shrink-0">arrow_forward</span>
+                                    <span class="material-symbols-outlined text-[13px] text-slate-300 shrink-0">arrow_forward</span>
                                     <span class="text-xs font-bold text-emerald-700 truncate" title="Recebeu">${esc(receivedLabel)}</span>
                                 </div>
                                 ` : ""}

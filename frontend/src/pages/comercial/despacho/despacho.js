@@ -252,7 +252,7 @@ function render() {
           }
         </p>
         <div style="display:grid;gap:.75rem">
-          <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+          <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
             <span>Decisão</span>
             <select class="cell-list" id="dEstado" ${editable ? "" : "disabled"}>
               ${DECISIONS.map(
@@ -263,11 +263,11 @@ function render() {
               ).join("")}
             </select>
           </label>
-          <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+          <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
             <span>Preparado por</span>
             <input class="cell-manual" id="dPrep" value="${esc(D.prep || P.respOrc || "")}" ${editable ? "" : "disabled"}>
           </label>
-          <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+          <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
             <span>Observações</span>
             <input class="cell-manual" id="dObs" value="${esc(D.obs || "")}" ${editable ? "" : "disabled"}>
           </label>
@@ -298,7 +298,7 @@ function render() {
 }
 
 function kv(l, v) {
-  return `<div style="display:grid;gap:.125rem;font-size:.8125rem">
+  return `<div style="display:grid;gap:.125rem;font-size:0.75rem">
     <span style="color:var(--cm-muted)">${esc(l)}</span><span>${v}</span></div>`;
 }
 function row(l, v, strong) {
@@ -473,7 +473,7 @@ function openAward() {
       <div class="cm-head" style="margin-bottom:.5rem">
         <div>
           <div class="cm-head-num">Adjudicação</div>
-          <h2 class="cm-panel-title" style="font-size:1.0625rem">Adjudicar e criar a obra</h2>
+          <h2 class="cm-panel-title" style="font-size:1rem">Adjudicar e criar a obra</h2>
         </div>
         <button class="cm-chip" type="button" data-awx="close">Cancelar</button>
       </div>
@@ -484,19 +484,19 @@ function openAward() {
         <b>Isto não se desfaz.</b>
       </p>
       <div class="cm-wizard-grid">
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>Valor final do contrato (s/ IVA) <b style="color:var(--cm-bad-fg)">*</b></span>
           <input class="cell-manual" type="number" step="any" id="awV" value="${A.suggestedValue ?? Math.round(R.PVsi)}">
           <small>Preço da proposta: ${fmt(R.PVsi)}</small>
         </label>
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>Data de adjudicação</span>
           <input class="cell-manual" type="date" id="awD" value="${new Date().toISOString().slice(0, 10)}">
         </label>
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>N.º do contrato</span><input class="cell-manual" id="awC">
         </label>
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>Data real de início</span>
           <input class="cell-manual" type="date" id="awI" value="${esc(A.suggestedStart || "")}">
         </label>

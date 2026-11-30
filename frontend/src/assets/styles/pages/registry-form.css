@@ -16,7 +16,7 @@
 .registry-page h1 {
   margin: 0 0 1.25rem;
   font-family: Inter, sans-serif;
-  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  font-size: clamp(1.5938rem, 3vw, 2.125rem);
   line-height: 1.1;
   color: #212e3e;
 }
@@ -35,7 +35,7 @@
 .registry-lead,
 .registry-note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   color: #64748b;
 }
@@ -49,7 +49,7 @@
 
 .registry-section h2 {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -99,7 +99,7 @@
   border-radius: 0.9rem;
   background: #f8fafc;
   padding: 0.8rem 0.9rem;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
@@ -139,7 +139,7 @@
   border: 1px solid #e2e8f0;
   border-radius: 0.85rem;
   background: #f8fafc;
-  font-size: 0.82rem;
+  font-size: 0.7813rem;
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
@@ -173,7 +173,7 @@
   margin-bottom: 1rem;
   border: 0;
   border-radius: 10px;
-  font-size: 0.82rem;
+  font-size: 0.7813rem;
   font-weight: 800;
   cursor: pointer;
 }
@@ -249,7 +249,7 @@ body[data-registry="obras"] .registry-page>h1 {
   margin: 0 0 0.45rem;
   color: #17191d;
   font-family: Inter, sans-serif;
-  font-size: clamp(1.85rem, 3vw, 2.15rem);
+  font-size: clamp(1.75rem, 3vw, 2.0313rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -258,13 +258,13 @@ body[data-registry="obras"] .registry-page>h1 {
 .obra-form-heading p {
   margin: 0;
   color: #515151;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
 .obra-form-heading a {
   color: #0d3fd1;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
   text-decoration: none;
 }
@@ -279,7 +279,7 @@ body[data-registry="obras"] .registry-page>h1 {
   background: #ffffff;
   color: #1f2937 !important;
   font-family: Inter, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -295,7 +295,7 @@ body[data-registry="obras"] .registry-page>h1 {
 }
 
 .obra-top-list-btn .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 19px;
   color: #475569;
 }
 
@@ -308,7 +308,7 @@ body[data-registry="obras"] .registry-page>h1 {
 .obra-card h3 {
   margin: 0 0 20px;
   color: #121212;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
 }
 
@@ -323,7 +323,7 @@ body[data-registry="obras"] .registry-page>h1 {
   min-width: 0;
   width: 100%;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 24px;
   letter-spacing: 0;
@@ -342,7 +342,7 @@ body[data-registry="obras"] .registry-page>h1 {
   background: #fff;
   padding: 0 12px;
   color: #121212;
-  font: 400 14px/24px Inter, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -357,7 +357,7 @@ body[data-registry="obras"] .registry-page>h1 {
 
 .obra-form .registry-section h2 {
   margin: 0;
-  font-size: .85rem;
+  font-size: 0.8125rem;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -382,7 +382,7 @@ body[data-registry="obras"] .registry-page>h1 {
   border-radius: 10px;
   background: #fff;
   color: #515151;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -444,7 +444,7 @@ body[data-registry="obras"] .registry-page>h1 {
   border: 0;
   border-radius: .4rem;
   background: #fff;
-  font-size: .8rem;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 
@@ -516,7 +516,7 @@ body[data-registry="obras"] .registry-page>h1 {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   text-decoration: none;
 }
@@ -537,7 +537,7 @@ body[data-registry="obras"] .registry-page>h1 {
   height: 3rem;
   padding: 0 1rem;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -628,7 +628,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-page>h1 {
   margin-bottom: 1.25rem;
   color: #111827;
   font-family: Inter, sans-serif;
-  font-size: 1.55rem;
+  font-size: 1.4688rem;
   font-weight: 700;
 }
 
@@ -643,7 +643,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-form {
 
 body[data-registry]:not([data-registry="obras"]) .registry-lead {
   color: #4b5563;
-  font-size: .82rem;
+  font-size: 0.7813rem;
 }
 
 body[data-registry]:not([data-registry="obras"]) .registry-section {
@@ -659,7 +659,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-section:first-child {
 
 body[data-registry]:not([data-registry="obras"]) .registry-section h2 {
   color: #303030;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
@@ -672,7 +672,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-grid {
 body[data-registry]:not([data-registry="obras"]) .registry-field {
   gap: .55rem;
   color: #242424;
-  font-size: .82rem;
+  font-size: 0.7813rem;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -687,7 +687,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-field textarea {
   background: #fff;
   padding: .75rem;
   color: #333;
-  font-size: .85rem;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 
@@ -720,7 +720,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-check {
   border: 1px solid #e3e6eb;
   border-radius: .7rem;
   background: #fff;
-  font-size: .82rem;
+  font-size: 0.7813rem;
   font-weight: 400;
 }
 
@@ -740,7 +740,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-ghost {
   padding: 0 1.25rem;
   border: 1px solid #20e981;
   border-radius: .7rem;
-  font-size: .82rem;
+  font-size: 0.7813rem;
   font-weight: 500;
 }
 
@@ -799,13 +799,13 @@ body[data-registry]:not([data-registry="obras"]) .registry-ghost {
 .reg-existing-head h2 {
   margin: 0;
   color: #212e3e;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 800;
 }
 
 .reg-existing-head span {
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -817,7 +817,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-ghost {
 .reg-existing table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
 }
 
 .reg-existing th {
@@ -875,5 +875,5 @@ body[data-registry]:not([data-registry="obras"]) .registry-ghost {
 }
 
 .reg-row-action .material-symbols-outlined {
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
 }

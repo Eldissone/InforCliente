@@ -565,7 +565,7 @@ function renderBulkBar(visiveis) {
       ${
         canPay()
           ? `<label class="finance-btn finance-btn--sm" title="Anexar um único comprovativo a todos os pedidos selecionados (mesma transferência)">
-               <span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">attach_file</span> Anexar comprovativo<input type="file" hidden accept="application/pdf,image/*" id="cpBulkProofInput">
+               <span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">attach_file</span> Anexar comprovativo<input type="file" hidden accept="application/pdf,image/*" id="cpBulkProofInput">
              </label>`
           : ""
       }
@@ -658,7 +658,7 @@ function renderTable() {
               </td>
               <td data-stop>
                 <button type="button" class="fcp-iban${r.iban ? " ok" : " miss"}" data-cpiban="${esc(r.rowId)}" title="${esc(r.iban ? `${r.bankName ? `${r.bankName} · ` : ""}${r.iban}` : "Sem IBAN registado — clique para ver")}">
-                  <span class="material-symbols-outlined" style="font-size:15px">credit_card</span>
+                  <span class="material-symbols-outlined" style="font-size:14px">credit_card</span>
                 </button>
               </td>
               <td class="fcp-prod" title="${esc(r.product)}">${esc(r.product)}</td>
@@ -695,7 +695,7 @@ function renderPlano() {
   const R = allRows().filter((r) => S.plano.ids.has(r.rowId));
   const pagos = R.filter((r) => r.estCode === "PAGO").length;
   const falta = R.reduce((s, r) => s + Math.max(0, num(r.order?.totals?.total) - num(r.order?.paidAmount)), 0);
-  el.innerHTML = `<div class="cp-plano"><span class="material-symbols-outlined" style="font-size:18px">checklist</span>
+  el.innerHTML = `<div class="cp-plano"><span class="material-symbols-outlined" style="font-size:17px">checklist</span>
     <b>Plano de Pagamentos · semana de ${esc(dateOnly(S.plano.semana))}</b> — ${R.length} pedido(s) · ${pagos} pago(s) · por pagar ${fmtN(falta)}
     <span class="sp"></span>
     <a class="finance-btn finance-btn--sm" href="/Financeiro/plano-pagamentos?semana=${encodeURIComponent(S.plano.semana)}">← Voltar ao Plano</a>
@@ -976,7 +976,7 @@ function openOrderDetailModal(orderId) {
         ? files
             .map(
               (f) => `<span class="fcp-att">
-                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">attach_file</span> ${esc(f.fileName)}</a>
+                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">attach_file</span> ${esc(f.fileName)}</a>
                 ${allowRemove && canPay() ? `<button type="button" class="fcp-attdel" data-rpddelatt="${esc(f.id)}" title="Retirar este anexo (fica no histórico)">×</button>` : ""}
               </span>`
             )
@@ -987,7 +987,7 @@ function openOrderDetailModal(orderId) {
       <div class="rpd-head">
         <div>
           <div class="rg-kick">${esc(o.number)} · ${esc((REQUEST_TYPE_LABEL[o.requestType] || o.requestType).toUpperCase())}</div>
-          <h3 style="margin:2px 0;font-size:18px">${esc(r.beneficiary)} <span class="fcal-pill fcal-pill--${tone}">${esc(r.estLabel)}</span></h3>
+          <h3 style="margin:2px 0;font-size:17px">${esc(r.beneficiary)} <span class="fcal-pill fcal-pill--${tone}">${esc(r.estLabel)}</span></h3>
           <div class="fx2-mut t3-small">Pedido por ${esc(o.requestedBy || "—")} em ${dateOnly(o.createdAt)}</div>
         </div>
         <div class="rpd-acts">
@@ -1046,7 +1046,7 @@ function openOrderDetailModal(orderId) {
           <span>Total s/ IVA <b>${fmtN(o.totals?.base)}</b></span>
           <span>IVA <b>${fmtN(o.totals?.vat)}</b></span>
           <span>Retenção na fonte <b>${fmtN(o.totals?.withheld)}</b></span>
-          <span>Total a pagar <b style="font-size:15px">${fmtN(o.totals?.total)} ${esc(r.currency)}</b></span>
+          <span>Total a pagar <b style="font-size:14px">${fmtN(o.totals?.total)} ${esc(r.currency)}</b></span>
           <span>Pago <b>${fmtN(r.paid)}</b></span>
           <span>Em dívida <b class="${r.payable > 0.5 ? "f0-neg" : "fcal-in"}">${fmtN(r.payable)}</b></span>
         </div>

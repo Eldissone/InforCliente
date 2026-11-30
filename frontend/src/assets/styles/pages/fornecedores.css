@@ -31,7 +31,7 @@ body[data-registry="fornecedores"] {
   margin: 0 0 0.45rem;
   color: #17191d;
   font-family: Inter, sans-serif;
-  font-size: clamp(1.85rem, 3vw, 2.15rem);
+  font-size: clamp(1.75rem, 3vw, 2.0313rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -40,7 +40,7 @@ body[data-registry="fornecedores"] {
 .forn-lead {
   margin: 0;
   color: #8d95a3;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -54,7 +54,7 @@ body[data-registry="fornecedores"] {
   background: #ffffff;
   color: #1f2937 !important;
   font-family: Inter, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -70,7 +70,7 @@ body[data-registry="fornecedores"] {
 }
 
 .forn-top-btn .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 19px;
   color: #475569;
 }
 
@@ -89,7 +89,7 @@ body[data-registry="fornecedores"] {
 .forn-card h2 {
   margin: 0 0 1.35rem;
   color: #17191d;
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -106,7 +106,7 @@ body[data-registry="fornecedores"] {
   gap: 0.45rem;
   min-width: 0;
   color: #2a2e36;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -128,7 +128,7 @@ body[data-registry="fornecedores"] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, sans-serif;
+  font: 400 0.8438rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -175,7 +175,7 @@ body[data-registry="fornecedores"] {
   border-radius: 0.95rem;
   background: #059669;
   color: #fff;
-  font: 700 0.82rem/1 Inter, sans-serif;
+  font: 700 0.7813rem/1 Inter, sans-serif;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -255,7 +255,7 @@ body[data-registry="fornecedores"] {
   border-radius: 0.8rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.88rem/1.4 Inter, sans-serif;
+  font: 400 0.8125rem/1.4 Inter, sans-serif;
 }
 
 .forn-bank-row input:focus {
@@ -270,7 +270,7 @@ body[data-registry="fornecedores"] {
   border-radius: 0.8rem;
   background: #eef1f5;
   color: #64748b;
-  font-size: 1.1rem;
+  font-size: 1.0313rem;
   cursor: pointer;
 }
 
@@ -296,7 +296,7 @@ body[data-registry="fornecedores"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 600 0.92rem/1 Inter, sans-serif;
+  font: 600 0.875rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -312,7 +312,7 @@ body[data-registry="fornecedores"] {
 .forn-denied {
   margin: 0;
   color: #8d95a3;
-  font-size: 0.88rem;
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 720px) {
@@ -355,14 +355,14 @@ body[data-registry="fornecedores"] {
 /* ── RG3 Novo Terceiro (protótipo) ── */
 .tc-kick { color: #168a5a; font-size: .75rem; font-weight: 700; letter-spacing: .06em; margin-bottom: .15rem; }
 .tc-req { color: #c2352b; }
-.tc-muted { color: #8b93a1; font-size: .78rem; font-weight: 500; }
-.tc-sub { font-size: .9rem; font-weight: 700; color: #2a2e36; margin: 1rem 0 .6rem; }
+.tc-muted { color: #8b93a1; font-size: 0.75rem; font-weight: 500; }
+.tc-sub { font-size: 0.8438rem; font-weight: 700; color: #2a2e36; margin: 1rem 0 .6rem; }
 .tc-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
-.tc-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 3rem; padding: 0 1rem; border-radius: .95rem; background: #f3f5f8; font-size: .86rem; font-weight: 600; color: #2a2e36; cursor: pointer; }
+.tc-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 3rem; padding: 0 1rem; border-radius: .95rem; background: #f3f5f8; font-size: 0.8125rem; font-weight: 600; color: #2a2e36; cursor: pointer; }
 .tc-chip input { width: 1rem; height: 1rem; accent-color: #168a5a; }
 .tc-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem 1.1rem; align-items: end; padding: .9rem 0; border-bottom: 1px dashed #e6eaf0; }
 .tc-row .tc-w2 { grid-column: span 2; }
-.tc-del { justify-self: start; border: 0; background: none; color: #8b93a1; font-size: .8rem; font-weight: 600; cursor: pointer; padding: .4rem 0; }
+.tc-del { justify-self: start; border: 0; background: none; color: #8b93a1; font-size: 0.75rem; font-weight: 600; cursor: pointer; padding: .4rem 0; }
 .tc-del:hover { color: #c2352b; }
 #tcContas + .forn-add-bank, #tcContatos + .forn-add-bank { margin-top: .9rem; }
 @media (max-width: 860px) { .tc-row { grid-template-columns: minmax(0, 1fr); } .tc-row .tc-w2 { grid-column: auto; } }

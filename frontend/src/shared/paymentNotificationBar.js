@@ -182,7 +182,7 @@ function renderCurrent() {
   }
 
   const icon = document.createElement("span");
-  icon.className = "material-symbols-outlined text-[22px] shrink-0 mt-0.5";
+  icon.className = "material-symbols-outlined text-[20.5px] shrink-0 mt-0.5";
   icon.textContent = style.icon;
 
   const body = document.createElement("div");
@@ -233,7 +233,7 @@ function renderCurrent() {
   closeBtn.type = "button";
   closeBtn.setAttribute("aria-label", "Fechar notificação");
   closeBtn.className = "w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/15 transition-colors";
-  closeBtn.innerHTML = `<span class="material-symbols-outlined text-[20px]">close</span>`;
+  closeBtn.innerHTML = `<span class="material-symbols-outlined text-[19px]">close</span>`;
   closeBtn.addEventListener("click", () => {
     closeCurrent(true);
   });

@@ -111,7 +111,7 @@ function createBell() {
   bellEl.setAttribute("aria-label", "Notificações");
   bellEl.title = "Notificações";
   bellEl.innerHTML = `
-    <span class="material-symbols-outlined" style="font-size:22px;">notifications</span>
+    <span class="material-symbols-outlined" style="font-size:20.5px;">notifications</span>
     <span data-bell-badge style="display:none;position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;line-height:1;">0</span>
   `;
   badgeEl = bellEl.querySelector("[data-bell-badge]");
@@ -149,7 +149,7 @@ function createPanel() {
   panelEl.setAttribute("aria-label", "Centro de notificações");
   panelEl.setAttribute(
     "style",
-    "position:fixed;display:none;flex-direction:column;width:min(420px,calc(100vw - 32px));max-height:min(620px,calc(100vh - 96px));background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.25);z-index:120;overflow:hidden;font-size:13px;"
+    "position:fixed;display:none;flex-direction:column;width:min(420px,calc(100vw - 32px));max-height:min(620px,calc(100vh - 96px));background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.25);z-index:120;overflow:hidden;font-size:12px;"
   );
   panelEl.addEventListener("click", (e) => e.stopPropagation());
   document.body.appendChild(panelEl);
@@ -313,10 +313,10 @@ function headerHtml() {
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
         ${
           settings
-            ? `<button type="button" data-nc-back aria-label="Voltar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:20px;">arrow_back</span></button>`
+            ? `<button type="button" data-nc-back aria-label="Voltar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">arrow_back</span></button>`
             : `<span class="material-symbols-outlined" style="color:#2afc8d;">notifications</span>`
         }
-        <strong style="font-size:14px;">${settings ? "Preferências de alertas" : "Notificações"}</strong>
+        <strong style="font-size:13px;">${settings ? "Preferências de alertas" : "Notificações"}</strong>
       </div>
       <div style="display:flex;align-items:center;gap:4px;">
         ${
@@ -327,9 +327,9 @@ function headerHtml() {
                   ? `<button type="button" data-nc-approvals title="Aprovar vários de uma vez" style="${BTN}color:#0f172a;background:#2afc8d;font-size:11px;font-weight:800;padding:5px 9px;">Aprovações · ${state.approvals.total}</button>`
                   : ""
               }<button type="button" data-nc-readall style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.unread ? "" : "disabled"}>Marcar todas como lidas</button>
-               <button type="button" data-nc-settings aria-label="Preferências de alertas" title="Preferências de alertas" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:20px;">tune</span></button>`
+               <button type="button" data-nc-settings aria-label="Preferências de alertas" title="Preferências de alertas" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">tune</span></button>`
         }
-        <button type="button" data-nc-close aria-label="Fechar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:20px;">close</span></button>
+        <button type="button" data-nc-close aria-label="Fechar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">close</span></button>
       </div>
     </header>`;
 }
@@ -366,7 +366,7 @@ function itemHtml(n) {
   const muted = n.projectId && isProjectMuted(n.projectId);
   return `
     <li data-nc-item="${escapeHtml(n.id)}" style="display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer;background:${n.read ? "#fff" : "#f8fafc"};${priorityColor ? `box-shadow:inset 3px 0 0 ${priorityColor};` : ""}">
-      <span class="material-symbols-outlined" aria-hidden="true" style="flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;color:${meta.color};background:${meta.color}14;">${meta.icon}</span>
+      <span class="material-symbols-outlined" aria-hidden="true" style="flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;color:${meta.color};background:${meta.color}14;">${meta.icon}</span>
       <div style="flex:1;min-width:0;">
         <div style="display:flex;align-items:flex-start;gap:6px;">
           <p style="flex:1;margin:0;font-weight:${n.read ? 600 : 800};line-height:1.3;">${escapeHtml(n.title)}</p>
@@ -395,7 +395,7 @@ function listHtml() {
   }
   if (!state.items.length) {
     return `<div style="padding:36px 24px;text-align:center;color:#64748b;">
-      <span class="material-symbols-outlined" style="font-size:36px;color:#cbd5e1;">notifications_off</span>
+      <span class="material-symbols-outlined" style="font-size:34px;color:#cbd5e1;">notifications_off</span>
       <p style="margin:6px 0 0;">Sem notificações${state.filter !== "all" || state.projectId ? " neste filtro" : ""}.</p>
     </div>`;
   }

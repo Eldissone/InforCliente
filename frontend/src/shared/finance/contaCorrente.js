@@ -163,7 +163,7 @@ function extrato() {
               : l.tipo === "FT" && l.emAberto > 0.005
                 ? `<button type="button" class="finance-btn finance-btn--sm" data-ccnc="${esc(l.faturaId)}|${l.emAberto}|${esc(l.doc)}">Nota de crédito</button>`
                 : l.tipo === "NC" && l.notaId
-                  ? `<button type="button" class="finance-btn finance-btn--sm" data-ccncdel="${esc(l.notaId)}" title="Apagar a nota de crédito"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">close</span></button>`
+                  ? `<button type="button" class="finance-btn finance-btn--sm" data-ccncdel="${esc(l.notaId)}" title="Apagar a nota de crédito"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">close</span></button>`
                   : ""
           }</td>
         </tr>`
@@ -252,9 +252,9 @@ function exportarExtratoPdf() {
   w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Extrato Cliente · ${esc(x.nome)}</title>
     <style>
       body{font:12px/1.45 Inter, sans-serif;color:#0f172a;margin:24px}
-      h1{font-size:18px;margin:0 0 4px} .mut{color:#64748b}
+      h1{font-size:17px;margin:0 0 4px} .mut{color:#64748b}
       .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
-      .kpi{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px} .kpi b{display:block;font-size:15px}
+      .kpi{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px} .kpi b{display:block;font-size:14px}
       table{width:100%;border-collapse:collapse;margin-top:12px}
       th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left}
       th.r,td.r{text-align:right} tfoot td{font-weight:700;border-top:2px solid #0f172a}

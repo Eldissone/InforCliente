@@ -69,7 +69,7 @@ function render() {
         S.readonly
           ? ""
           : `<div class="cm-filter-actions">
-               <button class="cm-chip" type="button" id="oqImport" data-cm-write="1" title="A IA lê a folha e mostra as linhas para rever"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">auto_awesome</span> Importar Excel</button>
+               <button class="cm-chip" type="button" id="oqImport" data-cm-write="1" title="A IA lê a folha e mostra as linhas para rever"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Importar Excel</button>
                <button class="cm-chip is-on" type="button" id="oqNew" data-cm-write="1">+ Novo orçamento</button>
              </div>`
       }
@@ -116,7 +116,7 @@ function rowHtml(b) {
         ${
           canDelRow
             ? `<button type="button" class="cm-chip is-danger" data-del-budget="${esc(b.id)}" data-del-number="${esc(b.number)}" title="Eliminar orçamento" aria-label="Eliminar orçamento ${esc(b.number)}">
-                 <span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">delete</span>
+                 <span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">delete</span>
                </button>`
             : ""
         }
@@ -180,7 +180,7 @@ function drawNew() {
     } else {
       input = `<input class="cell-manual${E[k] ? " cm-invalid" : ""}" type="${ty}" data-nv="${k}" value="${esc(v)}" placeholder="${esc(ph)}">`;
     }
-    return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);grid-column:span ${span}">
+    return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span ${span}">
       <span>${label}${required ? ' <b style="color:var(--cm-bad-fg)">*</b>' : ""}</span>
       ${input}
       ${E[k] ? `<small style="color:var(--cm-bad-fg)">${esc(E[k])}</small>` : help ? `<small>${esc(help)}</small>` : ""}
@@ -193,7 +193,7 @@ function drawNew() {
       <div class="cm-head" style="margin-bottom:.5rem">
         <div>
           <div class="cm-head-num">Novo orçamento</div>
-          <h2 class="cm-title" style="font-size:1.25rem">Dados do orçamento</h2>
+          <h2 class="cm-title" style="font-size:1.1875rem">Dados do orçamento</h2>
         </div>
         <button class="cm-chip" type="button" data-nvx="cancel">Cancelar</button>
       </div>
@@ -216,7 +216,7 @@ function drawNew() {
           : `<div class="cm-note is-bad">Ainda não há baremes na biblioteca da empresa. Sem eles as folhas de custo ficam a zero — carregue-os primeiro em <a href="/comercial/base/baremes">Base › Baremes</a>.</div>`
       }
 
-      <h3 class="cm-panel-title" style="font-size:.9375rem;margin:1rem 0 .5rem">1. Cliente e obra</h3>
+      <h3 class="cm-panel-title" style="font-size:0.875rem;margin:1rem 0 .5rem">1. Cliente e obra</h3>
       <div class="cm-wizard-grid">
         ${field("clientId", "Cliente", {
           span: 2,
@@ -231,14 +231,14 @@ function drawNew() {
             ? `<div class="cm-note" style="grid-column:span 2;margin:0">
                  <b class="small">Novo cliente — fica gravado na base de clientes</b>
                  <div class="cm-wizard-grid" style="margin-top:.5rem">
-                   <label style="display:grid;gap:.25rem;font-size:.8125rem">
+                   <label style="display:grid;gap:.25rem;font-size:0.75rem">
                      <span>Nome <b style="color:var(--cm-bad-fg)">*</b></span>
                      <input class="cell-manual${E.newClientName ? " cm-invalid" : ""}" data-nc="name" value="${esc(F.newClient.name)}">
                      ${E.newClientName ? `<small style="color:var(--cm-bad-fg)">${esc(E.newClientName)}</small>` : ""}
                    </label>
-                   <label style="display:grid;gap:.25rem;font-size:.8125rem"><span>Setor</span>
+                   <label style="display:grid;gap:.25rem;font-size:0.75rem"><span>Setor</span>
                      <input class="cell-manual" data-nc="industry" value="${esc(F.newClient.industry)}"></label>
-                   <label style="display:grid;gap:.25rem;font-size:.8125rem"><span>Província / região</span>
+                   <label style="display:grid;gap:.25rem;font-size:0.75rem"><span>Província / região</span>
                      <input class="cell-manual" data-nc="region" value="${esc(F.newClient.region)}"></label>
                  </div>
                </div>`
@@ -250,7 +250,7 @@ function drawNew() {
         ${field("projectDirName", "Diretor / responsável do projeto")}
       </div>
 
-      <h3 class="cm-panel-title" style="font-size:.9375rem;margin:1rem 0 .5rem">2. Prazos</h3>
+      <h3 class="cm-panel-title" style="font-size:0.875rem;margin:1rem 0 .5rem">2. Prazos</h3>
       <div class="cm-wizard-grid">
         ${field("startDate", "Data prevista de início", { ty: "date", required: true })}
         ${field("endDate", "Data prevista de conclusão", { ty: "date", required: true })}
@@ -258,7 +258,7 @@ function drawNew() {
         ${field("priceBaseDate", "Data-base dos preços", { ty: "date" })}
       </div>
 
-      <h3 class="cm-panel-title" style="font-size:.9375rem;margin:1rem 0 .5rem">3. Moeda e formação do preço</h3>
+      <h3 class="cm-panel-title" style="font-size:0.875rem;margin:1rem 0 .5rem">3. Moeda e formação do preço</h3>
       <div class="cm-wizard-grid">
         ${field("currencyBase", "Moeda-base", { required: true, options: moedas.map((m) => ({ v: m, l: m })) })}
         ${field("currencyRef", "Moeda de referência", { options: [{ v: "", l: "—" }, ...moedas.map((m) => ({ v: m, l: m }))] })}
@@ -274,7 +274,7 @@ function drawNew() {
         ${field("vatRate", "IVA", { ty: "pct" })}
       </div>
 
-      <h3 class="cm-panel-title" style="font-size:.9375rem;margin:1rem 0 .5rem">4. Baremes a usar</h3>
+      <h3 class="cm-panel-title" style="font-size:0.875rem;margin:1rem 0 .5rem">4. Baremes a usar</h3>
       <div class="cm-wizard-grid">
         ${field("baremSource", "Custos internos (salários, equipamentos, viaturas…)", {
           span: 2,

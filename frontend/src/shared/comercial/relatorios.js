@@ -93,7 +93,7 @@ export function viewR1(ctx) {
     ],
     ["Compras", [card("shopping_cart", "Necessidades e pedido de cotação", "Artigos a comprar e o pedido em Excel (C0)", href(`/comercial/necessidades?orc=${id}`))]],
   ];
-  return `<div class="cm-head" style="margin-bottom:.5rem"><div><div class="cm-head-num">R1</div><h2 class="cm-panel-title" style="font-size:1.0625rem">Relatórios e documentos</h2>
+  return `<div class="cm-head" style="margin-bottom:.5rem"><div><div class="cm-head-num">R1</div><h2 class="cm-panel-title" style="font-size:1rem">Relatórios e documentos</h2>
     <p class="cm-lead" style="margin-top:.25rem">Todos os documentos que o programa produz sobre este orçamento, num só sítio. Cada um abre a página onde se gera.</p></div><div class="cm-head-actions"></div></div>
     ${G.map(([g, it]) => `<h3 class="cm-panel-title rel-g">${esc(g)}</h3><div class="rel-cards">${it.join("")}</div>`).join("")}
     ${S.relVer ? relatorio() : ""}`;

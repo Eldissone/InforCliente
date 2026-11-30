@@ -575,7 +575,7 @@ function actionsCell(m) {
         : `<button type="button" class="cr-act cr-act--amber" data-action="assign"><span class="material-symbols-outlined">link</span><span>Associar custo</span></button>`
     );
   }
-  btns.push(`<button type="button" class="fin-icon-btn fin-icon-btn--slate" title="Classificar" data-action="classify"><span class="material-symbols-outlined" style="font-size:17px">edit_note</span></button>`);
+  btns.push(`<button type="button" class="fin-icon-btn fin-icon-btn--slate" title="Classificar" data-action="classify"><span class="material-symbols-outlined" style="font-size:16px">edit_note</span></button>`);
   return `<div class="ac-actions">${btns.join("")}</div>`;
 }
 

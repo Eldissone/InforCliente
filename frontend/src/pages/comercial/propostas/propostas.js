@@ -249,7 +249,7 @@ function render() {
    `;
 
   const area = (k, l, rows = 3, help = "") => `
-    <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+    <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
       <span>${esc(l)}</span>
       <textarea class="cell-manual" rows="${rows}" data-body="${k}" ${dis}>${esc((p.body || {})[k])}</textarea>
       ${help ? `<small>${esc(help)}</small>` : ""}
@@ -260,7 +260,7 @@ function render() {
       <div class="cm-head" style="margin-bottom:.5rem">
         <div>
           <div class="cm-head-num">${esc(p.number)}</div>
-          <h2 class="cm-panel-title" style="font-size:1.0625rem">${esc(p.budget ? p.budget.projectName : "Proposta")}</h2>
+          <h2 class="cm-panel-title" style="font-size:1rem">${esc(p.budget ? p.budget.projectName : "Proposta")}</h2>
           <p class="cm-lead" style="margin-top:.25rem">
             ${esc(p.budget?.client ? p.budget.client.name : "sem cliente")} ·
             orçamento ${esc(p.budget ? `${p.budget.number} ${p.budget.revision}` : "—")}
@@ -293,7 +293,7 @@ function render() {
         ${area("validade", "Validade", 2)}
         ${area("exclusoes", "Exclusões", 3)}
         ${area("notas", "Notas", 2)}
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);max-width:16rem">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);max-width:16rem">
           <span>Válida até</span>
           <input class="cell-manual" type="date" id="pValid" value="${esc(p.validUntil || "")}" ${dis}>
         </label>
@@ -391,7 +391,7 @@ function render() {
         lista de preços e condições comerciais. O que se vê aqui é exactamente o que sai no PDF.
       </p>
       <div class="cm-head-actions" style="margin:.5rem 0 .75rem;flex-wrap:wrap;gap:.5rem">
-        <label style="display:flex;align-items:center;gap:.4rem;font-size:.8125rem;color:var(--cm-muted)">
+        <label style="display:flex;align-items:center;gap:.4rem;font-size:0.75rem;color:var(--cm-muted)">
           <span>Lista de preços</span>
           <select class="cell-manual" id="pFmt" ${dis} style="min-width:16rem">
             ${FORMATOS.map(
@@ -436,7 +436,7 @@ function renderTerms(editable) {
         : ty === "date"
           ? `<input class="cell-manual" type="date" data-term="${k}" value="${esc(v ? String(v).slice(0, 10) : "")}" ${dis}>`
           : `<input class="cell-manual" type="number" step="any" data-term="${k}" value="${v ?? ""}" ${dis}>`;
-    return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+    return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
       <span>${esc(l)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>`;
   };
 
@@ -445,7 +445,7 @@ function renderTerms(editable) {
       <h3 class="cm-panel-title">Condições de pagamento</h3>
       <p class="cm-panel-sub">Como o cliente paga esta obra. Mudar aqui refaz o calendário abaixo.</p>
       <div style="display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))">
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);grid-column:span 2">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span 2">
           <span>Modo</span>
           <select class="cell-list" data-term="modo" ${dis}>
             ${Object.entries(MODE_LABELS)
@@ -468,7 +468,7 @@ function renderTerms(editable) {
 }
 
 function periodField(t, dis) {
-  return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+  return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
     <span>Periodicidade dos autos</span>
     <select class="cell-list" data-term="per" ${dis}>
       ${["Mensal", "Quinzenal", "Semanal"].map((x) => `<option${t.per === x ? " selected" : ""}>${x}</option>`).join("")}
@@ -489,7 +489,7 @@ function renderMilestones(t, editable) {
   ];
 
   return `
-    <h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">Marcos de pagamento</h4>
+    <h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">Marcos de pagamento</h4>
     <div class="cm-table-wrap"><table class="cm-table">
       <thead><tr><th>Marco</th><th class="num">%</th><th class="num">Valor s/ IVA</th><th>Quando</th><th>Data / % execução</th>${editable ? "<th></th>" : ""}</tr></thead>
       <tbody>${rows

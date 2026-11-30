@@ -180,7 +180,7 @@ function renderHead() {
   el("cmBudgetHead").innerHTML = `
     <div class="cm-bh-left">
       <div class="cm-head-num">${esc(b.number)} · ${esc(b.revision)} · ${esc(b.client ? b.client.name : "sem cliente")}</div>
-      <h1 class="cm-title" style="font-size:1.25rem">${esc(S.doc.params.obra || b.projectName)}</h1>
+      <h1 class="cm-title" style="font-size:1.1875rem">${esc(S.doc.params.obra || b.projectName)}</h1>
       <div class="cm-calc" style="font-size:.75rem">${esc(S.doc.params.local || "")} · ${esc(b.costCenterCode || "sem centro de custo")}</div>
     </div>
     <div class="cm-bh-kpis">
@@ -202,7 +202,7 @@ function renderHead() {
       ${
         S.canDelete && !b.locked && b.status !== "ADJUDICADO" && !b.awardedProjectId
           ? `<button class="cm-chip is-danger" type="button" id="bDelete" title="Eliminar orçamento">
-               <span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">delete</span> Eliminar
+               <span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">delete</span> Eliminar
              </button>`
           : ""
       }
@@ -384,7 +384,7 @@ async function openImportQt() {
     <div class="cm-modal" role="dialog" aria-modal="true" aria-labelledby="qtImpTitle">
       <h3 id="qtImpTitle" class="cm-panel-title">Importar mapa de quantidades</h3>
       <p class="cm-lead">Os valores entram como estão na obra. As unidades passam para a grafia do orçamento e o original fica guardado.</p>
-      <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+      <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
         <span>Obra</span>
         <select id="qtObra" class="cell-list">
           <option value="">Escolher…</option>
@@ -398,7 +398,7 @@ async function openImportQt() {
       </label>
       ${
         temMapa
-          ? `<label style="display:flex;gap:.5rem;align-items:center;font-size:.8125rem;margin-top:.625rem">
+          ? `<label style="display:flex;gap:.5rem;align-items:center;font-size:0.75rem;margin-top:.625rem">
                <input type="checkbox" id="qtAppend"> Acrescentar às ${(S.doc.sheets.qt || []).length} linha(s) que já lá estão
                <span class="cm-calc">(por omissão substitui tudo)</span>
              </label>`
@@ -542,7 +542,7 @@ function viewSheet(key) {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">${esc(def.title)}</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">${esc(def.title)}</h2>
         <p class="cm-lead" style="margin-top:.25rem">${esc(def.lead)}</p>
       </div>
       <div class="cm-head-actions">
@@ -552,7 +552,7 @@ function viewSheet(key) {
                ${S.R.precoDado ? `<span class="cm-pill is-good">É o preço de venda</span>` : `<span class="cm-pill">Não é o preço de venda</span>`}
                ${
                  editable && (S.doc.sheets.qt || []).some((l) => l.desc && Number(l.q) > 0)
-                   ? `<button class="cm-chip" type="button" id="bComporQt" title="A IA propõe os recursos que cada trabalho leva por unidade"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">auto_awesome</span> Compor custos</button>`
+                   ? `<button class="cm-chip" type="button" id="bComporQt" title="A IA propõe os recursos que cada trabalho leva por unidade"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Compor custos</button>`
                    : ""
                }
                ${editable ? `<button class="cm-chip is-on" type="button" id="bImportQt">Importar de uma obra</button>` : ""}`
@@ -678,11 +678,11 @@ function viewParams() {
     } else {
       input = `<input class="cell-manual" data-par="${k}" value="${esc(v)}" ${dis}>`;
     }
-    return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+    return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
       <span>${esc(l)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>`;
   };
   const ro = (l, v, help = "") =>
-    `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+    `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
       <span>${esc(l)}</span><span class="cell-auto" style="text-align:left">${v}</span>
       ${help ? `<small>${esc(help)}</small>` : ""}</label>`;
 
@@ -691,7 +691,7 @@ function viewParams() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Parâmetros do orçamento</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Parâmetros do orçamento</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Começaram como cópia dos parâmetros da empresa. A partir daqui só valem para este orçamento:
           alterá-los não mexe nos outros.
@@ -819,7 +819,7 @@ function viewDash() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Dashboard do orçamento</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Dashboard do orçamento</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Onde está o dinheiro deste orçamento e se a margem chega. Em ${esc(mb)}, sem IVA.
         </p>
@@ -920,7 +920,7 @@ function viewTerms() {
         : ty === "date"
           ? `<input class="cell-manual" type="date" data-term="${k}" value="${esc(v ? String(v).slice(0, 10) : "")}" ${dis}>`
           : `<input class="cell-manual" type="number" step="any" data-term="${k}" value="${v ?? ""}" ${dis}>`;
-    return `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+    return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
       <span>${esc(l)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>`;
   };
 
@@ -931,7 +931,7 @@ function viewTerms() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Condições de pagamento</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Condições de pagamento</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Como é que o cliente paga esta obra. Estas são as <b>condições previstas</b> na proposta;
           quando o orçamento for adjudicado, o contrato pode trazer outras e ficam registadas as duas.
@@ -955,7 +955,7 @@ function viewTerms() {
     <section class="cm-panel">
       <h3 class="cm-panel-title">Regras</h3>
       <div style="display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))">
-        <label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted);grid-column:span 2">
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span 2">
           <span>Modo</span>
           <select class="cell-list" data-term="modo" ${dis}>
             ${Object.entries(TERM_MODES).map(([k, l]) => `<option value="${k}"${t.modo === k ? " selected" : ""}>${esc(l)}</option>`).join("")}
@@ -966,7 +966,7 @@ function viewTerms() {
         ${
           isMarcos
             ? ""
-            : `<label style="display:grid;gap:.25rem;font-size:.8125rem;color:var(--cm-muted)">
+            : `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
                  <span>Periodicidade dos autos</span>
                  <select class="cell-list" data-term="per" ${dis}>
                    ${["Mensal", "Quinzenal", "Semanal"].map((x) => `<option${t.per === x ? " selected" : ""}>${x}</option>`).join("")}
@@ -981,7 +981,7 @@ function viewTerms() {
 
       ${
         isMarcos
-          ? `<h4 class="cm-panel-title" style="font-size:.875rem;margin:1rem 0 .5rem">Marcos de pagamento</h4>
+          ? `<h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">Marcos de pagamento</h4>
              <div class="cm-table-wrap"><table class="cm-table">
                <thead><tr><th>Marco</th><th class="num">%</th><th class="num">Valor s/ IVA</th><th>Quando</th><th>Data / % execução</th>${editable ? "<th></th>" : ""}</tr></thead>
                <tbody>${marcos
@@ -1097,7 +1097,7 @@ function viewVerif() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Verificação dos cálculos</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Verificação dos cálculos</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Cada número do orçamento com a conta que o produziu, de cima a baixo. Serve para confirmar
           antes de decidir a margem.
@@ -1183,7 +1183,7 @@ function viewAbc() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Análise ABC</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Análise ABC</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Pareto dos componentes de custo direto: A = maior impacto (até ${pct(P.abcA, 0)} acumulado),
           B = intermédio (até ${pct(P.abcB, 0)}), C = o resto. É nos itens A que vale a pena negociar.
@@ -1235,7 +1235,7 @@ function viewBaremes() {
   return `
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Baremes deste orçamento</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Baremes deste orçamento</h2>
         <p class="cm-lead" style="margin-top:.25rem">
           Cópia dos baremes da empresa no momento em que o orçamento foi criado, como no ficheiro Excel.
           Mexer na biblioteca da empresa não mexe aqui — e ao contrário.
@@ -1600,7 +1600,7 @@ function showConflict(p) {
       <div class="cm-head" style="margin-bottom:.5rem">
         <div>
           <div class="cm-head-num">Conflito ao guardar</div>
-          <h2 class="cm-panel-title" style="font-size:1.0625rem">Outra pessoa gravou este orçamento</h2>
+          <h2 class="cm-panel-title" style="font-size:1rem">Outra pessoa gravou este orçamento</h2>
         </div>
         <button class="cm-chip" type="button" data-cfx="close">Fechar</button>
       </div>

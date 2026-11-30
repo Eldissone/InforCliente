@@ -39,7 +39,7 @@ function envolver(corpo) {
     <div class="cm-head" style="margin-bottom:.5rem">
       <div>
         <div class="cm-head-num">Comercial · composição de custos</div>
-        <h2 class="cm-panel-title" style="font-size:1.0625rem">Compor os custos a partir do mapa</h2>
+        <h2 class="cm-panel-title" style="font-size:1rem">Compor os custos a partir do mapa</h2>
       </div>
       <button class="cm-chip" type="button" id="ccFechar">Fechar</button>
     </div>
@@ -80,7 +80,7 @@ function passoEscolher() {
     </div>
     <div class="cm-head-actions" style="margin-top:.75rem">
       <button class="cm-chip is-on" type="button" id="ccCompor" ${S.aCorrer || !n ? "disabled" : ""}>
-        ${S.aCorrer ? "A compor…" : `<span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">auto_awesome</span> Compor ${n} trabalho(s)`}
+        ${S.aCorrer ? "A compor…" : `<span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Compor ${n} trabalho(s)`}
       </button>
       <span class="cm-lead" id="ccMsg" style="margin:0"></span>
     </div>`);
