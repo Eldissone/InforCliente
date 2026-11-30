@@ -109,7 +109,7 @@
 /* Logística: separadores actuais, controlos do Figma. */
 body[data-shell="figma"] main {
   color: #121212;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"] main > header h1 {
@@ -180,7 +180,7 @@ body[data-shell="figma"] #modalContainer select {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   box-shadow: none;
 }
 

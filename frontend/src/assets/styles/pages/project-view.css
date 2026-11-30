@@ -394,7 +394,7 @@
 /* Vista da obra: mesmos separadores e dados, com os controlos do Figma. */
 body[data-shell="figma"] main {
   color: #121212;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"] main h1 {
@@ -470,14 +470,14 @@ body[data-shell="figma"] main select {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
 body[data-shell="figma"] main textarea {
   border: 1px solid #d0d0d0;
   border-radius: 10px;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
 }
 
 body[data-shell="figma"] main input:focus,
@@ -647,7 +647,7 @@ body[data-shell="figma"] .dp-toolbar-sort select {
   max-width: 100%;
   padding: 0.4rem 0.7rem;
   border-radius: 10px;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;

@@ -251,7 +251,7 @@ function exportarExtratoPdf() {
   if (!w) return toast("Permita pop-ups para gerar o Extrato PDF.", { type: "info" });
   w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Extrato Cliente · ${esc(x.nome)}</title>
     <style>
-      body{font:12px/1.45 system-ui,-apple-system,sans-serif;color:#0f172a;margin:24px}
+      body{font:12px/1.45 Inter, sans-serif;color:#0f172a;margin:24px}
       h1{font-size:18px;margin:0 0 4px} .mut{color:#64748b}
       .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
       .kpi{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px} .kpi b{display:block;font-size:15px}

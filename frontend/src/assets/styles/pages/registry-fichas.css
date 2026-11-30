@@ -27,7 +27,7 @@ body[data-stock-view="warehouses"] {
 .rf-title {
   margin: 0 0 0.45rem;
   color: #17191d;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: clamp(1.85rem, 3vw, 2.15rem);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -71,7 +71,7 @@ body[data-stock-view="warehouses"] {
   border-radius: 10px;
   background: #ffffff;
   color: #1f2937 !important;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none !important;
@@ -151,7 +151,7 @@ body[data-stock-view="warehouses"] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, system-ui, sans-serif;
+  font: 400 0.9rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -254,7 +254,7 @@ body[data-stock-view="warehouses"] {
   padding: 0 1.6rem;
   border: 0;
   border-radius: 10px;
-  font: 600 0.92rem/1 Inter, system-ui, sans-serif;
+  font: 600 0.92rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 

@@ -142,7 +142,7 @@ function imprimir(c) {
   if (!w) return toast("O navegador bloqueou a janela de impressão.", { type: "error" });
   const linhas = (L, f) => L.map((l) => `<tr><td>${esc(f(l))}</td><td class="r">${fmt(l.valor)}</td></tr>`).join("");
   w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(c.num)}</title><style>
-    body{font:13px/1.45 system-ui,sans-serif;margin:32px;color:#111}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin:10px 0 18px}
+    body{font:13px/1.45 Inter, sans-serif;margin:32px;color:#111}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin:10px 0 18px}
     th,td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}th{background:#1f7a4d;color:#fff}.r{text-align:right}
     .ass{display:flex;justify-content:space-between;margin-top:70px}.ass div{width:40%;border-top:1px solid #111;text-align:center;padding-top:6px}
     .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}small{color:#666}</style></head><body>

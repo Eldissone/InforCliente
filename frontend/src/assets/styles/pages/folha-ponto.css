@@ -44,7 +44,7 @@ body[data-registry="folha-ponto"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
 }
 
 .ponto-employee select:focus,
@@ -105,7 +105,7 @@ body[data-registry="folha-ponto"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 

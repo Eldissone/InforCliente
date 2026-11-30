@@ -16,7 +16,7 @@
   --tn-height: 4.5rem;
   --tn-max: 1500px;
   --tn-radius: 0.5rem;
-  --tn-font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --tn-font: Inter, sans-serif;
 }
 
 body > nav.app-top-nav {

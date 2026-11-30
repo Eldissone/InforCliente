@@ -22,7 +22,7 @@ body[data-cost-catalog] {
 .cc-title {
   margin: 0 0 0.45rem;
   color: #17191d;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: clamp(1.85rem, 3vw, 2.15rem);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -86,7 +86,7 @@ body[data-cost-catalog] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, system-ui, sans-serif;
+  font: 400 0.9rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -139,7 +139,7 @@ body[data-cost-catalog] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 600 0.92rem/1 Inter, system-ui, sans-serif;
+  font: 600 0.92rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -160,7 +160,7 @@ body[data-cost-catalog] {
   border-radius: 999px;
   background: #eef0f4;
   color: #212e3e;
-  font: 600 0.92rem/1 Inter, system-ui, sans-serif;
+  font: 600 0.92rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -317,7 +317,7 @@ body[data-cost-catalog] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, system-ui, sans-serif;
+  font: 400 0.9rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -336,7 +336,7 @@ body[data-cost-catalog] {
   border: 0;
   background: none;
   color: #212e3e;
-  font: 600 0.86rem/1 Inter, system-ui, sans-serif;
+  font: 600 0.86rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 

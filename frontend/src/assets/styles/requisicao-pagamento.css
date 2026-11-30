@@ -9,7 +9,7 @@
 .rq-page {
   background: var(--pt-bg, #f6f7f9);
   color: var(--pt-fg, #1f2937);
-  font-family: var(--pt-body, "Source Sans 3", "Segoe UI", sans-serif);
+  font-family: var(--pt-body, Inter, sans-serif);
 }
 
 .rq-wrap {
@@ -24,13 +24,13 @@
 
 /* ── Cabeçalho ── */
 .rq-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.rq-kick { color: var(--pt-brand, #168a5a); font: 600 13px var(--pt-display, "Barlow Semi Condensed", sans-serif); letter-spacing: .78px; }
-.rq-title { font: 600 24.8px/1.2 var(--pt-display, "Barlow Semi Condensed", sans-serif); color: var(--pt-fg, #1f2937); margin: 2px 0; }
+.rq-kick { color: var(--pt-brand, #168a5a); font: 600 13px var(--pt-display, Inter, sans-serif); letter-spacing: .78px; }
+.rq-title { font: 600 24.8px/1.2 var(--pt-display, Inter, sans-serif); color: var(--pt-fg, #1f2937); margin: 2px 0; }
 .rq-sub { color: var(--pt-muted, #667085); font-size: 12px; }
 
 /* ── Secções ── */
 .rq-sec { border: .8px solid var(--pt-line, #e3e7ec); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; background: var(--pt-surface, #fff); }
-.rq-sec > h3, .rq-sec h3 { font: 600 14px var(--pt-display, "Barlow Semi Condensed", sans-serif); color: #1b2736; margin: 0 0 6px; }
+.rq-sec > h3, .rq-sec h3 { font: 600 14px var(--pt-display, Inter, sans-serif); color: #1b2736; margin: 0 0 6px; }
 .rq-h3flex { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rq-h3acts { margin-left: auto; display: flex; gap: 10px; }
 .rq-h3left .rq-seg { margin-left: 0; }
@@ -143,7 +143,7 @@ textarea.rq-in { height: auto; min-height: 44px; resize: vertical; }
 
 /* A letra do protótipo em todo o formulário (a página base usa Inter). */
 .rq-page .rq-wrap, .rq-page .rq-wrap input, .rq-page .rq-wrap select, .rq-page .rq-wrap textarea, .rq-page .rq-wrap button {
-  font-family: var(--pt-body, "Source Sans 3", "Segoe UI", sans-serif);
+  font-family: var(--pt-body, Inter, sans-serif);
 }
 .rq-page .rq-head .pf-back { text-transform: none; letter-spacing: normal; font-weight: 400; color: inherit; gap: 0; }
 .rq-obsbtn { white-space: nowrap; }

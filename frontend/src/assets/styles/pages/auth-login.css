@@ -3,7 +3,7 @@ body {
   min-height: 100vh;
   background: #212e3e;
   color: #212e3e;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 .auth-stage {
@@ -54,7 +54,7 @@ body {
   align-items: center;
   justify-content: center;
   color: #212e3e;
-  font-family: 'Inter', sans-serif;
+  font-family: Inter, sans-serif;
   font-weight: 900;
   font-style: italic;
 }
@@ -112,7 +112,7 @@ body {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -174,7 +174,7 @@ body {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 

@@ -11,7 +11,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Inter', sans-serif;
+      font-family: Inter, sans-serif;
       color: white;
       overflow-x: hidden;
     }
@@ -55,7 +55,7 @@
     }
 
     .welcome-text {
-      font-family: 'Outfit', sans-serif;
+      font-family: Inter, sans-serif;
       font-size: 32px;
       font-weight: 800;
       margin-bottom: 10px;
@@ -116,7 +116,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Outfit', sans-serif;
+      font-family: Inter, sans-serif;
       font-weight: 800;
       color: var(--primary);
       font-size: 20px;

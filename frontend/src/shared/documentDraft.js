@@ -97,7 +97,7 @@ function printText(title, text) {
     })
     .join("");
   w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(title)}</title>
-    <style>body{font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#0f172a;font-size:13px;line-height:1.55}
+    <style>body{font-family: Inter, sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#0f172a;font-size:13px;line-height:1.55}
     h1{font-size:20px;margin:0 0 4px}h2{font-size:13px;letter-spacing:.04em;margin:22px 0 6px;color:#212e3e;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
     .meta{color:#64748b;font-size:12px;margin-bottom:18px}</style></head>
     <body><h1>${esc(title)}</h1><div class="meta">Emitido a ${new Date().toLocaleDateString("pt-PT")}</div>${body}</body></html>`);

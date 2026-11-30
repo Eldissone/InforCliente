@@ -11,7 +11,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Inter', sans-serif;
+      font-family: Inter, sans-serif;
       color: white;
       overflow: hidden;
     }
@@ -65,7 +65,7 @@
     }
 
     .welcome-title {
-      font-family: 'Outfit', sans-serif;
+      font-family: Inter, sans-serif;
       font-size: 50px;
       font-weight: 800;
       letter-spacing: -0.04em;
@@ -84,7 +84,7 @@
     }
 
     #welcomeUser {
-      font-family: 'Outfit', sans-serif;
+      font-family: Inter, sans-serif;
       font-size: 38px;
       font-weight: 800;
       margin-top: 5px;

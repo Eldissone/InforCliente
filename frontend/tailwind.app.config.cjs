@@ -96,9 +96,9 @@ module.exports = {
         control: "10px",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ["Outfit", "Inter", "sans-serif"],
-        headline: ["Outfit", "sans-serif"],
+        sans: ["Inter", "sans-serif"],
+        display: ["Inter", "sans-serif"],
+        headline: ["Inter", "sans-serif"],
         body: ["Inter", "sans-serif"],
         label: ["Inter", "sans-serif"],
         inter: ["Inter", "sans-serif"],

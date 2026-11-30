@@ -32,8 +32,8 @@
   --pt-bad: #c2352b;
   --pt-bad-bg: #fbe5e3;
   --pt-neutral-bg: #eceff3;
-  --pt-display: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif;
-  --pt-body: "Source Sans 3", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --pt-display: Inter, sans-serif;
+  --pt-body: Inter, sans-serif;
 
   /* O Comercial já trabalha com variáveis: passam a ser as do protótipo. */
   --cm-line: var(--pt-line);
@@ -644,7 +644,7 @@ body {
   text-transform: uppercase;
   color: #56636f;
 }
-.f0-h3 small { font-family: var(--pt-body, inherit); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--pt-muted); }
+.f0-h3 small { font-family: var(--pt-body, Inter, sans-serif); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--pt-muted); }
 .f0-blk { margin-top: 12px; padding: 4px 14px 12px; }
 .f0-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 .f0-grid > .finance-card { margin: 0; }

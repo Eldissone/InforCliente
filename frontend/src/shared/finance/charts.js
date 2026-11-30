@@ -397,7 +397,7 @@ export function drawDonutChart(
               value: {
                 show: true,
                 fontSize: "16px",
-                fontFamily: "Outfit, sans-serif",
+                fontFamily: "Inter, sans-serif",
                 fontWeight: 800,
                 color: "#0f172a",
                 formatter: (val) => compactMoney(val),
@@ -442,7 +442,7 @@ export function drawRadialChart(id, { value = 0, label = "", color = TONES.blue,
             value: {
               show: true,
               fontSize: "26px",
-              fontFamily: "Outfit, sans-serif",
+              fontFamily: "Inter, sans-serif",
               fontWeight: 800,
               color: "#0f172a",
               offsetY: -14,

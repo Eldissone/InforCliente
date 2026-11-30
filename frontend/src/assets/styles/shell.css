@@ -19,13 +19,13 @@ html.is-embed body {
 body[data-shell="figma"] {
   background: var(--color-canvas, #f2f2f2);
   color: var(--color-ink, #121212);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"] h1,
 body[data-shell="figma"] h2,
 body[data-shell="figma"] h3 {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"]>nav.app-top-nav {
@@ -39,7 +39,7 @@ body[data-shell="figma"]>nav.app-top-nav {
   --tn-danger: #ed3237;
   --tn-surface: #f2f2f2;
   --tn-height: 4rem;
-  --tn-font: Inter, system-ui, sans-serif;
+  --tn-font: Inter, sans-serif;
   background: #fff;
   color: #121212;
   border-bottom: 1px solid #e8e8e8;

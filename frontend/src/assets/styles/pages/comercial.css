@@ -64,7 +64,7 @@
 }
 
 .cm-title {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 1.625rem;
   font-weight: 700;
   line-height: 1.15;
@@ -128,7 +128,7 @@
 }
 
 .cm-panel-title {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 1rem;
   font-weight: 700;
   color: var(--cm-ink);
@@ -451,7 +451,7 @@ input.cell-manual[type="date"] {
 }
 
 .cm-soon h3 {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 1rem;
   font-weight: 700;
   color: var(--cm-ink);
@@ -534,7 +534,7 @@ input.cell-manual[type="date"] {
 }
 
 .cm-bh-kpis b {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -720,7 +720,7 @@ input.cell-manual[type="date"] {
 }
 
 .cm-codechain b {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 0.9375rem;
   color: var(--cm-ink);
 }

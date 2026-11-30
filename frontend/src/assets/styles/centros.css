@@ -294,7 +294,7 @@ body {
     padding: 1rem 1.15rem 0.85rem;
     color: #fff;
     overflow: hidden;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: Inter, sans-serif;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
 }
 

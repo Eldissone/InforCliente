@@ -140,7 +140,7 @@ function renderClientsStatusChart(statusData) {
             value: {
               show: true,
               fontSize: '18px',
-              fontFamily: 'Outfit, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               fontWeight: 800,
               color: '#212e3e',
               offsetY: 6,
@@ -150,7 +150,7 @@ function renderClientsStatusChart(statusData) {
               show: true,
               showAlways: true,
               fontSize: '18px',
-              fontFamily: 'Outfit, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               fontWeight: 800,
               color: '#212e3e',
               formatter: function (w) {
@@ -279,7 +279,7 @@ function renderObrasProgressChart(avancoMedio) {
             show: true,
             offsetY: -6,
             fontSize: "10px",
-            fontFamily: "Outfit, sans-serif",
+            fontFamily: "Inter, sans-serif",
             fontWeight: 700,
             color: "#64748b",
             formatter: () => "Avanço",
@@ -288,7 +288,7 @@ function renderObrasProgressChart(avancoMedio) {
             show: true,
             offsetY: 8,
             fontSize: "26px",
-            fontFamily: "Outfit, sans-serif",
+            fontFamily: "Inter, sans-serif",
             fontWeight: 800,
             color: "#212e3e",
             formatter: (val) => `${Math.round(val)}%`,
@@ -367,7 +367,7 @@ function renderProjectsBarChart(obras) {
       offsetY: -20,
       style: {
         fontSize: '11px',
-        fontFamily: 'Outfit, sans-serif',
+        fontFamily: 'Inter, sans-serif',
         fontWeight: 700,
         colors: ["#212e3e"]
       }

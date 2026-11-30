@@ -15,7 +15,7 @@
 
 .registry-page h1 {
   margin: 0 0 1.25rem;
-  font-family: Outfit, Inter, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: clamp(1.7rem, 3vw, 2.25rem);
   line-height: 1.1;
   color: #212e3e;
@@ -210,7 +210,7 @@
 /* Obra registration page */
 body[data-registry="obras"] {
   background: #f8f9fd;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-registry="obras"] .registry-page {
@@ -234,7 +234,7 @@ body[data-registry="obras"] .registry-page>h1 {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 .obra-form-heading {
@@ -248,7 +248,7 @@ body[data-registry="obras"] .registry-page>h1 {
 .obra-form-heading h1 {
   margin: 0 0 0.45rem;
   color: #17191d;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: clamp(1.85rem, 3vw, 2.15rem);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -278,7 +278,7 @@ body[data-registry="obras"] .registry-page>h1 {
   border-radius: 10px;
   background: #ffffff;
   color: #1f2937 !important;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none !important;
@@ -342,7 +342,7 @@ body[data-registry="obras"] .registry-page>h1 {
   background: #fff;
   padding: 0 12px;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -627,7 +627,7 @@ body[data-registry]:not([data-registry="obras"]) .registry-kicker {
 body[data-registry]:not([data-registry="obras"]) .registry-page>h1 {
   margin-bottom: 1.25rem;
   color: #111827;
-  font-family: Outfit, Inter, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 1.55rem;
   font-weight: 700;
 }

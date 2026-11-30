@@ -23,7 +23,7 @@ body[data-registry="pessoal"] {
 .pessoal-head h1 {
   margin: 0;
   color: #121212;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 20px;
   font-weight: 800;
   line-height: 1.2;
@@ -46,7 +46,7 @@ body[data-registry="pessoal"] {
   border: 0;
   background: transparent;
   color: #0d3fd1;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -86,7 +86,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -135,7 +135,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -223,7 +223,7 @@ body[data-registry="pessoal"] {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -246,7 +246,7 @@ body[data-registry="pessoal"] {
   border-radius: 8px;
   background: #fff;
   color: #515151;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -334,7 +334,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -390,7 +390,7 @@ body[data-registry="pessoal"] {
   border: 0;
   background: transparent;
   color: #c0392b;
-  font: 400 13px/20px Inter, system-ui, sans-serif;
+  font: 400 13px/20px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -408,7 +408,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 14px/24px Inter, sans-serif;
   cursor: pointer;
   white-space: nowrap;
 }
