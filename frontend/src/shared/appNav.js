@@ -112,14 +112,7 @@ export const APP_MENU = [
         label: "Compras",
         icon: "shopping_cart",
         children: [
-          {
-            label: "Pedidos de Compra",
-            icon: "inbox",
-            selector: LOGISTICS_SELECTOR,
-            href: "/Stock",
-            navPerm: "navlinks:nav_logistica",
-            perm: "stock:view|logistica:view|obras:tab_stock_requests",
-          },
+       
           {
             label: "Cotações",
             icon: "request_quote",
@@ -178,6 +171,14 @@ export const APP_MENU = [
         icon: "warehouse",
         navPerm: "navlinks:nav_logistica",
         children: [
+             {
+            label: "Pedidos de Obra",
+            icon: "inbox",
+            selector: LOGISTICS_SELECTOR,
+            href: "/Stock",
+            navPerm: "navlinks:nav_logistica",
+            perm: "stock:view|logistica:view|obras:tab_stock_requests",
+          },
           { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view" },
           { label: "Movimentos", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view" },
           { label: "Requisições Internas", icon: "assignment_add", href: "/requisicoes", perm: "obras:view|stock:view" },
