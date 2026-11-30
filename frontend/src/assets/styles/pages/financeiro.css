@@ -2977,6 +2977,14 @@ a.fx2-k:hover { background: #f8fafc; }
 /* O código da obra não se parte; a coluna da obra tem largura mínima. */
 .fx2-t td:first-child > b:first-child { white-space: nowrap; }
 .fx2-t td:first-child { min-width: 14rem; }
+/* Coluna de seleção (cabeçalho vazio, só caixas de seleção): estreita, sem os 14rem acima. */
+.fx2-t:has(> thead > tr > th:first-child:empty) > thead > tr > th:first-child,
+.fx2-t:has(> thead > tr > th:first-child:empty) > tbody > tr > td:first-child {
+  width: 1%;
+  min-width: 0;
+  padding-right: 0.25rem;
+  white-space: nowrap;
+}
 
 /* ─── Área Compras e Stock (C2–C6, S3–S4) ─────────────────────────────── */
 .fcal-pill--good { background: #e3f6ec; color: #18794e; }

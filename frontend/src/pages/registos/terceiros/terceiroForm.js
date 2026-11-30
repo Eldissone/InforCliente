@@ -168,7 +168,7 @@ async function render() {
   root.innerHTML = `
     <header class="forn-header">
       <div>
-        <div class="tc-kick">TERCEIRO${T?.code ? ` · ${esc(T.code)}` : ""}</div>
+        <div class="tc-kick">${T?.code ? ` · ${esc(T.code)}` : ""}</div>
         <h1 class="forn-title">${T ? "Editar Terceiro" : "Novo Terceiro"}</h1>
         <p class="forn-lead">${T ? esc(T.name) : "Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois."}</p>
       </div>

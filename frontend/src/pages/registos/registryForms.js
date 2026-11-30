@@ -977,7 +977,6 @@ function renderPessoal() {
 
     root.innerHTML = `
       <header class="pessoal-head">
-        
         <div>
           <h1>Todo o Pessoal</h1>
           <p>Pesquisar e registar novo funcionário</p>
