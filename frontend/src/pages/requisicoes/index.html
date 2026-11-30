@@ -15,12 +15,38 @@
     <link href="/assets/styles/top-nav.css" rel="stylesheet" />
     <link href="/assets/styles/shell.css" rel="stylesheet" />
     <link href="/assets/styles/pages/comercial.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/assets/styles/prototipo.css" rel="stylesheet" />
+    <style>
+        /* Requisições de Material no aspecto do protótipo */
+        .rq-page .cm-head { align-items: flex-start; }
+        .rq-page .cm-head-actions { flex-direction: row !important; }
+        .rq-page .rq-wh-t td:first-child { width: 1%; }
+        .rq-page .cm-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+        .rq-page .cm-head-actions input[type="search"],
+        .rq-page .rq-wh-head input[type="search"] {
+            width: min(22rem, 100%); flex: 0 1 auto; height: 2.25rem; padding: 0 10px; border: 1px solid var(--pt-line-in);
+            border-radius: 6px; background: #fff; font: inherit; font-size: 13px; color: var(--pt-fg);
+        }
+        .rq-page #rqNew { border-color: var(--pt-brand); background: var(--pt-brand); color: #fff; font-weight: 600; }
+        .rq-page .cm-flow { margin: 4px 0 10px; }
+        .rq-page .cm-chips { margin-bottom: 10px; }
+        .rq-page .cm-panel-title .rq-wh-n { font-family: var(--pt-body); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--pt-muted); }
+        .rq-page .rq-wh-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+        .rq-page .rq-wh-head .cm-panel-sub { margin: 2px 0 0; }
+        .rq-page .rq-wh-t tbody tr { cursor: pointer; }
+        .rq-page .rq-wh-t tbody tr:hover td { background: #f3faf6; }
+        .rq-page .rq-wh-t td { vertical-align: middle; }
+        .rq-page .rq-wh-mut { color: var(--pt-muted); font-size: 12.5px; }
+        .rq-page .rq-wh-t .cm-chip { height: 28px; padding: 0 10px; }
+        .rq-page #rqWarehouses .cm-table-wrap { max-height: 28rem; overflow: auto; }
+    </style>
 </head>
 
 <body data-shell="figma" class="bg-surface font-body text-on-surface antialiased">
     <div id="appHeader"></div>
 
-    <main class="cm-page">
+    <main class="cm-page rq-page">
         <header class="cm-head">
             <div>
                 <h1 class="cm-title">Requisições de Material</h1>

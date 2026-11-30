@@ -796,6 +796,68 @@ function wire() {
   });
 }
 
+// ───────────────────────── armazéns das obras ─────────────────────────
+
+/**
+ * Tabela dos armazéns das obras (antes eram botões soltos com o nome inteiro):
+ * código da obra · obra · armazém, com pesquisa. Clicar na linha abre o armazém.
+ */
+function renderWarehouseTable() {
+  const host = el("rqWarehouses");
+  if (!host) return;
+  const projects = new Map((S.meta.projects || []).map((p) => [p.id, p]));
+  const all = (S.meta.warehouses || [])
+    .filter((w) => w.projectId)
+    .map((w) => {
+      const p = projects.get(w.projectId);
+      return { ...w, code: p?.code || "", obra: p?.name || String(w.name || "").replace(/^Estaleiro:\s*/i, "") };
+    })
+    .sort((a, b) => String(a.code || a.obra).localeCompare(String(b.code || b.obra), "pt", { numeric: true }));
+  if (!all.length) {
+    host.hidden = true;
+    return;
+  }
+
+  host.innerHTML = `
+    <div class="rq-wh-head">
+      <div>
+        <h3 class="cm-panel-title">Armazéns das obras <span class="rq-wh-n" id="rqWhCount"></span></h3>
+        <p class="cm-panel-sub">O material entregue fica aqui. A baixa é que passa a custo da obra.</p>
+      </div>
+      <input id="rqWhSearch" class="cell-list" type="search" placeholder="Procurar obra ou armazém…" aria-label="Procurar armazém">
+    </div>
+    <div class="cm-table-wrap"><table class="cm-table rq-wh-t">
+      <thead><tr><th>Obra</th><th>Descrição da obra</th><th></th></tr></thead>
+      <tbody id="rqWhBody"></tbody>
+    </table></div>`;
+
+  const draw = () => {
+    const q = String(el("rqWhSearch")?.value || "").toLowerCase().trim();
+    const L = q ? all.filter((w) => [w.code, w.obra, w.name].join(" ").toLowerCase().includes(q)) : all;
+    el("rqWhCount").textContent = `· ${L.length}${L.length !== all.length ? ` de ${all.length}` : ""}`;
+    el("rqWhBody").innerHTML = L.length
+      ? L.map(
+          (w) => `<tr data-wh="${esc(w.id)}" title="Abrir o armazém desta obra">
+            <td style="white-space:nowrap"><b>${esc(w.code || "—")}</b></td>
+            <td>${esc(w.obra)}${
+              // O nome do armazém só aparece quando não é o habitual «Estaleiro: <obra>».
+              String(w.name || "").replace(/^Estaleiro:\s*/i, "").trim().toLowerCase() !== String(w.obra).trim().toLowerCase()
+                ? `<div class="rq-wh-mut">${esc(w.name)}</div>`
+                : ""
+            }</td>
+            <td class="num"><button type="button" class="cm-chip" data-wh="${esc(w.id)}">Abrir armazém</button></td>
+          </tr>`
+        ).join("")
+      : `<tr><td colspan="3" style="padding:1rem;color:var(--cm-muted)">Nenhum armazém corresponde à pesquisa.</td></tr>`;
+  };
+  draw();
+  el("rqWhSearch").addEventListener("input", draw);
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-wh]");
+    if (b) openWarehouse(b.dataset.wh);
+  });
+}
+
 // ───────────────────────── arranque ─────────────────────────
 
 (async () => {
@@ -820,19 +882,7 @@ function wire() {
 
     // Lista de armazéns, para quem gere o stock
     if (can("stock", "view")) {
-      const whs = (S.meta.warehouses || []).filter((w) => w.projectId);
-      if (whs.length) {
-        el("rqWarehouses").innerHTML = `
-          <h3 class="cm-panel-title" style="font-size:.9375rem">Armazéns das obras</h3>
-          <p class="cm-panel-sub">O material entregue fica aqui. A baixa é que passa a custo da obra.</p>
-          <div class="cm-chips">${whs
-            .map((w) => `<button type="button" class="cm-chip" data-wh="${esc(w.id)}"><span>${esc(w.name)}</span></button>`)
-            .join("")}</div>`;
-        el("rqWarehouses").addEventListener("click", (e) => {
-          const b = e.target.closest("[data-wh]");
-          if (b) openWarehouse(b.dataset.wh);
-        });
-      }
+      renderWarehouseTable();
     }
   } catch (err) {
     el("rqContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar: ${esc(err?.message || err)}</div>`;
