@@ -349,7 +349,7 @@ function renderRow(p, idx = 1) {
             <span class="material-symbols-outlined text-[#2afc8d] group-hover:text-slate-900 text-lg">${iconFor(p.name)}</span>
             <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-black shadow-sm border-2 border-white">${numStr}</span>
           </div>
-          <div class="min-w-0"><b>${escapeHtml(p.name)}</b><div class="pg-ref">${escapeHtml(displayReferencia(p))}</div></div>
+          <div class="min-w-0"><b style="text-transform:uppercase">${escapeHtml(p.name)}</b><div class="pg-ref">${escapeHtml(displayReferencia(p))}</div></div>
         </div>
       </td>
       <td data-col="cliente" style="white-space:normal">${p.client?.name ? escapeHtml(p.client.name) : vazio}</td>
@@ -387,7 +387,7 @@ function renderGridItem(p, idx = 1) {
       </div>
       
       <div class="mb-8">
-        <h3 class="text-lg font-bold text-slate-900 tracking-tight leading-tight group-hover:text-[#0d3fd1] transition-colors truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h3>
+        <h3 class="text-lg font-bold uppercase text-slate-900 tracking-tight leading-tight group-hover:text-[#0d3fd1] transition-colors truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h3>
       </div>
 
       <div class="space-y-5 mb-auto">
