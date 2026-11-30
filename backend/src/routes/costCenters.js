@@ -61,6 +61,7 @@ const {
   assertCanModifyPaidNeed,
   syncNeedPaymentStatus,
   isNeedPaidLocked,
+  deletePendingPaymentsFor,
 } = require("../services/needPaymentStatusService");
 const { buildDeliveryTimeline, suggestProductId } = require("../services/deliveryTimelineService");
 const { fetchDeliveryFieldsByQuoteIds } = require("../services/deliveryFieldBridge");
@@ -1688,8 +1689,13 @@ costCenterRoutes.delete(
     if (isNeedPaidLocked(existing)) {
       await assertCanModifyPaidNeed(req);
     }
-    await prisma.workNeed.delete({ where: { id: needId } });
-    return res.json({ ok: true });
+    // Remove também os lançamentos pendentes de liquidação gerados por este item
+    const removedPayments = await prisma.$transaction(async (tx) => {
+      const count = await deletePendingPaymentsFor(tx, { needId });
+      await tx.workNeed.delete({ where: { id: needId } });
+      return count;
+    });
+    return res.json({ ok: true, removedPayments });
   })
 );
 

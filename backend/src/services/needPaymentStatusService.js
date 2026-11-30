@@ -149,6 +149,33 @@ async function syncNeedPaymentStatus(needId) {
   return need;
 }
 
+/**
+ * Remove os lançamentos PENDENTES (ainda não liquidados) gerados para um item do
+ * orçamento de custo ou para uma cotação. Lançamentos já liquidados/cancelados
+ * são preservados (histórico financeiro).
+ *
+ * @param {object} db - prisma ou cliente de transacção
+ * @param {{ needId?: string, quote?: { id: string, needId: string, supplierId?: string|null, selected?: boolean } }} opts
+ * @returns {Promise<number>} número de lançamentos removidos
+ */
+async function deletePendingPaymentsFor(db, { needId, quote } = {}) {
+  const or = [];
+  if (needId) or.push({ needId });
+  if (quote?.id) {
+    or.push({ paymentInstallment: { is: { quoteId: quote.id } } });
+    // Lançamentos agendados sem parcela ligada (fluxo legado): mesmo item + mesmo fornecedor
+    if (quote.selected && quote.needId && quote.supplierId) {
+      or.push({ needId: quote.needId, supplierId: quote.supplierId, paymentInstallment: { is: null } });
+    }
+  }
+  if (!or.length) return 0;
+
+  const result = await db.costPayment.deleteMany({
+    where: { status: "PENDENTE", OR: or },
+  });
+  return result.count;
+}
+
 module.exports = {
   needHasRealizadoPrice,
   isNeedPaidLocked,
@@ -156,4 +183,5 @@ module.exports = {
   needReadyForFinance,
   assertCanModifyPaidNeed,
   syncNeedPaymentStatus,
+  deletePendingPaymentsFor,
 };

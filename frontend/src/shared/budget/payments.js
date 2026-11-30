@@ -870,6 +870,10 @@ async function loadTransactions() {
               <button onclick="event.stopPropagation(); openPaymentAsideHandler(this)" data-payload='${JSON.stringify(t).replace(/'/g, "&#39;")}' data-type="VIEW" title="Ver detalhes" class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center hover:bg-[#2afc8d] hover:text-slate-900 transition-all text-slate-500">
                 <span class="material-symbols-outlined text-base">visibility</span>
               </button>
+              ${t.status === "PENDENTE" ? `
+              <button onclick="event.stopPropagation(); deletePay('${t.id}', '${t.costCenterId}')" title="Eliminar lançamento" class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center hover:bg-red-100 hover:text-red-600 transition-all text-slate-500">
+                <span class="material-symbols-outlined text-base">delete</span>
+              </button>` : ""}
             </div>
           </td>
         </tr>
