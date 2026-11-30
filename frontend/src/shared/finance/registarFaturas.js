@@ -1678,7 +1678,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
           if (picked && aiReady) {
             void runScan();
           } else if (picked) {
-            setScanState("ready", `📎 Ficheiro selecionado (${esc(picked.name)}). Preencha os valores e clique em Gravar.`);
+            setScanState("ready", `<span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">attach_file</span> Ficheiro selecionado (${esc(picked.name)}). Preencha os valores e clique em Gravar.`);
           }
         });
       }

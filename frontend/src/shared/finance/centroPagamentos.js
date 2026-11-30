@@ -14,7 +14,7 @@ import { canPayHere, openPayModal } from "./payModal.js";
  *    pedido por [escolha múltipla], fornecedor, vencimento/emissão/pagamento de…até,
  *    centro de custo, condição) + linha de Pendências (Pagos sem fatura / sem comprovativo);
  *  - 5 cartões KPI clicáveis: Por Pagar · Em Atraso · Vence em 7 Dias · A Crédito · Pago;
- *  - Seleção múltipla com «📎 Anexar comprovativo» único para vários pedidos (v592) e aprovação em lote;
+ *  - Seleção múltipla com «Anexar comprovativo» único para vários pedidos (v592) e aprovação em lote;
  *  - Tabela de 14 colunas: ☐ · Requisição · Venc. · Tipo · CC · Terceiro / Descrição · Destino ·
  *    Produto · V. a pagar c/IVA s/RF · Estado (com menu rápido + 🏦 resumo bancário) · PP · CP · FT · Util.;
  *  - Ficha do pedido (`rpd`) com itens, documentos (anexar / retirar ×), pagamentos editáveis (✎) e histórico.
@@ -565,7 +565,7 @@ function renderBulkBar(visiveis) {
       ${
         canPay()
           ? `<label class="finance-btn finance-btn--sm" title="Anexar um único comprovativo a todos os pedidos selecionados (mesma transferência)">
-               📎 Anexar comprovativo<input type="file" hidden accept="application/pdf,image/*" id="cpBulkProofInput">
+               <span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">attach_file</span> Anexar comprovativo<input type="file" hidden accept="application/pdf,image/*" id="cpBulkProofInput">
              </label>`
           : ""
       }
@@ -976,7 +976,7 @@ function openOrderDetailModal(orderId) {
         ? files
             .map(
               (f) => `<span class="fcp-att">
-                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener">📎 ${esc(f.fileName)}</a>
+                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">attach_file</span> ${esc(f.fileName)}</a>
                 ${allowRemove && canPay() ? `<button type="button" class="fcp-attdel" data-rpddelatt="${esc(f.id)}" title="Retirar este anexo (fica no histórico)">×</button>` : ""}
               </span>`
             )
