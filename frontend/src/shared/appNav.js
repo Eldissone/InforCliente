@@ -142,13 +142,13 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
           },
-          {
-            label: "Receções",
-            icon: "local_shipping",
-            href: "/Stock?tab=deliveries",
-            navPerm: "navlinks:nav_logistica",
-            perm: "logistica:tab_deliveries|logistica:view",
-          },
+          // {
+          //   label: "Receções",
+          //   icon: "local_shipping",
+          //   href: "/Stock?tab=deliveries",
+          //   navPerm: "navlinks:nav_logistica",
+          //   perm: "logistica:tab_deliveries|logistica:view",
+          // },
           {
             label: "Fornecedores",
             icon: "storefront",

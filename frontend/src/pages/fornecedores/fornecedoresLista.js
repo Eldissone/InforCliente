@@ -25,57 +25,33 @@ let state = {
   sort: "name_asc",
 };
 
-function renderTypeBadge(type) {
-  const meta = TYPE_MAP[type] || { label: type || "Geral", pill: "bg-slate-50 text-slate-600 border-slate-200" };
-  return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.pill}">
-    ${escapeHtml(meta.label)}
-  </span>`;
+/** Todos / Materiais / Serviços / Transportador, com contagem (como nas outras listas do protótipo). */
+function renderTypes() {
+  const host = el("suppliersTypes");
+  if (!host) return;
+  const n = (t) => allSuppliers.filter((s) => !t || s.type === t).length;
+  host.innerHTML = [["", "Todos"], ["MATERIAL", "Materiais"], ["SERVICO", "Serviços"], ["TRANSPORTADOR", "Transportadores"]]
+    .map(([t, l]) => `<button type="button" class="pl-btn${state.type === t ? " on" : ""}" data-type="${t}">${l} (${n(t)})</button>`)
+    .join("");
 }
 
+const vazio = `<span class="fx2-mut">—</span>`;
+
 function renderRow(item) {
+  const tipo = TYPE_MAP[item.type]?.label || item.type || "Geral";
+  const contactos = [item.phone && escapeHtml(item.phone), item.email && `<span class="fx2-mut">${escapeHtml(item.email)}</span>`]
+    .filter(Boolean)
+    .join("<br>");
   return `
-    <tr class="hover:bg-slate-50 transition-all duration-200 group border-b border-slate-50 last:border-0">
-      <td class="px-8 py-4">
-        <div class="flex items-center gap-4">
-          <div class="h-10 w-10 rounded-2xl bg-slate-900 text-[#2afc8d] font-bold flex items-center justify-center shrink-0 shadow-sm text-sm">
-            ${escapeHtml((item.name || "FO").slice(0, 2).toUpperCase())}
-          </div>
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-slate-900 group-hover:text-slate-700 truncate">${escapeHtml(item.name)}</p>
-            ${item.category ? `<p class="text-xs text-slate-400 truncate">${escapeHtml(item.category)}</p>` : ""}
-          </div>
-        </div>
-      </td>
-      <td class="px-8 py-4">
-        <p class="text-sm font-semibold text-slate-800 font-mono">${escapeHtml(item.nif || "—")}</p>
-        ${item.agtStatus ? `<p class="text-[10px] text-slate-400 font-medium">AGT: ${escapeHtml(item.agtStatus)}</p>` : ""}
-      </td>
-      <td class="px-8 py-4 text-center">
-        ${renderTypeBadge(item.type)}
-      </td>
-      <td class="px-8 py-4">
-        <div class="text-xs">
-          ${item.phone ? `<p class="font-semibold text-slate-700 flex items-center gap-1"><span class="material-symbols-outlined text-xs">phone</span>${escapeHtml(item.phone)}</p>` : ""}
-          ${item.email ? `<p class="text-slate-400 truncate flex items-center gap-1"><span class="material-symbols-outlined text-xs">mail</span>${escapeHtml(item.email)}</p>` : ""}
-          ${!item.phone && !item.email ? `<span class="text-slate-400">—</span>` : ""}
-        </div>
-      </td>
-      <td class="px-8 py-4 text-xs font-mono text-slate-600">
-        ${escapeHtml(item.iban || "—")}
-      </td>
-      <td class="px-8 py-4 text-right">
-        <div class="flex items-center justify-end gap-1.5">
-          <button type="button" data-edit="${item.id}"
-            class="h-9 w-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-400 transition-all shadow-sm"
-            title="Editar fornecedor">
-            <span class="material-symbols-outlined text-lg">edit</span>
-          </button>
-          <button type="button" data-delete="${item.id}"
-            class="h-9 w-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-red-500 hover:text-red-700 hover:border-red-300 hover:bg-red-50/50 transition-all shadow-sm"
-            title="Eliminar fornecedor">
-            <span class="material-symbols-outlined text-lg">delete</span>
-          </button>
-        </div>
+    <tr data-row="${item.id}" title="Clique para abrir a ficha do fornecedor"${item.active === false ? ` class="is-off"` : ""}>
+      <td style="white-space:normal"><b>${escapeHtml(item.name)}</b>${item.category ? `<div class="fx2-mut">${escapeHtml(item.category)}</div>` : ""}</td>
+      <td style="white-space:nowrap">${item.nif ? escapeHtml(item.nif) : vazio}${item.agtStatus ? `<div class="fx2-mut">AGT: ${escapeHtml(item.agtStatus)}</div>` : ""}</td>
+      <td class="fx2-mut">${escapeHtml(tipo)}</td>
+      <td style="white-space:nowrap">${contactos || vazio}</td>
+      <td style="white-space:nowrap;font-variant-numeric:tabular-nums">${item.iban ? escapeHtml(item.iban) : vazio}</td>
+      <td class="r" style="white-space:nowrap">
+        <button type="button" data-edit="${item.id}" class="pl-ico" title="Editar fornecedor"><span class="material-symbols-outlined">edit</span></button>
+        <button type="button" data-delete="${item.id}" class="pl-ico is-danger" title="Eliminar fornecedor"><span class="material-symbols-outlined">delete</span></button>
       </td>
     </tr>
   `;
@@ -111,6 +87,7 @@ function getFilteredSuppliers() {
 }
 
 function renderTable() {
+  renderTypes();
   const tbody = el("suppliersTbody");
   if (!tbody) return;
 
@@ -124,18 +101,15 @@ function renderTable() {
   const slice = filtered.slice(start, start + state.pageSize);
 
   if (!slice.length) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="6" class="px-8 py-16 text-center text-slate-400">
-          <span class="material-symbols-outlined text-5xl opacity-40">local_shipping</span>
-          <p class="text-sm font-semibold mt-2">Nenhum fornecedor encontrado.</p>
-          <p class="text-xs text-slate-400 mt-1">Experimente ajustar o termo de pesquisa ou os filtros.</p>
-        </td>
-      </tr>
-    `;
+    tbody.innerHTML = `<tr><td colspan="6"><div class="finance-empty">${
+      allSuppliers.length ? "Nenhum fornecedor corresponde aos filtros." : "Ainda não há fornecedores registados."
+    }</div></td></tr>`;
   } else {
     tbody.innerHTML = slice.map(renderRow).join("");
   }
+
+  const count = el("suppliersCount");
+  if (count) count.textContent = `${total} de ${allSuppliers.length} fornecedor(es)`;
 
   const pagingText = el("suppliersPagingText");
   if (pagingText) {
@@ -167,9 +141,7 @@ function renderPages(totalPages) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = String(i);
-    btn.className = i === state.page
-      ? "h-9 w-9 rounded-xl bg-slate-900 text-white font-bold text-xs"
-      : "h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-xs hover:border-slate-400 transition-all";
+    btn.className = i === state.page ? "pl-btn on" : "pl-btn";
     btn.addEventListener("click", () => {
       state.page = i;
       renderTable();
@@ -187,13 +159,7 @@ async function loadSuppliers() {
     toast(error?.message || "Erro ao carregar fornecedores.", { type: "error" });
     const tbody = el("suppliersTbody");
     if (tbody) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="6" class="px-8 py-12 text-center text-red-500 font-semibold text-sm">
-            Não foi possível carregar os fornecedores.
-          </td>
-        </tr>
-      `;
+      tbody.innerHTML = `<tr><td colspan="6"><div class="finance-empty">Não foi possível carregar os fornecedores.</div></td></tr>`;
     }
   }
 }
@@ -239,8 +205,10 @@ function bindEvents() {
     renderTable();
   });
 
-  el("suppliersType")?.addEventListener("change", (e) => {
-    state.type = e.target.value;
+  el("suppliersTypes")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-type]");
+    if (!b) return;
+    state.type = b.dataset.type;
     state.page = 1;
     renderTable();
   });
@@ -272,7 +240,12 @@ function bindEvents() {
     const deleteBtn = e.target.closest("[data-delete]");
     if (deleteBtn) {
       handleDelete(deleteBtn.dataset.delete);
+      return;
     }
+
+    // Clicar na linha abre a ficha (como nos Produtos e Serviços).
+    const row = e.target.closest("[data-row]");
+    if (row) handleEdit(row.dataset.row);
   });
 }
 

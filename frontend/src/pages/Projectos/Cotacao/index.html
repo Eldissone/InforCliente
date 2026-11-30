@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html class="light" lang="pt">
 
 <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Info Gestor — Cotação</title>
-    <meta name="description" content="Consulta de mercado, gestão de fornecedores e aprovação de preços.">
-    <link rel="icon" href="../../../assets/icon/favicon.ico" type="image/x-icon">
+    <title>Info Gestor — Pedidos de Cotação</title>
+    <meta name="description" content="Pedidos de preço das obras: precificar, comparar e aprovar cotações.">
+    <link rel="icon" href="/assets/icon/favicon.ico" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,6 +19,9 @@
     <link href="/assets/styles/top-nav.css" rel="stylesheet" />
     <link href="/assets/styles/shell.css" rel="stylesheet" />
     <link href="/assets/styles/pages/quotation.css" rel="stylesheet" />
+    <link href="/assets/styles/pages/financeiro.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/assets/styles/prototipo.css" rel="stylesheet" />
     <script>
       if (new URLSearchParams(location.search).get("embed") === "1") {
         document.documentElement.classList.add("is-embed");
@@ -26,198 +29,78 @@
     </script>
 </head>
 
-<body data-shell="figma" class="bg-[#f8fafc] text-slate-800 min-h-screen flex flex-col">
+<body data-shell="figma" class="bg-surface font-body text-on-surface antialiased">
 
     <!-- Top Navigation Bar -->
     <div id="appHeader"></div>
-    <main class="flex-1 max-w-[1400px] w-full mx-auto p-4 md:p-8 pt-24 mt-14     flex flex-col">
-        <!-- Header Section -->
-        <div id="cotacaoPageHead" class="mb-8">
-            <nav class="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
-                <a href="../../Projectos/ProjectGeral.html" class="hover:text-slate-600 transition-colors">Obras</a>
-                <span class="material-symbols-outlined text-xs">chevron_right</span>
-                <span class="text-[#2afc8d]">Cotação & Precificação</span>
-            </nav>
-            <div class="flex items-center justify-between gap-4">
-                <div class="flex items-center gap-4 min-w-0 flex-1">
-                    <h1 id="selectedProjName"
-                        class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight leading-tight min-w-0 break-words">Cotação</h1>
-                    <select id="projectSelector" style="text-overflow:ellipsis"
-                        class="h-10 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40 shadow-sm cursor-pointer hidden shrink-0 w-auto max-w-[280px]">
-                        <option value="">Selecionar Obra...</option>
-                    </select>
+    <main class="finance-page cot-page">
+        <!-- Cabeçalho do ecrã, como no protótipo: «← Voltar», código C1 por cima do título -->
+        <div id="cotacaoPageHead">
+            <a href="#" id="btnBackToBudget" class="pexp-voltar">
+                <span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">arrow_back</span> Voltar
+            </a>
+            <header class="finance-page-header">
+                <div class="min-w-0">
+                    <h1 class="finance-title">Pedidos de Cotação</h1>
+                    <p class="finance-subtitle">
+                        Pedidos de preço de <b id="selectedProjName" class="cot-obra">Cotação</b>. Abra um artigo para registar
+                        os preços dos fornecedores, comparar as propostas e aprovar a melhor.
+                    </p>
                 </div>
-                <div class="flex gap-3 items-center shrink-0">
-                    <button id="btnNewExtra" type="button"
-                        class="h-10 px-4 rounded-xl bg-[#2afc8d] text-[#212e3e] text-xs font-black flex items-center gap-2 hover:opacity-90 transition-all shadow-md shadow-[#2afc8d]/20 shrink-0 whitespace-nowrap">
-                        <span class="material-symbols-outlined text-base">add</span>
-                        Pedido de Compra
-                    </button>
-                    <a href="#" id="btnBackToBudget"
-                        class="h-10 px-5 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold flex items-center gap-2 hover:bg-slate-300 transition-all shadow-sm shrink-0 whitespace-nowrap">
-                        <span class="material-symbols-outlined text-lg">arrow_back</span>
-                        Voltar
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 md:p-6 flex-1 flex flex-col mb-8">
-            <div class="flex border-b border-slate-200 mb-6 overflow-x-auto hide-scrollbar">
-                <button class="tab-btn active" data-tab="pendentes">
-                    <span class="material-symbols-outlined text-base align-middle mr-1">pending_actions</span>
-                    Itens em Cotação
-                </button>
-                <button class="tab-btn" data-tab="fornecedores">
-                    <span class="material-symbols-outlined text-base align-middle mr-1">storefront</span>
-                    Fornecedores & Catálogo
-                </button>
-            </div>
-
-            <!-- TAB: ITENS EM COTAÇÃO -->
-            <div class="tab-panel active" id="tab-pendentes">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4">
-                    <div class="flex items-center gap-3">
-                        <h2 class="text-lg font-bold text-slate-800">Itens a Precificar</h2>
-                        <span id="pendentesCount"
-                            class="text-xs font-bold bg-slate-100 text-slate-600 px-3 py-1 rounded-full">Carregando...</span>
-                    </div>
-                    <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-                        <button type="button" id="btnBatchQuote" disabled
-                            class="h-10 px-4 rounded-xl bg-[#212e3e] text-white text-xs font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
-                            <span class="material-symbols-outlined text-base">playlist_add</span>
-                            Precificar lote
-                        </button>
-                        <div class="relative w-full sm:w-64">
-                            <span
-                                class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
-                            <input type="text" id="searchPendentes" placeholder="Pesquisar item..."
-                                class="w-full h-10 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40 shadow-sm transition-all">
-                        </div>
-                        <select id="filterCentroCusto"
-                            class="h-10 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40 shadow-sm cursor-pointer w-full sm:w-auto max-w-[200px] truncate">
-                            <option value="">Todos Centros de Custo</option>
+                <div class="finance-page-side">
+                    <div class="finance-page-actions">
+                        <select id="projectSelector" class="cs-sel cot-obra-sel hidden" aria-label="Obra">
+                            <option value="">Selecionar Obra...</option>
                         </select>
-                    </div>
-                </div>
-                <div class="overflow-x-auto rounded-xl border border-slate-200">
-                    <table class="w-full text-left border-collapse min-w-[800px]">
-                        <thead>
-                            <tr
-                                class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                <th class="py-4 px-4 w-10">
-                                    <input type="checkbox" id="selectAllPendentes" class="rounded border-slate-300 accent-emerald-600">
-                                </th>
-                                <th class="py-4 px-4 w-32">Data</th>
-                                <th class="py-4 px-4 w-40">Centro Custo</th>
-                                <th class="py-4 px-4">Descrição do Item</th>
-                                <th class="py-4 px-4 text-center w-24">Qtd.</th>
-                                <th class="py-4 px-4 text-center w-32">Status</th>
-                                <th class="py-4 px-4 text-center w-32">Acções</th>
-                            </tr>
-                        </thead>
-                        <tbody id="pendentesTableBody" class="text-sm">
-                            <tr>
-                                <td colspan="7">
-                                    <div class="spinner my-8"></div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- TAB: FORNECEDORES -->
-            <div class="tab-panel" id="tab-fornecedores">
-              
-                <div class="flex items-center gap-1 mb-5 border-b border-slate-200">
-                    <button type="button" class="sub-tab-btn active" data-subtab="lista">
-                        <span class="material-symbols-outlined text-base">storefront</span>
-                        Fornecedores
-                    </button>
-                    <button type="button" class="sub-tab-btn" data-subtab="catalogo">
-                        <span class="material-symbols-outlined text-base">menu_book</span>
-                        Catálogo
-                    </button>
-                </div>
-
-                <div class="sub-tab-panel active" id="subtab-lista">
-                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-3">
-                        <div class="flex flex-col sm:flex-row gap-3 w-full md:flex-1">
-                            <div class="relative flex-1 max-w-md">
-                                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
-                                <input type="text" id="searchSuppliers" placeholder="Pesquisar fornecedor..."
-                                    class="w-full h-10 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40">
-                            </div>
-                            <select id="filterSupplierStatus"
-                                class="h-10 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40">
-                                <option value="">Todos os estados</option>
-                                <option value="active">Activo</option>
-                                <option value="inactive">Inactivo</option>
-                            </select>
-                        </div>
-                        <button onclick="openSupplierModal()"
-                            class="h-10 px-4 rounded-xl bg-[#212e3e] text-white text-sm font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-md shrink-0">
-                            <span class="material-symbols-outlined text-lg">add</span> Novo fornecedor
+                        <button id="btnNewExtra" type="button" class="finance-btn finance-btn--primary">
+                            <span class="material-symbols-outlined">add</span>
+                            Novo pedido
                         </button>
                     </div>
-                    <div class="overflow-x-auto rounded-xl border border-slate-200">
-                        <table class="w-full text-left border-collapse min-w-[860px]">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                    <th class="py-4 px-4 w-36">NIF</th>
-                                    <th class="py-4 px-4">Nome</th>
-                                    <th class="py-4 px-4 w-52">Contacto</th>
-                                    <th class="py-4 px-4 w-36">Termos</th>
-                                    <th class="py-4 px-4 text-center w-28">Status</th>
-                                    <th class="py-4 px-4 text-right w-72">Acções</th>
-                                </tr>
-                            </thead>
-                            <tbody id="suppliersTableBody" class="text-sm">
-                                <tr>
-                                    <td colspan="6">
-                                        <div class="spinner my-8"></div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
                 </div>
-
-                <div class="sub-tab-panel" id="subtab-catalogo">
-                    <div class="catalog-toolbar">
-                        <div class="catalog-toolbar__title">
-                            <h2 class="text-lg font-bold text-slate-800 whitespace-nowrap">Nomenclatura da Logística</h2>
-                            <p class="text-xs text-slate-500 mt-1">Lista única de materiais. Registros em Logística → Catálogo.</p>
-                        </div>
-                        <div class="catalog-toolbar__search">
-                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
-                            <input type="text" id="searchMaterialCatalog" placeholder="Pesquisar material..."
-                                class="w-full h-10 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/40">
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto rounded-xl border border-slate-200">
-                        <table class="w-full text-left border-collapse min-w-[800px]">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                    <th class="py-4 px-4 w-32">SKU</th>
-                                    <th class="py-4 px-4">Nome</th>
-                                    <th class="py-4 px-4 w-24 text-center">Und.</th>
-                                    <th class="py-4 px-4 w-32 text-center">Fornecedores</th>
-                                    <th class="py-4 px-4 w-40 text-right">Melhor preço</th>
-                                    <th class="py-4 px-4 w-28 text-center">Acções</th>
-                                </tr>
-                            </thead>
-                            <tbody id="materialCatalogBody" class="text-sm">
-                                <tr>
-                                    <td colspan="6" class="text-center py-8 text-slate-400">Abra esta aba para carregar o catálogo.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+            </header>
         </div>
+
+        <!-- Indicadores (os cartões com a barra de cor à esquerda) -->
+        <div id="cotKpis" class="fx2-kpis"></div>
+
+        <!-- Filtros rápidos por estado -->
+        <div id="cotChips" class="fx2-chips"></div>
+
+        <div class="fcal-filtros">
+            <input type="search" id="searchPendentes" class="fcal-q" placeholder="Pesquisar artigo…">
+            <select id="filterCentroCusto" class="cs-sel" aria-label="Centro de custo">
+                <option value="">Todos Centros de Custo</option>
+            </select>
+            <button type="button" id="btnBatchQuote" disabled class="finance-btn finance-btn--ghost">
+                <span class="material-symbols-outlined">playlist_add</span>
+                Precificar lote
+            </button>
+            <span class="fx2-ajuda">Assinale vários artigos para os cotar ao mesmo fornecedor numa só proposta.</span>
+        </div>
+
+        <section class="fx2-blk">
+            <h3>Artigos a cotar <span id="pendentesCount" class="fx2-mut" style="text-transform:none;letter-spacing:0">a carregar…</span></h3>
+            <div class="fx2-tw">
+                <table class="fx2-t cot-t">
+                    <thead>
+                        <tr>
+                            <th style="width:1%"><input type="checkbox" id="selectAllPendentes" class="accent-emerald-600" aria-label="Seleccionar todos"></th>
+                            <th>Data</th>
+                            <th>Centro de custo</th>
+                            <th>Artigo</th>
+                            <th class="r">Quantidade</th>
+                            <th class="r">Cotações</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="pendentesTableBody">
+                        <tr><td colspan="8"><div class="finance-empty">A carregar…</div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 
     <div class="modal-overlay" id="modalBatchQuote">
@@ -459,269 +342,6 @@
                             catálogo de fornecedores. Pode alocar quantidades parciais a vários fornecedores.</p>
                     </div>
                 </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal: Fornecedor -->
-    <div class="modal-overlay" id="modalSupplier">
-        <div class="modal-box" style="max-width: 560px;">
-            <div class="flex items-center justify-between mb-6">
-                <h2 id="modalSupplierTitle" class="text-lg font-bold text-slate-900">Novo Fornecedor</h2>
-                <button onclick="document.getElementById('modalSupplier').classList.remove('open')"
-                    class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 transition-all">
-                    <span class="material-symbols-outlined text-base">close</span>
-                </button>
-            </div>
-            <form id="formSupplier" class="flex flex-col gap-4">
-                <input type="hidden" id="supplierId">
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">NIF *</label>
-                    <div class="flex gap-2">
-                        <input type="text" id="supplierNif" inputmode="numeric" autocomplete="off"
-                            class="flex-1 h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50"
-                            placeholder="Preencha o NIF primeiro e consulte a AGT">
-                        <button type="button" id="btnSupplierConsultarNif"
-                            class="h-11 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap">
-                            Consultar NIF
-                        </button>
-                    </div>
-                    <p id="supplierNifStatus" class="hidden mt-1 text-[11px] font-semibold"></p>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Nome *</label>
-                    <input type="text" id="supplierName" required
-                        class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50"
-                        placeholder="Preenchido após consulta do NIF">
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label
-                            class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Telefone</label>
-                        <input type="text" id="supplierPhone"
-                            class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Estado AGT</label>
-                        <input type="text" id="supplierAgtStatus" readonly
-                            class="w-full h-11 px-4 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Email</label>
-                    <input type="email" id="supplierEmail"
-                        class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50">
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Tipo</label>
-                        <select id="supplierType"
-                            class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50">
-                            <option value="MATERIAL">Material</option>
-                            <option value="SERVICO">Serviço</option>
-                            <option value="TRANSPORTADOR">Transportador</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Categoria
-                            (Ex:
-                            Materiais)</label>
-                        <input type="text" id="supplierCategory"
-                            class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50">
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Modalidade
-                            Pag.</label>
-                        <select id="supplierPaymentTerm"
-                            class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2afc8d]/50">
-                            <option value="">Selecionar...</option>
-                            <option value="PRONTO_PAGAMENTO">PP - Pronto Pagamento</option>
-                            <option value="CREDITO">C - Crédito</option>
-                        </select>
-                    </div>
-                </div>
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest">Contas Bancárias
-                            (IBAN)</label>
-                        <button type="button" id="btnAddSupplierBank"
-                            class="h-8 px-3 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition-all flex items-center gap-1">
-                            <span class="material-symbols-outlined text-sm">add</span> Adicionar
-                        </button>
-                    </div>
-                    <div id="supplierBankAccounts" class="flex flex-col gap-2"></div>
-                    <p class="text-[10px] text-slate-400 mt-2">Registe um ou mais IBANs identificados pelo banco.</p>
-                </div>
-                <div class="flex gap-3 justify-end pt-4 border-t border-slate-100 mt-2">
-                    <button type="button" onclick="document.getElementById('modalSupplier').classList.remove('open')"
-                        class="h-10 px-5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 transition-all">Cancelar</button>
-                    <button type="submit"
-                        class="h-10 px-6 rounded-xl bg-[#212e3e] text-white text-sm font-bold hover:bg-slate-800 transition-all">Guardar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: Catálogo de Produtos do Fornecedor -->
-    <div class="modal-overlay" id="modalSupplierProducts">
-        <div class="modal-box" style="max-width: 860px; padding: 0; overflow: hidden;">
-
-            <!-- Header -->
-            <div class="flex items-center justify-between px-8 py-5 border-b border-slate-100 bg-[#212e3e]">
-                <div>
-                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
-                        <span class="material-symbols-outlined text-[#2afc8d] text-xl">inventory_2</span>
-                        Catálogo de Produtos
-                    </h2>
-                    <p id="modalProductsSupplierName" class="text-sm text-slate-400 mt-0.5 font-medium"></p>
-                </div>
-                <button onclick="document.getElementById('modalSupplierProducts').classList.remove('open')"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 transition-all text-white">
-                    <span class="material-symbols-outlined text-lg">close</span>
-                </button>
-            </div>
-
-            <div class="overflow-y-auto" style="max-height: calc(90vh - 80px);">
-
-                <!-- Formulário de Produto (oculto por defeito) -->
-                <div id="supplierProductFormPanel" class="hidden px-8 py-6 bg-slate-50 border-b-2 border-slate-200">
-                    <h3 class="font-bold text-slate-700 mb-4 text-xs uppercase tracking-widest flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-[#2afc8d] flex items-center justify-center">
-                            <span class="material-symbols-outlined text-[12px] text-[#212e3e]">add</span>
-                        </span>
-                        <span id="formProductTitle">Novo Produto</span>
-                    </h3>
-                    <form id="formSupplierProduct">
-                        <input type="hidden" id="supplierProductId">
-                        <input type="hidden" id="supplierProductSupplierId">
-                        <input type="hidden" id="catalogProductId">
-                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                            <div class="md:col-span-3 relative">
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Produto*</label>
-                                <input type="text" id="catalogProductSearch" autocomplete="off"
-                                    placeholder="Consultar material no catálogo da Logística..."
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                                <div id="catalogProductResults" class="nomenclature-results hidden"></div>
-                                <p id="catalogProductHint" class="text-[11px] text-slate-500 font-semibold mt-1.5"></p>
-                            </div>
-                            <div class="md:col-span-2">
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Nome comercial (opcional)</label>
-                                <input type="text" id="productName" placeholder="Se o fornecedor usa outro nome"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                            </div>
-                            <div class="md:col-span-2">
-                                <label
-                                    class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Descrição</label>
-                                <input type="text" id="productDescription" placeholder="Opcional"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                            </div>
-                            <div>
-                                <label
-                                    class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Unidade</label>
-                                <input type="text" id="productUnit" readonly
-                                    class="w-full h-11 px-4 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600">
-                            </div>
-                            <!-- Preço -->
-                            <div class="md:col-span-1">
-                                <label
-                                    class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Preço
-                                    Base *</label>
-                                <input type="number" step="0.01" id="productPrice" required placeholder="0.00"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                            </div>
-                            <!-- Moeda -->
-                            <div>
-                                <label
-                                    class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Moeda</label>
-                                <select id="productCurrency"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                                    <option value="AOA">AOA</option>
-                                    <option value="USD">USD</option>
-                                    <option value="EUR">EUR</option>
-                                </select>
-                            </div>
-                            <!-- Válido até -->
-                            <div>
-                                <label
-                                    class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Válido
-                                    até</label>
-                                <input type="date" id="productValidUntil"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d] focus:ring-2 focus:ring-[#2afc8d]/20 transition-all">
-                            </div>
-                            <!-- Fiscal -->
-                            <div>
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">% IVA</label>
-                                <input type="number" id="productVatPercent" min="0" max="100" step="0.01" placeholder="Ex: 14"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">% Retenção</label>
-                                <input type="number" id="productWithholdingPercent" min="0" max="100" step="0.01" placeholder="Ex: 6.5"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">% Desconto</label>
-                                <input type="number" id="productDiscountPercent" min="0" max="100" step="0.01" placeholder="Ex: 2"
-                                    class="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#2afc8d]">
-                            </div>
-                            <!-- Botões -->
-                            <div class="md:col-span-2 flex gap-2">
-                                <button type="submit" id="supplierProductSubmitBtn"
-                                    class="flex-1 h-11 rounded-xl bg-[#212e3e] text-white text-sm font-bold hover:bg-slate-800 active:scale-95 transition-all flex justify-center items-center gap-2 shadow-sm">
-                                    <span class="material-symbols-outlined text-base">save</span>
-                                    <span id="supplierProductSubmitLabel">Guardar Produto</span>
-                                </button>
-                                <button type="button" id="supplierProductCancelEdit" onclick="cancelProductEdit()"
-                                    style="display:none;"
-                                    class="h-11 px-4 rounded-xl bg-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-300 transition-all">
-                                    <span class="material-symbols-outlined text-base align-middle">close</span>
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Cabeçalho da lista -->
-                <div class="flex items-center gap-4 px-8 py-4 border-b border-slate-100">
-                    <span class="text-xs font-black uppercase tracking-widest text-slate-500">Produtos Registados</span>
-                    <div class="flex-1 h-px bg-slate-200"></div>
-                    <span id="supplierProductsCount"
-                        class="text-xs font-bold bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full"></span>
-                    <button type="button" id="btnShowNewProduct"
-                        class="h-9 px-4 rounded-lg bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800 transition-all flex items-center gap-1.5 shrink-0">
-                        <span class="material-symbols-outlined text-base">add</span> Novo Produto
-                    </button>
-                </div>
-
-                <!-- Secção: Lista de Produtos -->
-                <div class="px-8 pb-8 pt-2">
-                    <div class="overflow-x-auto rounded-xl border border-slate-200">
-                        <table class="w-full text-left border-collapse min-w-[560px]">
-                            <thead>
-                                <tr
-                                    class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                                    <th class="py-3 px-5">Produto</th>
-                                    <th class="py-3 px-5 w-24 text-center">Und.</th>
-                                    <th class="py-3 px-5 text-right">Preço Base</th>
-                                    <th class="py-3 px-3 text-center">% IVA</th>
-                                    <th class="py-3 px-3 text-center">% Ret.</th>
-                                    <th class="py-3 px-3 text-center">% Desc.</th>
-                                    <th class="py-3 px-5 w-32 text-center">Válido até</th>
-                                    <th class="py-3 px-5 w-24 text-center">Acções</th>
-                                </tr>
-                            </thead>
-                            <tbody id="supplierProductsTableBody" class="text-sm">
-                                <tr>
-                                    <td colspan="8" class="text-center py-10 text-slate-400">Nenhum produto registado.
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
             </div>
         </div>
     </div>

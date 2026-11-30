@@ -35,72 +35,37 @@ let state = {
   sort: "name_asc",
 };
 
-function renderKindBadge(kind) {
-  const meta = KIND_META[kind] || { pill: "bg-slate-50 text-slate-600 border-slate-200" };
-  return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.pill}">
-    ${escapeHtml(kind)}
-  </span>`;
-}
+const KINDS = ["Equipamento", "Maquinaria", "Viatura", "Ferramenta"];
 
-function renderStatusBadge(active) {
-  if (active === false) {
-    return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 text-slate-500 text-[10px] font-bold border border-slate-200">
-      <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Inativo
-    </span>`;
-  }
-  return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-100">
-    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Ativo
-  </span>`;
+/** Todos / Equipamento / Maquinaria / Viatura / Ferramenta, com contagem (como o Todos/Produtos/Serviços do RG1). */
+function renderKinds() {
+  const host = el("equipmentsKinds");
+  if (!host) return;
+  const n = (k) => allEquipments.filter((e) => !k || detectEquipmentKind(e) === k).length;
+  host.innerHTML = [["", "Todos"], ...KINDS.map((k) => [k, k])]
+    .map(([k, l]) => `<button type="button" class="pl-btn${state.kind === k ? " on" : ""}" data-kind="${k}">${l} (${n(k)})</button>`)
+    .join("");
 }
 
 function renderRow(item) {
   const kind = detectEquipmentKind(item);
   const meta = KIND_META[kind] || { icon: "agriculture" };
-  const hasImage = Boolean(item.image);
+  const thumb = item.image
+    ? `<img src="${getAssetUrl(item.image)}" alt="" class="pl-thumb" />`
+    : `<span class="pl-ico" style="cursor:default"><span class="material-symbols-outlined">${meta.icon}</span></span>`;
 
   return `
-    <tr class="hover:bg-slate-50 transition-all duration-200 group border-b border-slate-50 last:border-0">
-      <td class="px-8 py-4">
-        <div class="flex items-center gap-4">
-          ${hasImage
-            ? `<div class="h-11 w-11 rounded-2xl overflow-hidden border border-slate-100 shadow-sm shrink-0">
-                 <img src="${getAssetUrl(item.image)}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover" />
-               </div>`
-            : `<div class="h-11 w-11 rounded-2xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">
-                 <span class="material-symbols-outlined text-xl">${meta.icon}</span>
-               </div>`
-          }
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-slate-900 group-hover:text-slate-700 truncate">${escapeHtml(item.name)}</p>
-            ${item.description ? `<p class="text-xs text-slate-400 truncate max-w-[320px]">${escapeHtml(item.description)}</p>` : ""}
-          </div>
-        </div>
+    <tr${item.active === false ? ` class="is-off"` : ""}>
+      <td style="white-space:normal">
+        <div class="pl-nome">${thumb}<div><b>${escapeHtml(item.name)}</b>${item.description ? `<div class="fx2-mut">${escapeHtml(item.description)}</div>` : ""}</div></div>
       </td>
-      <td class="px-8 py-4 text-center">
-        ${renderKindBadge(kind)}
-      </td>
-      <td class="px-8 py-4 text-center font-mono text-sm font-semibold text-slate-700">
-        ${escapeHtml(item.sku || "—")}
-      </td>
-      <td class="px-8 py-4 text-center text-sm font-semibold text-slate-600">
-        ${escapeHtml(item.unit || "UN")}
-      </td>
-      <td class="px-8 py-4 text-center">
-        ${renderStatusBadge(item.active)}
-      </td>
-      <td class="px-8 py-4 text-right">
-        <div class="flex items-center justify-end gap-1.5">
-          <button type="button" data-edit="${item.id}"
-            class="h-9 w-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-400 transition-all shadow-sm"
-            title="Editar equipamento">
-            <span class="material-symbols-outlined text-lg">edit</span>
-          </button>
-          <button type="button" data-delete="${item.id}"
-            class="h-9 w-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-red-500 hover:text-red-700 hover:border-red-300 hover:bg-red-50/50 transition-all shadow-sm"
-            title="Eliminar equipamento">
-            <span class="material-symbols-outlined text-lg">delete</span>
-          </button>
-        </div>
+      <td class="fx2-mut">${escapeHtml(kind)}</td>
+      <td style="white-space:nowrap">${item.sku ? `<b>${escapeHtml(item.sku)}</b>` : `<span class="fx2-mut">—</span>`}</td>
+      <td>${escapeHtml(item.unit || "UN")}</td>
+      <td>${item.active === false ? `<span class="fcal-pill fcal-pill--slate">Inativo</span>` : `<span class="fcal-pill fcal-pill--good">Ativo</span>`}</td>
+      <td class="r" style="white-space:nowrap">
+        <button type="button" data-edit="${item.id}" class="pl-ico" title="Editar equipamento"><span class="material-symbols-outlined">edit</span></button>
+        <button type="button" data-delete="${item.id}" class="pl-ico is-danger" title="Eliminar equipamento"><span class="material-symbols-outlined">delete</span></button>
       </td>
     </tr>
   `;
@@ -134,6 +99,7 @@ function getFilteredEquipments() {
 }
 
 function renderTable() {
+  renderKinds();
   const tbody = el("equipmentsTbody");
   if (!tbody) return;
 
@@ -147,18 +113,15 @@ function renderTable() {
   const slice = filtered.slice(start, start + state.pageSize);
 
   if (!slice.length) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="6" class="px-8 py-16 text-center text-slate-400">
-          <span class="material-symbols-outlined text-5xl opacity-40">agriculture</span>
-          <p class="text-sm font-semibold mt-2">Nenhum equipamento ou viatura encontrado.</p>
-          <p class="text-xs text-slate-400 mt-1">Experimente ajustar os filtros ou a pesquisa.</p>
-        </td>
-      </tr>
-    `;
+    tbody.innerHTML = `<tr><td colspan="6"><div class="finance-empty">${
+      allEquipments.length ? "Nenhum equipamento corresponde aos filtros." : "Ainda não há equipamentos, maquinarias ou viaturas registados."
+    }</div></td></tr>`;
   } else {
     tbody.innerHTML = slice.map(renderRow).join("");
   }
+
+  const count = el("equipmentsCount");
+  if (count) count.textContent = `${total} de ${allEquipments.length} ativo(s)`;
 
   const pagingText = el("equipmentsPagingText");
   if (pagingText) {
@@ -190,9 +153,7 @@ function renderPages(totalPages) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = String(i);
-    btn.className = i === state.page
-      ? "h-9 w-9 rounded-xl bg-slate-900 text-white font-bold text-xs"
-      : "h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-xs hover:border-slate-400 transition-all";
+    btn.className = i === state.page ? "pl-btn on" : "pl-btn";
     btn.addEventListener("click", () => {
       state.page = i;
       renderTable();
@@ -212,13 +173,7 @@ async function loadEquipments() {
     toast(error?.message || "Erro ao carregar equipamentos.", { type: "error" });
     const tbody = el("equipmentsTbody");
     if (tbody) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="6" class="px-8 py-12 text-center text-red-500 font-semibold text-sm">
-            Não foi possível carregar os equipamentos.
-          </td>
-        </tr>
-      `;
+      tbody.innerHTML = `<tr><td colspan="6"><div class="finance-empty">Não foi possível carregar os equipamentos.</div></td></tr>`;
     }
   }
 }
@@ -359,8 +314,10 @@ function bindEvents() {
     renderTable();
   });
 
-  el("equipmentsKind")?.addEventListener("change", (e) => {
-    state.kind = e.target.value;
+  el("equipmentsKinds")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-kind]");
+    if (!b) return;
+    state.kind = b.dataset.kind;
     state.page = 1;
     renderTable();
   });

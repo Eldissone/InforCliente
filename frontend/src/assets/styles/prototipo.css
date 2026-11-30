@@ -1070,3 +1070,38 @@ button.fx2-k:hover { background: #f8fafc; }
 .nvft-err { font-size: 12px; color: #d97706; font-weight: 500; }
 @media (max-width: 860px) { .fxg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fxg label.w2 { grid-column: span 2; } }
 @media (max-width: 540px) { .fxg { grid-template-columns: 1fr; } .fxg label.w2 { grid-column: span 1; } }
+
+/* ─── Listas de registo (Produtos e Serviços RG1, Equipamentos): barra de filtros numa linha,
+   botões com contorno, tabela num bloco sem margem, paginação discreta ─── */
+
+.pl-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.pl-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 2.25rem; padding: 0 11px;
+  border: 1px solid var(--pt-line-in); border-radius: 6px; background: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--pt-fg); white-space: nowrap; cursor: pointer;
+}
+.pl-btn:hover { border-color: var(--pt-accent); }
+.pl-btn.on, .pl-btn--pri { border-color: var(--pt-brand); background: var(--pt-brand); color: #fff; }
+.pl-btn--pri:hover { background: var(--pt-brand2); border-color: var(--pt-brand2); }
+.pl-flt .fcal-q { width: min(18rem, 100%); }
+.pl-flt .pl-sp { margin-left: auto; }
+.pl-blk { padding: 0 !important; overflow: hidden; }
+.pl-blk .fx2-tw { border: 0; border-radius: 0; }
+.pl-t td { vertical-align: middle; }
+.pl-t tr[data-row] { cursor: pointer; }
+.pl-t tr[data-row]:hover td { background: #f3faf6; }
+.pl-t tr.is-off td { opacity: 0.55; }
+.pl-t .c { text-align: center; }
+.pl-ico {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border: 1px solid var(--pt-line); border-radius: 6px; background: #fff; color: var(--pt-muted2); cursor: pointer;
+}
+.pl-ico:hover { border-color: var(--pt-accent); color: var(--pt-fg); }
+.pl-ico.is-danger:hover { border-color: var(--pt-bad); color: var(--pt-bad); }
+.pl-ico .material-symbols-outlined { font-size: 15px; }
+.pl-pag { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--pt-line); }
+.pl-pag-n { display: flex; align-items: center; gap: 4px; }
+.pl-pag .pl-btn { height: 28px; min-width: 28px; justify-content: center; padding: 0 8px; font-size: 12.5px; }
+.pl-pag .pl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pl-thumb { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; border: 1px solid var(--pt-line); vertical-align: middle; }
+.pl-nome { display: flex; align-items: center; gap: 8px; }

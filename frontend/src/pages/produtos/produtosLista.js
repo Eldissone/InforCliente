@@ -54,7 +54,7 @@ function renderKinds() {
     ["PRODUTO", "Produtos"],
     ["SERVICO", "Serviços"],
   ]
-    .map(([k, l]) => `<button type="button" class="${state.kind === k ? "on" : ""}" data-kind="${k}">${l} (${n(k)})</button>`)
+    .map(([k, l]) => `<button type="button" class="pl-btn${state.kind === k ? " on" : ""}" data-kind="${k}">${l} (${n(k)})</button>`)
     .join("");
 }
 
@@ -71,45 +71,26 @@ function renderRow(item) {
   const serv = item.kind === "SERVICO";
   const alias = (item.aliases || []).map((a) => a.alias).join(", ");
   const ref = item.precoRef;
+  const vazio = `<span class="fx2-mut">—</span>`;
+  const iva = item.vatPercent == null || item.vatPercent === "" ? "" : Number(item.vatPercent) === 0 ? "Isento" : pct(item.vatPercent);
   return `
-    <tr data-row="${item.id}" title="Clique para abrir a ficha completa" class="hover:bg-slate-50 transition-all duration-200 group border-b border-slate-50 last:border-0${item.active === false ? " opacity-60" : ""}">
-      <td class="px-5 py-3 text-xs font-mono font-bold text-slate-500 whitespace-nowrap">${escapeHtml(item.sku || "—")}</td>
-      <td class="px-5 py-3">
-        <div class="flex items-center gap-3">
-          ${
-            item.image
-              ? `<div class="h-9 w-9 rounded-xl overflow-hidden border border-slate-100 shrink-0"><img src="${getAssetUrl(item.image)}" alt="" class="w-full h-full object-cover" /></div>`
-              : `<div class="h-9 w-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-lg">${serv ? "engineering" : "inventory_2"}</span></div>`
-          }
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-slate-900 truncate max-w-[340px]">${escapeHtml(item.name)}</p>
-            ${alias ? `<p class="text-[11px] text-slate-400 truncate max-w-[340px]">${escapeHtml(alias)}</p>` : ""}
-          </div>
-        </div>
-      </td>
-      <td class="px-4 py-3 text-center"><span class="inline-flex px-3 py-1 rounded-full text-[10px] font-bold border ${
-        serv ? "bg-amber-50 text-amber-700 border-amber-100" : "bg-emerald-50 text-emerald-700 border-emerald-100"
-      }">${serv ? "Serviço" : "Produto"}</span></td>
-      <td class="px-4 py-3 text-center text-sm font-semibold text-slate-600">${escapeHtml(unidade(item.unit))}</td>
-      <td class="px-4 py-3 text-sm text-slate-700">${escapeHtml(item.catalogCategory?.name || "—")}</td>
-      <td class="px-4 py-3 text-sm text-slate-500">${escapeHtml(item.catalogSubcategory?.name || "—")}</td>
-      <td class="px-4 py-3 text-right text-sm text-slate-700">${pct(item.vatPercent)}</td>
-      <td class="px-4 py-3 text-right text-sm text-slate-700">${pct(item.withholdingPercent)}</td>
-      <td class="px-4 py-3 text-right text-sm text-slate-700 whitespace-nowrap" title="${ref ? escapeHtml(`${ref.fornecedor || ""} · ${String(ref.data || "").slice(0, 10)}`) : ""}">${ref ? `${fmt(ref.valor)} <span class="text-[10px] text-slate-400">${escapeHtml(ref.moeda || "")}</span>` : "—"}</td>
-      <td class="px-4 py-3 text-center"><span class="inline-flex px-3 py-1 rounded-full text-[10px] font-bold border ${
-        item.active === false ? "bg-slate-50 text-slate-500 border-slate-200" : "bg-emerald-50 text-emerald-700 border-emerald-100"
-      }">${item.active === false ? "Inativo" : "Ativo"}</span></td>
-      <td class="px-5 py-3 text-right">
-        <div class="flex items-center justify-end gap-1.5">
-          <a href="/registos/produtos?id=${encodeURIComponent(item.id)}" class="h-8 w-8 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-400 shadow-sm" title="Editar">
-            <span class="material-symbols-outlined text-base">edit</span></a>
-          ${
-            can("materiais", "manage")
-              ? `<button type="button" data-delete="${item.id}" class="h-8 w-8 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-red-500 hover:text-red-700 hover:border-red-300 shadow-sm" title="Eliminar">
-            <span class="material-symbols-outlined text-base">delete</span></button>`
-              : ""
-          }
-        </div>
+    <tr data-row="${item.id}" title="Clique para abrir a ficha completa"${item.active === false ? ` class="is-off"` : ""}>
+      <td style="white-space:nowrap"><b>${escapeHtml(item.sku || "—")}</b></td>
+      <td style="white-space:normal">${escapeHtml(item.name)}${alias ? `<div class="fx2-mut">${escapeHtml(alias)}</div>` : ""}</td>
+      <td class="fx2-mut">${serv ? "Serviço" : "Produto"}</td>
+      <td>${escapeHtml(unidade(item.unit))}</td>
+      <td style="white-space:normal">${item.catalogCategory?.name ? escapeHtml(item.catalogCategory.name) : vazio}</td>
+      <td style="white-space:normal">${item.catalogSubcategory?.name ? escapeHtml(item.catalogSubcategory.name) : vazio}</td>
+      <td class="r">${iva}</td>
+      <td class="c">${serv && item.withholdingPercent != null && item.withholdingPercent !== "" ? pct(item.withholdingPercent) : vazio}</td>
+      <td class="r" title="${ref ? escapeHtml(`Fornecedor: ${ref.fornecedor || "—"} · ${String(ref.data || "").slice(0, 10)}`) : ""}">${ref ? `${fmt(ref.valor)} <span class="fx2-mut">${escapeHtml(ref.moeda || "")}</span>` : "—"}</td>
+      <td class="r" style="white-space:nowrap">
+        <a href="/registos/produtos?id=${encodeURIComponent(item.id)}" class="pl-ico" title="Editar"><span class="material-symbols-outlined">edit</span></a>
+        ${
+          can("materiais", "manage")
+            ? `<button type="button" data-delete="${item.id}" class="pl-ico is-danger" title="Eliminar"><span class="material-symbols-outlined">delete</span></button>`
+            : ""
+        }
       </td>
     </tr>`;
 }
@@ -142,10 +123,11 @@ function renderTable() {
   const slice = filtered.slice(start, start + state.pageSize);
   tbody.innerHTML = slice.length
     ? slice.map(renderRow).join("")
-    : `<tr><td colspan="11" class="px-8 py-16 text-center text-slate-400">
-        <span class="material-symbols-outlined text-5xl opacity-40">inventory_2</span>
-        <p class="text-sm font-semibold mt-2">${allProducts.length ? "Nenhum produto ou serviço com estes filtros." : "Ainda não há produtos."}</p>
-        <p class="text-xs text-slate-400 mt-1">Crie o primeiro, ou importe uma lista em Excel (colunas código, descrição, unidade, categoria, subcategoria, IVA).</p></td></tr>`;
+    : `<tr><td colspan="10"><div class="finance-empty">${
+        allProducts.length
+          ? "Nenhum produto corresponde aos filtros."
+          : "Ainda não há produtos. Crie o primeiro ou importe uma lista em Excel (colunas código, descrição, unidade, categoria, subcategoria, IVA)."
+      }</div></td></tr>`;
   const count = el("productsCount");
   if (count) count.textContent = `${total} de ${allProducts.length} produto(s)`;
   const pagingText = el("productsPagingText");
@@ -168,10 +150,7 @@ function renderPages(totalPages) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = String(i);
-    btn.className =
-      i === state.page
-        ? "h-9 w-9 rounded-xl bg-slate-900 text-white font-bold text-xs"
-        : "h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-xs hover:border-slate-400 transition-all";
+    btn.className = i === state.page ? "pl-btn on" : "pl-btn";
     btn.addEventListener("click", () => {
       state.page = i;
       renderTable();
@@ -190,7 +169,7 @@ async function loadProducts() {
   } catch (error) {
     toast(error?.message || "Erro ao carregar o catálogo de produtos e serviços.", { type: "error" });
     const tbody = el("productsTbody");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="px-8 py-12 text-center text-red-500 font-semibold text-sm">Não foi possível carregar os produtos. Tente recarregar a página.</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10"><div class="finance-empty">Não foi possível carregar os produtos. Tente recarregar a página.</div></td></tr>`;
   }
 }
 
