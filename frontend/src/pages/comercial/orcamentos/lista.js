@@ -23,7 +23,9 @@ const STATUS_LABELS = {
   CANCELADO: "Cancelado",
 };
 
-const MARGIN_PILL = { good: "is-good", warn: "is-warn", bad: "is-bad" };
+const MARGIN_TONE = { good: "is-good", warn: "is-warn", bad: "is-bad" };
+// As cores dos estados seguem o protótipo: em curso = aviso, ganho = bom, perdido = mau.
+const STATUS_TONE = { EM_ELABORACAO: "is-warn", ADJUDICADO: "is-good", PERDIDO: "is-bad", CANCELADO: "is-bad" };
 
 const S = { items: [], counts: {}, status: "", q: "", readonly: false, canDelete: false, nov: null };
 
@@ -46,18 +48,25 @@ async function load() {
 }
 
 function render() {
-  el("cmHeadActions").innerHTML = `
-    <input id="oqSearch" class="cell-list" style="min-width:260px" type="search"
-           placeholder="Procurar por número, obra, cliente ou responsável…" value="${esc(S.q)}" aria-label="Procurar orçamentos">`;
+  // Como o OR1 do protótipo: ações no cabeçalho, pesquisa + estados numa barra, tabela clicável.
+  el("cmHeadActions").innerHTML = S.readonly
+    ? ""
+    : `<button class="cm-chip" type="button" id="oqImport" data-cm-write="1" title="A IA lê a folha e mostra as linhas para rever"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Importar Excel</button>
+       <button class="cm-chip is-on" type="button" id="oqNew" data-cm-write="1">+ Novo Orçamento</button>`;
 
   const total = Object.values(S.counts).reduce((a, b) => a + b, 0);
-  const chip = (k, l) =>
-    `<button type="button" class="cm-chip${S.status === k ? " is-on" : ""}" data-status="${k}">
-      <span>${esc(l)}</span><b>${k ? S.counts[k] || 0 : total}</b>
+  const chip = (k, l) => {
+    const n = k ? S.counts[k] || 0 : total;
+    const off = k && !n && S.status !== k;
+    return `<button type="button" class="cm-chip${S.status === k ? " is-on" : ""}" data-status="${k}"${off ? " disabled" : ""}>
+      <span>${esc(l)}</span><b>${n}</b>
     </button>`;
+  };
 
   el("cmContent").innerHTML = `
-    <div class="cm-filter-row">
+    <div class="cm-filter-row cm-orl-bar">
+      <input id="oqSearch" class="cm-orl-q" type="search"
+             placeholder="Procurar orçamento, obra, cliente…" value="${esc(S.q)}" aria-label="Procurar orçamentos">
       <div class="cm-chips">
         ${chip("", "Todos")}
         ${Object.entries(STATUS_LABELS)
@@ -65,28 +74,20 @@ function render() {
           .map(([k, l]) => chip(k, l))
           .join("")}
       </div>
-      ${
-        S.readonly
-          ? ""
-          : `<div class="cm-filter-actions">
-               <button class="cm-chip" type="button" id="oqImport" data-cm-write="1" title="A IA lê a folha e mostra as linhas para rever"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Importar Excel</button>
-               <button class="cm-chip is-on" type="button" id="oqNew" data-cm-write="1">+ Novo orçamento</button>
-             </div>`
-      }
     </div>
     <div class="cm-table-wrap">
-      <table class="cm-table">
+      <table class="cm-table cm-orl">
         <thead><tr>
-          <th>N.º</th><th>Rev.</th><th>Cliente</th><th>Obra</th><th>Local</th>
-          <th class="num">Custo total</th><th class="num">Preço s/ IVA</th><th class="num">Margem</th>
-          <th>Estado</th><th>Responsável</th><th>Data</th><th></th>
+          <th>Orçamento</th><th>Designação</th><th>Cliente</th>
+          <th class="num">Custo (AOA)</th><th class="num">Venda s/ IVA</th><th class="num">Margem</th>
+          <th>Estado</th><th></th>
         </tr></thead>
         <tbody>${
           S.items.length
             ? S.items.map(rowHtml).join("")
-            : `<tr><td colspan="12" style="padding:1.25rem;color:var(--cm-muted)">
-                 ${S.q || S.status ? "Nenhum orçamento corresponde ao filtro." : "Ainda não há orçamentos."}
-                 ${S.readonly ? "" : " Use «+ Novo orçamento»."}
+            : `<tr><td colspan="8" style="padding:1.25rem;color:var(--cm-muted)">
+                 ${S.q || S.status ? "Sem orçamentos neste filtro." : "Sem orçamentos."}
+                 ${S.q || S.status || S.readonly ? "" : " Use «+ Novo Orçamento»."}
                </td></tr>`
         }</tbody>
       </table>
@@ -94,25 +95,22 @@ function render() {
 }
 
 function rowHtml(b) {
-  const pill = MARGIN_PILL[b.marginState] || "";
   const canDelRow = S.canDelete && b.status !== "ADJUDICADO" && !b.awardedProjectId;
-  return `<tr>
-    <td><a href="/comercial/orcamento?id=${esc(b.id)}"><b>${esc(b.number)}</b></a>${
-      b.params?.prontoCot ? ` <span class="cm-pill is-good" title="Quantidades prontas para cotação: as Compras já podem pedir preços">pronto p/ cotação</span>` : ""
+  const tom = MARGIN_TONE[b.marginState] || "";
+  const sub = [b.revision ? `Rev. ${b.revision}` : "", b.date ? fmtDate(b.date) : ""].filter(Boolean).join(" · ");
+  return `<tr data-open-budget="${esc(b.id)}" title="Abrir o orçamento">
+    <td style="white-space:nowrap"><b>${esc(b.number)}</b>${sub ? `<div class="cm-orl-sub">${esc(sub)}</div>` : ""}${
+      b.params?.prontoCot ? `<div><span class="cm-pill is-good" title="Quantidades prontas para cotação: as Compras já podem pedir preços">pronto p/ cotação</span></div>` : ""
     }</td>
-    <td>${esc(b.revision)}</td>
-    <td>${esc(b.client ? b.client.name : "—")}</td>
-    <td style="min-width:14rem">${esc(b.projectName)}</td>
-    <td>${esc(b.location)}</td>
-    <td class="num">${fmt(b.totalCost)}</td>
-    <td class="num">${fmt(b.salePriceExVat)}</td>
-    <td class="num">${pill ? `<span class="cm-pill ${pill}">${pct(b.grossMarginPct)}</span>` : pct(b.grossMarginPct)}</td>
-    <td><span class="cm-pill${b.status === "ADJUDICADO" ? " is-good" : b.status === "PERDIDO" || b.status === "CANCELADO" ? " is-bad" : ""}">${esc(STATUS_LABELS[b.status] || b.status)}</span></td>
-    <td>${esc(b.responsibleName)}</td>
-    <td>${fmtDate(b.date)}</td>
-    <td style="white-space:nowrap">
+    <td class="cm-orl-des" title="${esc(b.projectName)}">${esc(b.projectName)}${b.location ? `<div class="cm-orl-sub">${esc(b.location)}</div>` : ""}</td>
+    <td title="${esc(b.client ? b.client.name : "")}">${esc(b.client ? b.client.name : "—")}</td>
+    <td class="num">${b.totalCost ? fmt(b.totalCost) : "—"}</td>
+    <td class="num">${b.salePriceExVat ? fmt(b.salePriceExVat) : "—"}</td>
+    <td class="num${tom ? ` cm-orl-m ${tom}` : ""}">${b.salePriceExVat && b.totalCost ? pct(b.grossMarginPct) : "—"}</td>
+    <td><span class="cm-pill${STATUS_TONE[b.status] ? ` ${STATUS_TONE[b.status]}` : ""}">${esc(STATUS_LABELS[b.status] || b.status)}</span></td>
+    <td style="white-space:nowrap;text-align:right">
       <div style="display:inline-flex;align-items:center;gap:.375rem">
-        <a class="cm-chip" href="/comercial/orcamento?id=${esc(b.id)}">Abrir</a>
+        <a class="cm-chip is-on" href="/comercial/orcamento?id=${esc(b.id)}">Abrir</a>
         ${
           canDelRow
             ? `<button type="button" class="cm-chip is-danger" data-del-budget="${esc(b.id)}" data-del-number="${esc(b.number)}" title="Eliminar orçamento" aria-label="Eliminar orçamento ${esc(b.number)}">
@@ -433,7 +431,11 @@ function wire() {
   });
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-status],[data-nvx],[data-del-budget],#oqNew,#oqImport");
-    if (!t) return;
+    if (!t) {
+      const row = e.target.closest("[data-open-budget]");
+      if (row && !e.target.closest("a,button,input")) location.href = `/comercial/orcamento?id=${encodeURIComponent(row.dataset.openBudget)}`;
+      return;
+    }
     if (t.dataset.delBudget) {
       return deleteBudget(t.dataset.delBudget, t.dataset.delNumber, t);
     }

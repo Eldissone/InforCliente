@@ -13,7 +13,7 @@ import { getToken } from "/services/auth.js";
 import { renderEditor, wireEditor, lerAbertas } from "/shared/comercial/propostaEditor.js";
 import { mapImages } from "/shared/comercial/propostaDoc.js";
 import { toast, escapeHtml } from "/shared/ui.js";
-import { initComercialPage, canEdit, canApprove } from "/shared/comercial/page.js";
+import { initComercialPage, canEdit, canApprove, canDelete } from "/shared/comercial/page.js";
 
 const el = (id) => document.getElementById(id);
 const esc = (v) => escapeHtml(String(v ?? ""));
@@ -30,6 +30,7 @@ const S = {
   dirty: false,
   readonly: false,
   canApprove: false,
+  canDelete: false,
   /** O documento da proposta e o modelo que o desenha. */
   doc: null,
   docOptions: null,
@@ -120,6 +121,36 @@ async function loadList() {
   S.counts = data.counts || {};
 }
 
+/** Só se apagam rascunhos: a proposta que já foi ao cliente fica no registo. */
+function delBtn(p) {
+  if (!S.canDelete || p.status !== "RASCUNHO") return "";
+  return `<button type="button" class="cm-chip is-danger" data-del-prop="${esc(p.id)}" data-del-number="${esc(p.number)}"
+            title="Eliminar proposta" aria-label="Eliminar proposta ${esc(p.number)}">
+            <span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">delete</span>
+          </button>`;
+}
+
+async function deleteProposal(id, number, btn) {
+  if (!window.confirm(`Tem a certeza que pretende eliminar a proposta ${number || ""}? Esta ação não pode ser desfeita.`)) return;
+  if (btn) btn.disabled = true;
+  try {
+    await apiRequest(`/proposals/${encodeURIComponent(id)}`, { method: "DELETE" });
+    toast(`Proposta ${number || ""} eliminada.`, { type: "success" });
+    if (S.id) {
+      S.dirty = false;
+      S.docDirty = false;
+      window.location.href = "/comercial/propostas";
+      return;
+    }
+    await loadList();
+    renderList();
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    const errs = err?.payload?.errors;
+    toast(errs?.length ? errs.join(" ") : err?.message || "Não foi possível eliminar a proposta.", { type: "error" });
+  }
+}
+
 function renderList() {
   const total = Object.values(S.counts).reduce((a, b) => a + b, 0);
   const chip = (k, l) =>
@@ -151,7 +182,12 @@ function renderList() {
                   <td>${fmtDate(p.validUntil)}${expired ? ` <span class="cm-pill is-bad">caducada</span>` : ""}</td>
                   <td>${fmtDate(p.sentAt)}</td>
                   <td><span class="cm-pill ${cls}">${esc(label)}</span></td>
-                  <td><a class="cm-chip" href="/comercial/propostas?id=${esc(p.id)}">Abrir</a></td>
+                  <td style="white-space:nowrap">
+                    <div style="display:inline-flex;align-items:center;gap:.375rem">
+                      <a class="cm-chip" href="/comercial/propostas?id=${esc(p.id)}">Abrir</a>
+                      ${delBtn(p)}
+                    </div>
+                  </td>
                 </tr>`;
               })
               .join("")
@@ -368,6 +404,7 @@ function render() {
               : `<span class="cm-lead" style="margin:0">Não tem permissão para enviar a proposta. Quem aprova no módulo Comercial é que a envia.</span>`
             : ""
         }
+        ${p.status === "RASCUNHO" && S.canDelete ? `<button class="cm-chip is-danger" type="button" data-del-prop="${esc(p.id)}" data-del-number="${esc(p.number)}">Eliminar proposta</button>` : ""}
         ${
           p.status === "ENVIADA" && !S.readonly
             ? `<button class="cm-chip is-on" type="button" data-dec="ACEITE">Cliente aceitou</button>
@@ -597,8 +634,9 @@ function wire() {
   });
 
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-status],[data-dec],[data-milx],#pSave,#pSend,#pPrint,#pDocSave,#pRebuild,#pPdf,#pHtml,#pUndoIA");
+    const t = e.target.closest("[data-status],[data-dec],[data-del-prop],[data-milx],#pSave,#pSend,#pPrint,#pDocSave,#pRebuild,#pPdf,#pHtml,#pUndoIA");
     if (!t) return;
+    if (t.dataset.delProp) return deleteProposal(t.dataset.delProp, t.dataset.delNumber, t);
     if (t.dataset.status !== undefined) {
       S.status = t.dataset.status;
       await loadList();
@@ -868,6 +906,7 @@ initComercialPage({
   onReady: async () => {
     S.readonly = !canEdit();
     S.canApprove = canApprove();
+    S.canDelete = canDelete();
     el("cmContent").innerHTML = `<p class="cm-lead">A carregar…</p>`;
     try {
       wire();

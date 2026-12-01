@@ -108,6 +108,29 @@
   margin-left: auto;
 }
 
+/* Lista de orçamentos (OR1 do protótipo): pesquisa + estados, linhas clicáveis */
+.cm-orl-bar { justify-content: flex-start; }
+.cm-orl-bar .cm-chips { margin-bottom: 0; }
+.cm-orl-q {
+  width: 100%;
+  max-width: 280px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cm-line);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+.cm-chip:disabled { opacity: 0.45; cursor: default; }
+.cm-chip:disabled:hover { border-color: var(--cm-line); }
+table.cm-orl tbody tr { cursor: pointer; }
+.cm-orl-des { max-width: 18rem; }
+.cm-orl-sub { font-size: 0.6875rem; color: var(--cm-muted); font-weight: 400; }
+.cm-orl-m { font-weight: 700; }
+.cm-orl-m.is-good { color: var(--cm-good-fg); }
+.cm-orl-m.is-warn { color: var(--cm-warn-fg); }
+.cm-orl-m.is-bad { color: var(--cm-bad-fg); }
+
 .cm-chip.is-danger {
   color: var(--cm-bad-fg) !important;
   border-color: #f0bdb7 !important;
