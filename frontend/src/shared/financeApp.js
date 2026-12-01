@@ -1,4 +1,5 @@
 import { initFinancePage, renderFinancePlaceholder } from "./financePage.js";
+import { ativarOpcoesCurtas } from "./finance/opcoesCurtas.js";
 
 /**
  * Mapa das páginas da Área Financeira.
@@ -294,6 +295,7 @@ const PAGES = {
 const MODULE_BASE = "./finance/";
 
 (async () => {
+  ativarOpcoesCurtas();
   const key = document.body.dataset.financePage;
   const meta = PAGES[key];
   if (!meta) {
