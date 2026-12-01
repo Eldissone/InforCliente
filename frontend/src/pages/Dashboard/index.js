@@ -57,7 +57,7 @@ function renderObraRow(p) {
             ${initials(p.name)}
           </div>
           <div>
-            <div class="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">${escapeHtml(p.name)}</div>
+            <div class="text-sm font-bold uppercase text-slate-900 group-hover:text-emerald-700 transition-colors">${escapeHtml(p.name)}</div>
             <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">${escapeHtml(String(p.referencia || "").trim() || "—")} &bull; ${escapeHtml(clientName)}</div>
           </div>
         </div>
