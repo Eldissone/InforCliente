@@ -82,8 +82,9 @@
 
 .cm-head-actions {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.8rem;
 }
 
 /* Barra de filtros + ações na lista de orçamentos */
