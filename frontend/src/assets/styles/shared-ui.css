@@ -1679,3 +1679,17 @@ body[data-cost-catalog] .overflow-x-auto:has(> table) thead th {
 .cost-catalog-table--extrato tbody tr:last-child {
   border-bottom: none;
 }
+
+/*
+ * Botões flutuantes de Ajuda e Chat (canto inferior direito).
+ * Reserva espaço no fim da página para que os últimos botões
+ * (ex.: «Cancelar» / «Guardar alterações») possam ficar acima deles,
+ * e para que o foco por teclado não os esconda atrás dos flutuantes.
+ */
+html:has(#globalChatFab, #globalHelpFab) {
+  scroll-padding-bottom: 6.5rem;
+}
+
+body:has(> #globalChatFab, > #globalHelpFab) {
+  padding-bottom: 6.5rem;
+}
