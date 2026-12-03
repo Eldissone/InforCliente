@@ -344,25 +344,30 @@ const BTN = "border:0;background:transparent;cursor:pointer;color:#475569;border
 function headerHtml() {
   const settings = state.view === "settings";
   return `
-    <header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;background:#0f172a;color:#fff;">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 12px 12px 16px;background:#0f172a;color:#fff;">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
         ${
           settings
             ? `<button type="button" data-nc-back aria-label="Voltar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">arrow_back</span></button>`
             : `<span class="material-symbols-outlined" style="color:#2afc8d;">notifications</span>`
         }
-        <strong style="font-size:13px;">${settings ? "Preferências de alertas" : "Notificações"}</strong>
+        <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${settings ? "Preferências de alertas" : "Notificações"}</strong>
       </div>
-      <div style="display:flex;align-items:center;gap:4px;">
+      <div style="display:flex;align-items:center;gap:4px;flex:none;">
         ${
           settings
             ? ""
             : `${
                 state.approvals?.total
-                  ? `<button type="button" data-nc-approvals title="Aprovar vários de uma vez" style="${BTN}color:#0f172a;background:#2afc8d;font-size:11px;font-weight:800;padding:5px 9px;">Aprovações · ${state.approvals.total}</button>`
+                  ? `<button type="button" data-nc-approvals title="Aprovar vários de uma vez" style="${BTN}display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#0f172a;background:#2afc8d;font-size:11px;font-weight:800;padding:5px 6px 5px 10px;">Aprovações<span style="min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#0f172a;color:#2afc8d;font-size:10px;display:inline-flex;align-items:center;justify-content:center;">${state.approvals.total}</span></button>`
                   : ""
-              }<button type="button" data-nc-clear title="Retirar da lista as notificações já lidas" style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.items.some((n) => n.read) ? "" : "disabled"}>Limpar</button>
-               <button type="button" data-nc-readall style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.unread ? "" : "disabled"}>Marcar como lidas</button>
+              }${(() => {
+                const canClear = state.items.some((n) => n.read);
+                const canRead = state.unread > 0;
+                const off = "opacity:.4;cursor:default;";
+                return `<button type="button" data-nc-clear title="Retirar da lista as notificações já lidas" style="${BTN}display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;${canClear ? "" : off}" ${canClear ? "" : "disabled"}><span class="material-symbols-outlined" style="font-size:17px;">clear_all</span>Limpar</button>
+               <button type="button" data-nc-readall aria-label="Marcar todas como lidas" title="Marcar todas como lidas" style="${BTN}color:#94a3b8;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;${canRead ? "" : off}" ${canRead ? "" : "disabled"}><span class="material-symbols-outlined" style="font-size:19px;">done_all</span></button>`;
+              })()}
                <button type="button" data-nc-settings aria-label="Preferências de alertas" title="Preferências de alertas" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">tune</span></button>`
         }
         <button type="button" data-nc-close aria-label="Fechar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">close</span></button>
