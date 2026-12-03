@@ -1,4 +1,5 @@
 import { apiRequest, apiUpload, getAssetUrl } from "/services/api.js";
+import "/shared/fileViewer.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, openModal, toast } from "/shared/ui.js";
@@ -334,9 +335,11 @@ function extraRequestPaymentLabel(extra) {
 function renderExtraDocumentLink(url, label) {
   if (!url) return "—";
   const href = getAssetUrl(url);
+  const category = label ? label.charAt(0).toUpperCase() + label.slice(1) : "Documento";
   return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer"
+    data-file-view data-file-category="${escapeAttr(category)}"
     class="text-emerald-600 font-bold hover:underline inline-flex items-center gap-1">
-    <span class="material-symbols-outlined text-sm">open_in_new</span>Ver ${escapeHtml(label)}
+    <span class="material-symbols-outlined text-sm">visibility</span>Ver ${escapeHtml(label)}
   </a>`;
 }
 
@@ -919,7 +922,7 @@ function renderPendingFinanceNeedCard(need) {
   const label = need.displayDescription || need.description || "—";
   const supplierName = need.supplierLabel || need.supplier?.name || "—";
   const proformaBtn = need.proformaUrl
-    ? `<a href="${getAssetUrl(need.proformaUrl)}" target="_blank" rel="noopener"
+    ? `<a href="${escapeAttr(getAssetUrl(need.proformaUrl))}" target="_blank" rel="noopener" data-file-view data-file-category="Proforma"
         class="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 text-[11px] font-bold hover:bg-slate-50 inline-flex items-center gap-1">
         <span class="material-symbols-outlined text-sm">description</span> Proforma
       </a>`

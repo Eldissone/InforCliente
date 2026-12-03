@@ -12,6 +12,7 @@
  */
 
 import { apiRequest, apiUpload, getAssetUrl } from "../../services/api.js";
+import "../fileViewer.js";
 import { openModal, toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmt, fmtData, codigoNoCabecalho, seg, vazio, erro } from "./f2Ui.js";
@@ -135,8 +136,8 @@ function desenhar() {
           <td class="r">${l.valor ? fmt(l.valor) : '<span class="fx2-mut">por apurar</span>'}</td>
           <td class="fx2-mut">${esc(l.rupe || "")}</td>
           <td><span class="fcal-pill fcal-pill--${ESTADO_TOM[l.estado] || "slate"}">${esc(l.estado)}</span>${l.pagoEm ? `<div class="fx2-mut">${fmtData(l.pagoEm)}${l.pagoNota ? ` · ${esc(l.pagoNota)}` : ""}</div>` : ""}</td>
-          <td>${l.nota ? `<a href="${esc(getAssetUrl(l.nota.path))}" target="_blank" rel="noopener" title="${esc(l.nota.nome || "Nota de liquidação")}"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:text-bottom">description</span></a>` : "—"}</td>
-          <td>${l.comprovativo ? `<a href="${esc(getAssetUrl(l.comprovativo.path))}" target="_blank" rel="noopener" title="${esc(l.comprovativo.nome || "Comprovativo de pagamento")}"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:text-bottom;color:#15803d">task_alt</span></a>` : "—"}</td>
+          <td>${l.nota ? `<a href="${esc(getAssetUrl(l.nota.path))}" target="_blank" rel="noopener" title="${esc(l.nota.nome || "Nota de liquidação")}" data-file-view data-file-name="${esc(l.nota.nome || "")}" data-file-category="Nota de liquidação"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:text-bottom">description</span></a>` : "—"}</td>
+          <td>${l.comprovativo ? `<a href="${esc(getAssetUrl(l.comprovativo.path))}" target="_blank" rel="noopener" title="${esc(l.comprovativo.nome || "Comprovativo de pagamento")}" data-file-view data-file-name="${esc(l.comprovativo.nome || "")}" data-file-category="Comprovativo de pagamento"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:text-bottom;color:#15803d">task_alt</span></a>` : "—"}</td>
           <td>${l.pedido ? `<a href="/Financeiro/centro-pagamentos" title="${esc(l.pedido.estado)}">${esc(l.pedido.numero)}</a>` : "—"}</td>
           <td class="g1-acts">${acoes.join(" ")}</td>
         </tr>`;
@@ -202,7 +203,7 @@ function formImposto(l) {
       <div class="finance-field"><label class="finance-label">RUPE</label><input id="gfR" class="finance-input" value="${esc(o.rupe || "")}"></div>
       <div class="finance-field finance-field--full"><label class="finance-label">Observações</label><textarea id="gfO" class="finance-textarea" rows="2">${esc(o.notas || "")}</textarea></div>
       <div class="finance-field finance-field--full"><label class="finance-label">Nota de liquidação</label>
-        ${o.nota ? `<a href="${esc(getAssetUrl(o.nota.path))}" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">description</span> ${esc(o.nota.nome)}</a> · ` : ""}<input id="gfF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div>
+        ${o.nota ? `<a href="${esc(getAssetUrl(o.nota.path))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(o.nota.nome || "")}" data-file-category="Nota de liquidação"><span class="material-symbols-outlined" style="font-size:15px;vertical-align:text-bottom">description</span> ${esc(o.nota.nome)}</a> · ` : ""}<input id="gfF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div>
       ${
         novo
           ? ""

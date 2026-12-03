@@ -1,4 +1,5 @@
 import { apiRequest, apiUpload, getApiBaseUrl, getAssetUrl, resolveProductImageUrl } from "../../services/api.js";
+import { openFileViewer } from "../../shared/fileViewer.js";
 import { checkAuth } from "../../services/auth.js";
 import {
   initPermissionLayer,
@@ -3344,34 +3345,14 @@ function openPreview(fileId) {
   const file = fileState.items.find(f => f.id === fileId);
   if (!file) return;
 
-  const fileUrl = getAssetUrl(file.path);
-
-  el("previewFileName").textContent = file.originalName;
-  el("previewFileMeta").textContent = `${formatBytes(file.size)}à ${formatDateBR(file.createdAt)}à ${file.category}`;
-  el("previewDownloadBtn").href = fileUrl;
-  el("previewDownloadBtn").setAttribute("download", file.originalName);
-
-  const body = el("previewBody");
-  body.innerHTML = "";
-
-  if (file.mimeType.startsWith("image/")) {
-    body.innerHTML = `<img src="${fileUrl}" class="max-w-full max-h-full rounded-lg shadow-lg object-contain" />`;
-  } else if (file.mimeType === "application/pdf") {
-    body.innerHTML = `<iframe src="${fileUrl}" class="w-full h-full rounded-lg border-0 bg-white"></iframe>`;
-  } else {
-    body.innerHTML = `
-      <div class="text-center">
-        <span class="material-symbols-outlined text-7xl text-on-surface-variant/20 mb-6">description</span>
-        <p class="text-on-surface-variant font-bold mb-4 text-sm">Este arquivo não suporta pré-visualização direta.</p>
-        <a href="${fileUrl}" download="${file.originalName}" class="inline-flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-xl font-bold hover:brightness-110 transition-all">
-          <span class="material-symbols-outlined">download</span> Download do Arquivo
-        </a>
-      </div>
-    `;
-  }
-
-  el("previewPanel").classList.add("open");
-  el("previewBackdrop").classList.add("open");
+  openFileViewer({
+    url: file.path,
+    name: file.originalName,
+    size: file.size,
+    date: file.createdAt,
+    category: file.category,
+    mimeType: file.mimeType || "",
+  });
 }
 
 function openPhotoPreview(photoId) {
@@ -3394,16 +3375,6 @@ function openPhotoPreview(photoId) {
 }
 
 function wirePreview() {
-  el("closePreviewBtn")?.addEventListener("click", () => {
-    el("previewPanel").classList.remove("open");
-    el("previewBackdrop").classList.remove("open");
-  });
-
-  el("previewBackdrop")?.addEventListener("click", () => {
-    el("previewPanel").classList.remove("open");
-    el("previewBackdrop").classList.remove("open");
-  });
-
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-preview-file]");
     if (card && !e.target.closest("button") && !e.target.closest("a")) {

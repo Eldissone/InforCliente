@@ -1,4 +1,5 @@
 import { apiRequest, apiUpload, getAssetUrl } from "../../services/api.js";
+import "../fileViewer.js";
 import { openModal, setButtonLoading, toast } from "../ui.js";
 import { formatCurrency, toDateKey } from "../format.js";
 import { can } from "../permissions.js";
@@ -581,7 +582,7 @@ function docSlotHtml(r, kind, d) {
   }
   if (d.present && d.files?.length) {
     const f = d.files[d.files.length - 1];
-    return `<a class="fcp-doc ok" href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener" title="${esc(f.fileName)}" data-stop>✓</a>`;
+    return `<a class="fcp-doc ok" href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener" title="${esc(f.fileName)}" data-stop data-file-view data-file-name="${esc(f.fileName || "")}" data-file-category="${kind === "pp" ? "Proforma" : kind === "cp" ? "Comprovativo" : "Fatura"}">✓</a>`;
   }
   if (!canPay() && !can("pedidosExtras", "edit")) return '<span class="fx2-mut">—</span>';
   const miss = d.required;
@@ -976,7 +977,7 @@ function openOrderDetailModal(orderId) {
         ? files
             .map(
               (f) => `<span class="fcp-att">
-                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">attach_file</span> ${esc(f.fileName)}</a>
+                <a href="${esc(getAssetUrl(f.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(f.fileName || "")}" data-file-size="${esc(f.size ?? f.fileSize ?? "")}" data-file-date="${esc(f.createdAt || "")}" data-file-mime="${esc(f.mimeType || "")}" data-file-category="Anexo"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">attach_file</span> ${esc(f.fileName)}</a>
                 ${allowRemove && canPay() ? `<button type="button" class="fcp-attdel" data-rpddelatt="${esc(f.id)}" title="Retirar este anexo (fica no histórico)">×</button>` : ""}
               </span>`
             )

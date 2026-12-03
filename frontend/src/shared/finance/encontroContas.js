@@ -10,6 +10,7 @@
  */
 
 import { apiRequest, apiUpload, getAssetUrl } from "../../services/api.js";
+import "../fileViewer.js";
 import { toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmt, fmtData, codigoNoCabecalho, kpis, vazio, erro } from "./f2Ui.js";
@@ -110,7 +111,7 @@ function desenharDetalhe() {
                   <td>${c.L.map((l) => esc(`${l.tipo === "SEG" ? "Seguro retido " : ""}${l.ref} · ${fmt(l.valor)}`)).join("<br>")}</td>
                   <td>${c.R.map((l) => esc(`${l.num} · ${fmt(l.valor)}`)).join("<br>")}</td>
                   <td class="r"><b>${fmt(c.valor)}</b></td><td class="fx2-mut">${esc(c.por || "")}</td>
-                  <td class="enc-acts">${c.acordo?.url ? `<a href="${esc(getAssetUrl(c.acordo.url))}" target="_blank" rel="noopener">Acordo</a> · ` : ""}<a href="#" data-encprint="${esc(c.num)}">Imprimir</a></td></tr>`
+                  <td class="enc-acts">${c.acordo?.url ? `<a href="${esc(getAssetUrl(c.acordo.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(c.acordo.nome || c.acordo.fileName || "")}" data-file-category="Acordo de encontro de contas">Acordo</a> · ` : ""}<a href="#" data-encprint="${esc(c.num)}">Imprimir</a></td></tr>`
               )
               .join("")}</tbody></table></div>`
           : vazio("Ainda não há encontros de contas com esta empresa.")
