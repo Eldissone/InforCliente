@@ -737,6 +737,7 @@ export function applyTypeVisibility() {
   refreshTipoSeg();
   show("cc_rowFrota", type === "FROTA");
   show("cc_blockImpostos", type === "IMPOSTOS");
+  if (type === "IMPOSTOS") loadImpostoTipos();
   show("cc_blockPessoal", type === "PESSOAL");
   show("cc_blockEmprestimo", type === "EMPRESTIMO");
   show("rqPagRow", comItens);
@@ -829,11 +830,70 @@ function collectPessoalRows() {
 
 let IMPOSTO_OBRIGACAO = null;
 
+/** Escolhe o imposto na lista; se não existir (pedido antigo, G1), acrescenta-o. */
+function setImpostoTipo(tipo, costCategoryId = null) {
+  const sel = $("ccImpTipo");
+  if (!sel || !tipo) return;
+  const opts = [...sel.options];
+  const hit =
+    (costCategoryId && opts.find((o) => o.dataset.catId === String(costCategoryId))) ||
+    opts.find((o) => o.value === tipo) ||
+    opts.find((o) => o.value.toLowerCase() === String(tipo).toLowerCase());
+  if (hit) sel.value = hit.value;
+  else {
+    sel.add(new Option(tipo, tipo));
+    sel.value = tipo;
+  }
+}
+
+/**
+ * Os tipos de imposto vêm das Subcategorias de Custo da categoria «IMPOSTOS»
+ * (Custos Gerais › Sede › Impostos). Sem acesso ou sem essa categoria fica a
+ * lista fixa do HTML. Mantém o valor que já estiver escolhido.
+ */
+let impostoTiposCarregados = false;
+async function loadImpostoTipos() {
+  if (impostoTiposCarregados) return;
+  const sel = $("ccImpTipo");
+  if (!sel) return;
+  impostoTiposCarregados = true;
+  try {
+    const r = await apiRequest("/cost-categories?all=true&domain=GERAL");
+    const all = Array.isArray(r) ? r : r?.items || [];
+    const byParent = new Map();
+    all.forEach((c) => c.parentId && byParent.set(c.parentId, [...(byParent.get(c.parentId) || []), c]));
+    const pai = all
+      .filter((c) => String(c.name || "").trim().toUpperCase() === "IMPOSTOS" && byParent.has(c.id))
+      .sort((a, b) => (byParent.get(b.id).length - byParent.get(a.id).length))[0];
+    if (!pai) return;
+    const subs = byParent
+      .get(pai.id)
+      .filter((c) => c.active !== false && c.isSelectable !== false)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || String(a.name).localeCompare(String(b.name), "pt"));
+    if (!subs.length) return;
+    const atual = sel.value;
+    const atualCat = sel.selectedOptions[0]?.dataset.catId || null;
+    const tocado = sel.dataset.touched === "1";
+    sel.innerHTML = "";
+    subs.forEach((c) => {
+      const o = new Option(c.name, c.name);
+      o.dataset.catId = String(c.id);
+      sel.add(o);
+    });
+    if (tocado || atualCat) setImpostoTipo(atual, atualCat);
+    else setImpostoTipo(subs.some((c) => String(c.name).toUpperCase() === "IVA") ? "IVA" : subs[0].name);
+  } catch {
+    impostoTiposCarregados = false; // tenta de novo na próxima vez
+  }
+}
+
 function collectTypeData(type) {
   if (type === "FROTA") return { viatura: val("ccPedidoViatura"), natureza: val("rqFrotaNatureza") };
   if (type === "IMPOSTOS") {
+    const catId = Number($("ccImpTipo")?.selectedOptions[0]?.dataset.catId) || null;
     return {
       tipo: val("ccImpTipo"),
+      ...(catId ? { costCategoryId: catId } : {}),
       mes: val("ccImpMes"),
       rupe: val("ccImpRupe"),
       limite: val("ccImpLimite"),
@@ -894,7 +954,8 @@ function fillTypeData(order) {
   }
   if (type === "IMPOSTOS") {
     IMPOSTO_OBRIGACAO = d.obrigacaoId || null;
-    set("ccImpTipo", d.tipo || "IVA");
+    setImpostoTipo(d.tipo || "IVA", d.costCategoryId);
+    if ($("ccImpTipo")) $("ccImpTipo").dataset.touched = "1";
     set("ccImpMes", d.mes || "");
     set("ccImpRupe", d.rupe || "");
     set("ccImpLimite", toDateInput(d.limite));
@@ -934,9 +995,10 @@ export async function applyPedidoPresets({ type, projectId, lockType, lockProjec
       const el = $(id);
       if (el && v !== undefined && v !== null && v !== "") el.value = String(v);
     };
-    const sel = $("ccImpTipo");
-    if (sel && imposto.tipo && ![...sel.options].some((o) => o.value === imposto.tipo)) sel.add(new Option(imposto.tipo, imposto.tipo));
-    set("ccImpTipo", imposto.tipo);
+    if (imposto.tipo) {
+      setImpostoTipo(imposto.tipo);
+      if ($("ccImpTipo")) $("ccImpTipo").dataset.touched = "1";
+    }
     set("ccImpMes", imposto.mes);
     set("ccImpRupe", imposto.rupe);
     set("ccImpLimite", imposto.limite);
@@ -1013,6 +1075,7 @@ export async function ensureReferenceDataLoaded() {
     );
   }
   tarefas.push(loadProducts());
+  tarefas.push(loadImpostoTipos());
   await Promise.all(tarefas);
   renderDist();
 }
@@ -1381,6 +1444,7 @@ export function initPurchaseOrderForm({ showToast, apiError } = {}) {
     applyTypeVisibility();
   });
   $("ccPedidoModo")?.addEventListener("change", applyPaymentModeVisibility);
+  $("ccImpTipo")?.addEventListener("change", (e) => (e.target.dataset.touched = "1"));
   $("rqCotSel")?.addEventListener("change", applyQuoteRequirementVisibility);
   $("ccPedidoMoeda")?.addEventListener("change", () => {
     document.querySelectorAll(".rq-moeda").forEach((el) => (el.textContent = val("ccPedidoMoeda") || "AOA"));
