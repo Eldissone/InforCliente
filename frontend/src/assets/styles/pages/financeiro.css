@@ -5707,6 +5707,15 @@ a.fx2-k:hover {
   width: 1%;
 }
 
+/* Centro de Pagamentos: a 1.ª coluna é só a caixa de seleção. */
+.fx2-t.fcp-table th:first-child,
+.fx2-t.fcp-table td:first-child {
+  min-width: 0;
+  width: 1%;
+  padding-right: 0.25rem;
+  white-space: nowrap;
+}
+
 /* Coluna de seleção (cabeçalho vazio, só caixas de seleção): estreita, sem os 14rem acima. */
 .fx2-t:has(> thead > tr > th:first-child:empty)>thead>tr>th:first-child,
 .fx2-t:has(> thead > tr > th:first-child:empty)>tbody>tr>td:first-child {

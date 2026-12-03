@@ -7,6 +7,8 @@ const {
   countUnread,
   markRead,
   markAllRead,
+  clearNotifications,
+  clearNotification,
   getPreferences,
   updatePreferences,
 } = require("../services/notificationService");
@@ -89,6 +91,25 @@ notificationRoutes.patch(
   asyncHandler(async (req, res) => {
     const result = await markAllRead(req.user.sub);
     return res.json(result);
+  })
+);
+
+notificationRoutes.patch(
+  "/clear",
+  asyncHandler(async (req, res) => {
+    const includeUnread = req.body?.includeUnread === true || req.query.includeUnread === "true";
+    const result = await clearNotifications(req.user.sub, { includeUnread });
+    const unreadCount = await countUnread(req.user.sub);
+    return res.json({ ...result, unreadCount });
+  })
+);
+
+notificationRoutes.patch(
+  "/:id/clear",
+  asyncHandler(async (req, res) => {
+    const result = await clearNotification(String(req.params.id), req.user.sub);
+    const unreadCount = await countUnread(req.user.sub);
+    return res.json({ ...result, unreadCount });
   })
 );
 

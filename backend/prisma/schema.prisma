@@ -193,6 +193,8 @@ model Notification {
   /// fundidas numa só (groupCount conta as ocorrências; createdAt = última).
   groupKey   String?
   groupCount Int                  @default(1)
+  /// Quando o utilizador a limpou do centro de notificações (deixa de ser listada).
+  clearedAt  DateTime?
   createdAt  DateTime             @default(now())
   user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   project    Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)

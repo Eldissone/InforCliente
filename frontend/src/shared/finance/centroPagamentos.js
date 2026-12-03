@@ -1435,6 +1435,7 @@ async function load() {
   try {
     S.data = await apiRequest("/finance/payment-center");
     refreshAll();
+    import("../appNav.js").then((m) => m.refreshPaymentRequestAlert({ force: true })).catch(() => {});
   } catch (err) {
     const wrap = document.getElementById("cpTable");
     if (wrap) wrap.innerHTML = `<div class="finance-empty">Falha ao carregar: ${esc(err.message)}</div>`;

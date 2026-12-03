@@ -5371,6 +5371,40 @@ async function loadRecentPayments(days = 30) {
  *  - semana   → o que tem de sair e o que deve entrar nos próximos 7 dias,
  *               contra o saldo bancário atual.
  */
+/**
+ * Contador para o menu: requisições de pagamento que pedem ação no Centro de
+ * Pagamentos — «Por aprovar» e por pagar («Em aberto», «Atrasado», «Pago
+ * parcial»). Usa o mesmo estado derivado da lista; fora de pausa.
+ */
+financeRoutes.get(
+  "/payment-center/badge",
+  view,
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.purchaseOrder.findMany({
+      where: {
+        deletedAt: null,
+        type: "PEDIDO",
+        onHold: false,
+        status: { notIn: ["CANCELADO", "NAO_APROVADO", "RASCUNHO", "PENDENTE_REQUISICAO"] },
+      },
+      take: 3000,
+      include: { items: true, paymentPlan: { include: { installments: true } } },
+    });
+    let porAprovar = 0;
+    let porPagar = 0;
+    let atrasados = 0;
+    for (const o of rows) {
+      const code = PT.derivedStatus(o).code;
+      if (code === "POR_APROVAR") porAprovar += 1;
+      else if (["EM_ABERTO", "ATRASADO", "PAGO_PARCIAL"].includes(code)) {
+        porPagar += 1;
+        if (code === "ATRASADO") atrasados += 1;
+      }
+    }
+    res.json({ total: porAprovar + porPagar, porAprovar, porPagar, atrasados });
+  })
+);
+
 financeRoutes.get(
   "/payment-center",
   view,

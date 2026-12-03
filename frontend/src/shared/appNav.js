@@ -879,6 +879,118 @@ export function refreshNavigationForPermissions(map = getCachedPermissionMap()) 
 
   setActiveState(sidebar);
   syncGroupVisibility(sidebar);
+  refreshPaymentRequestAlert();
+}
+
+/*
+ * Alerta no menu: requisições de pagamento por aprovar ou por pagar no Centro de Pagamentos.
+ * Mostra o número no link e um ponto/numero nos grupos que o contêm
+ * (Financeiro › Contas a Pagar). Guarda-se 60 s na sessão para não pedir à API
+ * em cada página; a página do Centro força a atualização depois de aprovar.
+ */
+const PAY_ALERT_HREF = "/Financeiro/centro-pagamentos";
+const PAY_ALERT_KEY = "appNav.payAlert.v2";
+const PAY_ALERT_TTL = 60_000;
+let payAlertTimer = null;
+let payAlertInflight = null;
+
+function readPayAlertCache() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(PAY_ALERT_KEY) || "null");
+    if (c && Date.now() - c.t < PAY_ALERT_TTL) return c.n;
+  } catch {}
+  return null;
+}
+
+function canSeePayAlert() {
+  const role = (getSessionUser()?.role || "").toLowerCase();
+  if (role === "admin") return true;
+  if (!role || role === "cliente") return false;
+  return canPermSpec(getCachedPermissionMap(), "financeiro:view");
+}
+
+function applyPaymentAlert(info) {
+  const n = Number(info?.total) || 0;
+  document.querySelectorAll(".app-nav-alert").forEach((el) => el.remove());
+  document.querySelectorAll("[data-nav-alert-wrap]").forEach((el) => el.remove());
+  document.querySelectorAll(".has-nav-alert").forEach((el) => el.classList.remove("has-nav-alert"));
+  if (!n || n <= 0) return;
+
+  const txt = n > 99 ? "99+" : String(n);
+  const partes = [];
+  if (info.porAprovar) partes.push(`${info.porAprovar} por aprovar`);
+  if (info.porPagar) partes.push(`${info.porPagar} por pagar${info.atrasados ? ` (${info.atrasados} em atraso)` : ""}`);
+  const title = `Requisições de pagamento: ${partes.join(" · ")}`;
+  const mk = () => {
+    const s = document.createElement("span");
+    s.className = "app-nav-alert";
+    s.textContent = txt;
+    s.title = title;
+    return s;
+  };
+
+  const links = document.querySelectorAll(`#appPrimarySidebar a[href="${PAY_ALERT_HREF}"], #navMenu a[href="${PAY_ALERT_HREF}"]`);
+  const groups = new Set();
+  links.forEach((a) => {
+    a.appendChild(mk());
+    let d = a.parentElement?.closest("details");
+    while (d) {
+      groups.add(d);
+      d = d.parentElement?.closest("details");
+    }
+  });
+  groups.forEach((d) => {
+    d.classList.add("has-nav-alert");
+    const summary = d.querySelector(":scope > summary");
+    if (!summary) return;
+    let right = summary.querySelector(":scope > .app-sidebar-group-right");
+    if (!right && d.classList.contains("app-nav-mobile-group")) {
+      summary.firstElementChild?.after(mk());
+      return;
+    }
+    if (!right) {
+      right = document.createElement("span");
+      right.className = "app-sidebar-group-right";
+      right.setAttribute("data-nav-alert-wrap", "");
+      summary.appendChild(right);
+    }
+    right.appendChild(mk());
+  });
+}
+
+/** Atualiza o contador de requisições de pagamento por aprovar no menu. */
+export async function refreshPaymentRequestAlert({ force = false } = {}) {
+  if (!canSeePayAlert()) return applyPaymentAlert(null);
+  let n = force ? null : readPayAlertCache();
+  if (n === null) {
+    payAlertInflight ||= (async () => {
+      const { apiRequest } = await import("../services/api.js");
+      const d = await apiRequest("/finance/payment-center/badge");
+      const v = {
+        total: Number(d?.total) || 0,
+        porAprovar: Number(d?.porAprovar) || 0,
+        porPagar: Number(d?.porPagar) || 0,
+        atrasados: Number(d?.atrasados) || 0,
+      };
+      try {
+        sessionStorage.setItem(PAY_ALERT_KEY, JSON.stringify({ n: v, t: Date.now() }));
+      } catch {}
+      return v;
+    })().finally(() => {
+      payAlertInflight = null;
+    });
+    try {
+      n = await payAlertInflight;
+    } catch {
+      return; // sem permissão ou offline: fica sem alerta
+    }
+  }
+  applyPaymentAlert(n);
+  if (!payAlertTimer) {
+    payAlertTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refreshPaymentRequestAlert({ force: true });
+    }, 120_000);
+  }
 }
 
 function wireSidebarInteractions(sidebar) {
@@ -1030,6 +1142,7 @@ export function transformDesktopNavToDropdowns() {
   if (!source || document.getElementById("appPrimarySidebar") || document.querySelector(".admin-sidebar, #sidebar")) {
     setActiveState();
     syncGroupVisibility();
+    refreshPaymentRequestAlert();
     return;
   }
 
@@ -1109,6 +1222,7 @@ export function transformDesktopNavToDropdowns() {
   setActiveState(sidebar, { preferSaved: true });
   syncGroupVisibility(sidebar);
   wireSidebarInteractions(sidebar);
+  refreshPaymentRequestAlert();
   requestAnimationFrame(() => ensureActiveLinkVisible(sidebar));
 }
 

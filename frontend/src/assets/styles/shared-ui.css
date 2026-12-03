@@ -696,7 +696,44 @@
   .is-search-hidden {
     display: none !important;
   }
+
+  /* Alerta (ex.: requisições de pagamento por aprovar): com o menu recolhido,
+     só um ponto vermelho no ícone; aberto, o número. */
+  .app-primary-sidebar:not(:hover):not(:focus-within):not(.is-pinned) .app-nav-alert {
+    display: none;
+  }
+  .app-sidebar-icon-wrap { position: relative; }
+  .app-primary-sidebar:not(:hover):not(:focus-within):not(.is-pinned) .has-nav-alert > summary .app-sidebar-icon-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0.1rem;
+    right: 0.1rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 9999px;
+    background: #dc2626;
+    box-shadow: 0 0 0 2px #fff;
+  }
 }
+
+.app-nav-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.35rem;
+  margin-left: auto;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.app-sidebar-group-right .app-nav-alert,
+summary > .app-nav-alert { margin-left: 0.35rem; }
 
 
 @media (max-width: 768px) {

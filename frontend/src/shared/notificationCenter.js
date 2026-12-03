@@ -6,6 +6,8 @@
  * - Clicar numa notificação marca-a como lida e abre o destino (conversa,
  *   pagamento, pedido, ticket…).
  * - Permite silenciar uma obra e abrir as preferências de alertas completas.
+ * - "Limpar" retira da lista as notificações já lidas (persistido no servidor);
+ *   o × de cada item limpa só essa.
  * - Atualiza em tempo real pelo evento `notification:new`.
  * Estilos inline para não depender das classes Tailwind compiladas.
  */
@@ -289,6 +291,39 @@ async function markAllRead() {
   }
 }
 
+/** Retira da lista as notificações já lidas; ficam só as novas/não lidas. */
+async function clearRead() {
+  const before = state.items;
+  state.items = state.items.filter((n) => !n.read);
+  renderPanel();
+  try {
+    const data = await apiRequest("/notifications/clear", { method: "PATCH" });
+    setBadge(data.unreadCount);
+  } catch (err) {
+    state.items = before;
+    renderPanel();
+    const { toast } = await import("./ui.js");
+    toast(err?.data?.message || "Não foi possível limpar as notificações.", { type: "error" });
+  }
+}
+
+/** Limpa uma notificação (também a dá como lida). */
+async function clearOne(item) {
+  if (!item) return;
+  const before = state.items;
+  state.items = state.items.filter((n) => n.id !== item.id);
+  if (!item.read) setBadge(state.unread - 1);
+  renderPanel();
+  try {
+    const data = await apiRequest(`/notifications/${encodeURIComponent(item.id)}/clear`, { method: "PATCH" });
+    setBadge(data.unreadCount);
+  } catch {
+    state.items = before;
+    renderPanel();
+    refreshUnreadCount();
+  }
+}
+
 async function openItem(item) {
   await markRead(item);
   closeNotificationCenter();
@@ -326,7 +361,8 @@ function headerHtml() {
                 state.approvals?.total
                   ? `<button type="button" data-nc-approvals title="Aprovar vários de uma vez" style="${BTN}color:#0f172a;background:#2afc8d;font-size:11px;font-weight:800;padding:5px 9px;">Aprovações · ${state.approvals.total}</button>`
                   : ""
-              }<button type="button" data-nc-readall style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.unread ? "" : "disabled"}>Marcar todas como lidas</button>
+              }<button type="button" data-nc-clear title="Retirar da lista as notificações já lidas" style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.items.some((n) => n.read) ? "" : "disabled"}>Limpar</button>
+               <button type="button" data-nc-readall style="${BTN}color:#cbd5e1;font-size:11px;font-weight:700;padding:6px 8px;" ${state.unread ? "" : "disabled"}>Marcar como lidas</button>
                <button type="button" data-nc-settings aria-label="Preferências de alertas" title="Preferências de alertas" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">tune</span></button>`
         }
         <button type="button" data-nc-close aria-label="Fechar" style="${BTN}color:#94a3b8;width:30px;height:30px;"><span class="material-symbols-outlined" style="font-size:19px;">close</span></button>
@@ -371,6 +407,7 @@ function itemHtml(n) {
         <div style="display:flex;align-items:flex-start;gap:6px;">
           <p style="flex:1;margin:0;font-weight:${n.read ? 600 : 800};line-height:1.3;">${escapeHtml(n.title)}</p>
           ${n.read ? "" : `<span aria-label="Não lida" style="flex:none;width:8px;height:8px;margin-top:5px;border-radius:999px;background:#0d3fd1;"></span>`}
+          <button type="button" data-nc-dismiss="${escapeHtml(n.id)}" aria-label="Limpar esta notificação" title="Limpar esta notificação" style="${BTN}flex:none;width:22px;height:22px;margin:-3px -6px 0 0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><span class="material-symbols-outlined" style="font-size:16px;">close</span></button>
         </div>
         ${n.body ? `<p style="margin:3px 0 0;color:#475569;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(n.body)}</p>` : ""}
         ${n.metadata?.approval ? `<div data-nc-approval style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${approvalActionsHtml(n)}</div>` : ""}
@@ -396,7 +433,7 @@ function listHtml() {
   if (!state.items.length) {
     return `<div style="padding:36px 24px;text-align:center;color:#64748b;">
       <span class="material-symbols-outlined" style="font-size:34px;color:#cbd5e1;">notifications_off</span>
-      <p style="margin:6px 0 0;">Sem notificações${state.filter !== "all" || state.projectId ? " neste filtro" : ""}.</p>
+      <p style="margin:6px 0 0;">Sem notificações novas${state.filter !== "all" || state.projectId ? " neste filtro" : ""}.</p>
     </div>`;
   }
   return `<ul style="list-style:none;margin:0;padding:0;">${state.items.map(itemHtml).join("")}</ul>`;
@@ -425,6 +462,13 @@ function wirePanel() {
     renderPanel();
   });
   q("[data-nc-readall]")?.addEventListener("click", markAllRead);
+  q("[data-nc-clear]")?.addEventListener("click", clearRead);
+  panelEl.querySelectorAll("[data-nc-dismiss]").forEach((btn) =>
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      clearOne(state.items.find((n) => n.id === btn.dataset.ncDismiss));
+    })
+  );
   q("[data-nc-project]")?.addEventListener("change", (e) => {
     state.projectId = e.target.value;
     loadItems();
