@@ -7,7 +7,7 @@
  */
 
 import { apiRequest } from "/services/api.js";
-import { el, esc, norm, fmt, mesLbl, initRhSalarios } from "/shared/rh/page.js";
+import { el, esc, norm, fmt, mesLbl, initRhSalarios, kpi, kpis } from "/shared/rh/page.js";
 
 const S = { d: null, mes: "", so: "", q: "", erro: null };
 
@@ -29,9 +29,9 @@ function render() {
   const n = (k) => V0.filter(filtros[k]).length;
 
   el("cmHeadActions").innerHTML = `
-    <label class="cm-chip"><span>Mês</span> <input id="fsMes" type="month" class="cell-manual" value="${esc(S.d.mes)}" style="width:auto"></label>
+    <label class="rh-flt-lbl">Mês <input id="fsMes" type="month" class="cell-manual" value="${esc(S.d.mes)}"></label>
     ${(S.d.meses || [])
-      .slice(0, 6)
+      .slice(0, 4)
       .map((m) => `<button type="button" class="cm-chip${m === S.d.mes ? " is-on" : ""}" data-mes="${m}">${esc(mesLbl(m))}</button>`)
       .join("")}
     <input id="fsQ" class="cell-list" type="search" placeholder="Procurar funcionário…" value="${esc(S.q)}" style="min-width:200px">`;
@@ -46,12 +46,13 @@ function render() {
           .join(" ");
 
   el("cmContent").innerHTML = `
-    <div class="cm-chips">
-      <span class="cm-chip"><span>Salários do mês (bruto)</span><b>${fmt(soma("bruto"))}</b></span>
-      <span class="cm-chip"><span>Adiantamentos descontados</span><b>${fmt(soma("ad"))}</b></span>
-      <span class="cm-chip"><span>Pago</span><b>${fmt(soma("pago"))}</b></span>
-      <span class="cm-chip"><span>Por pagar</span><b>${fmt(soma("falta"))}</b></span>
-    </div>
+    ${kpis([
+      kpi({ titulo: `Salários de ${mesLbl(S.d.mes)} (bruto)`, valor: fmt(soma("bruto")), nota: `${VL.filter((g) => g.bruto).length} funcionário(s) com pedido`, tom: soma("bruto") ? "blue" : "" }),
+      kpi({ titulo: "Adiantamentos descontados", valor: fmt(soma("ad")), nota: `${VL.filter((g) => g.ad).length} funcionário(s)` }),
+      kpi({ titulo: "Pago", valor: fmt(soma("pago")), tom: soma("pago") ? "good" : "" }),
+      kpi({ titulo: "Por pagar", valor: fmt(soma("falta")), nota: `${n("pp")} funcionário(s)`, tom: soma("falta") > 0.5 ? "warn" : "" }),
+      kpi({ titulo: "Salário de ficha", valor: fmt(soma("ficha")), nota: `${n("sp")} sem pedido · ${n("dif")} com diferença`, tom: n("dif") ? "bad" : "" }),
+    ])}
     <div class="cm-chips">
       ${chip("", "Todos")}${chip("pp", "Por pagar")}${chip("pg", "Pagos")}${chip("sp", "Sem pedido")}${chip("dif", "Diferença ficha × pedido")}
     </div>

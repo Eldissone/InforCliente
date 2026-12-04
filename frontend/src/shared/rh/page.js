@@ -36,3 +36,17 @@ export async function initRhSalarios(onReady) {
   }
   await onReady();
 }
+
+/**
+ * Cartão de indicador (o mesmo em todos os ecrãs do RH).
+ * tom: good · warn · bad · blue · "" (neutro). Com `href` é um link; com `data`
+ * (ex.: 'data-so="pp"') é um botão de filtro; `on` marca o filtro ativo.
+ */
+export function kpi({ titulo, valor, nota = "", tom = "", href = "", data = "", on = false, disabled = false }) {
+  const corpo = `<span>${esc(titulo)}</span><b>${valor}</b>${nota ? `<small>${nota}</small>` : ""}`;
+  const cls = `rh-kpi${tom ? ` ${tom}` : ""}${on ? " on" : ""}`;
+  if (href) return `<a class="${cls}" href="${href}">${corpo}</a>`;
+  if (data) return `<button type="button" class="${cls}" ${data}${disabled ? " disabled" : ""}>${corpo}</button>`;
+  return `<div class="${cls}">${corpo}</div>`;
+}
+export const kpis = (lista) => `<div class="rh-kpis">${lista.filter(Boolean).join("")}</div>`;

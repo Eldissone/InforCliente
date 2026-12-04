@@ -15,6 +15,7 @@ import { apiRequest } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, toast, escapeHtml } from "/shared/ui.js";
+import { kpi, kpis } from "/shared/rh/page.js";
 
 checkAuth();
 
@@ -117,16 +118,17 @@ function render() {
       <option value="inativos"${S.estado === "inativos" ? " selected" : ""}>Inativos</option>
       <option value="todos"${S.estado === "todos" ? " selected" : ""}>Todos</option>
     </select>
-    ${S.podeCriar ? `<button class="cm-chip is-on" type="button" id="fqNew">+ Novo funcionário</button>` : ""}`;
+    ${S.podeCriar ? `<button class="cm-chip is-on rh-acao" type="button" id="fqNew">+ Novo funcionário</button>` : ""}`;
 
   const cols = S.verSalarios ? 10 : 8;
   el("cmContent").innerHTML = `
-    <div class="cm-chips">
-      <span class="cm-chip"><span>Na lista</span><b>${L.length}</b></span>
-      <span class="cm-chip"><span>Ativos</span><b>${ativos.length}</b></span>
-      ${S.verSalarios ? `<span class="cm-chip"><span>Massa salarial (AOA, ativos)</span><b>${fmtMoney(massa)}</b></span>` : ""}
-      ${S.verSalarios && semSal ? `<span class="cm-chip"><span>Ativos sem nível salarial</span><b>${semSal}</b></span>` : ""}
-    </div>
+    ${kpis([
+      kpi({ titulo: "Funcionários ativos", valor: ativos.length, nota: `${S.items.length - ativos.length} inativo(s)`, tom: ativos.length ? "blue" : "" }),
+      kpi({ titulo: "Na lista", valor: L.length, nota: S.q || S.department || S.estado !== "ativos" ? "com os filtros escolhidos" : "ativos" }),
+      S.verSalarios && kpi({ titulo: "Massa salarial (AOA)", valor: fmtMoney(massa), nota: "nível salarial dos ativos", tom: massa ? "good" : "" }),
+      S.verSalarios &&
+        kpi({ titulo: "Sem nível salarial", valor: semSal, nota: semSal ? "fichas ativas por completar" : ativos.length ? "todas completas" : "—", tom: semSal ? "warn" : ativos.length ? "good" : "" }),
+    ])}
     <div class="cm-table-wrap">
       <table class="cm-table">
         <thead><tr>

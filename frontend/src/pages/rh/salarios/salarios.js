@@ -6,7 +6,7 @@
  */
 
 import { apiRequest } from "/services/api.js";
-import { el, esc, norm, fmt, mesLbl, initRhSalarios } from "/shared/rh/page.js";
+import { el, esc, norm, fmt, mesLbl, initRhSalarios, kpi, kpis } from "/shared/rh/page.js";
 
 const S = { d: null, chave: "", ano: "", q: "", erro: null };
 const TIPO = { SAL: "Salários", AD: "Adiantamento", SUB: "Subcontratados" };
@@ -19,30 +19,34 @@ function render() {
   const lista = d.pessoas.filter((p) => !q || norm(p.nome).includes(q) || p.chave === d.chave);
   el("cmHeadActions").innerHTML = `
     <input id="sfQ" class="cell-list" type="search" placeholder="Procurar pessoa…" value="${esc(S.q)}" style="min-width:180px">
-    <select id="sfPessoa" class="cell-list" style="min-width:16rem">${lista
-      .map((p) => `<option value="${esc(p.chave)}"${p.chave === d.chave ? " selected" : ""}>${esc(p.nome)}${p.ficha ? "" : " (sem ficha)"}</option>`)
-      .join("")}</select>
-    <select id="sfAno" class="cell-list"><option value="">Todos os anos</option>${d.anos
+    <select id="sfPessoa" class="cell-list" style="min-width:16rem">${
+      lista.length
+        ? lista.map((p) => `<option value="${esc(p.chave)}"${p.chave === d.chave ? " selected" : ""}>${esc(p.nome)}${p.ficha ? "" : " (sem ficha)"}</option>`).join("")
+        : `<option value="">— sem funcionários nem pedidos de pessoal —</option>`
+    }</select>
+    <select id="sfAno" class="cell-list"><option value=""${d.ano ? "" : " selected"}>Todos os anos</option>${[...new Set([...(d.ano ? [d.ano] : []), ...d.anos])]
+      .sort()
+      .reverse()
       .map((a) => `<option${a === d.ano ? " selected" : ""}>${a}</option>`)
       .join("")}</select>`;
   const f = d.ficha;
+  const tot = d.totais.salarios + d.totais.adiantamentos + d.totais.subcontratados;
   el("cmContent").innerHTML = `
     ${
-      f
-        ? `<div class="cm-chips">
-      <span class="cm-chip"><span>${esc(f.nome)}</span><b>${esc([f.cargo, f.departamento].filter(Boolean).join(" · ") || "—")}</b></span>
-      <span class="cm-chip"><span>Salário (ficha)</span><b>${f.salario != null ? `${fmt(f.salario)} ${esc(f.moeda)}` : "—"}</b></span>
-      <span class="cm-chip"><span>Custo/hora</span><b>${fmt(f.custoHora)}</b></span>
-    </div>`
-        : d.chave
+      !d.chave
+        ? `<div class="cm-note is-warn">Ainda não há funcionários registados nem pedidos de pagamento de pessoal. Crie as fichas em RH › Funcionários.</div>`
+        : !f
           ? `<div class="cm-note is-warn">Esta pessoa aparece nos pedidos de pagamento mas não tem ficha de funcionário (ligue as linhas no pedido, ou crie a ficha em RH › Funcionários).</div>`
           : ""
     }
-    <div class="cm-chips">
-      <span class="cm-chip"><span>Salários</span><b>${fmt(d.totais.salarios)}</b></span>
-      <span class="cm-chip"><span>Adiantamentos</span><b>${fmt(d.totais.adiantamentos)}</b></span>
-      <span class="cm-chip"><span>Subcontratados</span><b>${fmt(d.totais.subcontratados)}</b></span>
-    </div>
+    ${kpis([
+      f && kpi({ titulo: f.nome, valor: esc([f.cargo, f.departamento].filter(Boolean).join(" · ") || "—"), nota: f.custoHora != null ? `custo/hora ${fmt(f.custoHora)}` : "" }),
+      f && kpi({ titulo: "Salário (ficha)", valor: f.salario != null ? fmt(f.salario) : "—", nota: f.salario != null ? esc(f.moeda) : "por preencher na ficha", tom: f.salario != null ? "blue" : "warn" }),
+      kpi({ titulo: `Salários${d.ano ? ` ${esc(d.ano)}` : ""}`, valor: fmt(d.totais.salarios), tom: d.totais.salarios ? "good" : "" }),
+      kpi({ titulo: "Adiantamentos", valor: fmt(d.totais.adiantamentos), tom: d.totais.adiantamentos ? "warn" : "" }),
+      kpi({ titulo: "Subcontratados", valor: fmt(d.totais.subcontratados) }),
+      kpi({ titulo: "Total pedido", valor: fmt(tot), nota: `${d.meses.length} mês(es)` }),
+    ])}
     <div class="cm-table-wrap"><table class="cm-table">
       <thead><tr><th>Mês</th><th style="text-align:right">Salários</th><th style="text-align:right">Adiantamentos</th><th style="text-align:right">Subcontratados</th><th style="text-align:right">Total</th></tr></thead>
       <tbody>${

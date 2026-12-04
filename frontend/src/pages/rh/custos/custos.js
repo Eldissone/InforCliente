@@ -6,7 +6,7 @@
  */
 
 import { apiRequest } from "/services/api.js";
-import { el, esc, fmt, mesLbl, initRhSalarios } from "/shared/rh/page.js";
+import { el, esc, fmt, mesLbl, initRhSalarios, kpi, kpis } from "/shared/rh/page.js";
 
 const S = { d: null, mes: "", por: "dep", abertos: new Set(), erro: null };
 
@@ -15,10 +15,10 @@ function render() {
   if (!S.d) return (el("cmContent").innerHTML = `<p class="cm-lead">A carregar…</p>`);
   const d = S.d;
   el("cmHeadActions").innerHTML = `
-    <select id="ccMes" class="cell-list">${[...new Set([d.mes, ...(d.meses || [])])]
+    <label class="rh-flt-lbl">Mês <select id="ccMes" class="cell-list">${[...new Set([d.mes, ...(d.meses || [])])]
       .filter(Boolean)
       .map((m) => `<option value="${m}"${m === d.mes ? " selected" : ""}>${esc(mesLbl(m))}</option>`)
-      .join("")}</select>
+      .join("")}</select></label>
     <button type="button" class="cm-chip${d.por === "dep" ? " is-on" : ""}" data-por="dep">Por departamento</button>
     <button type="button" class="cm-chip${d.por === "cargo" ? " is-on" : ""}" data-por="cargo">Por cargo</button>`;
   const max = Math.max(1, ...d.grupos.map((g) => g.pago));
@@ -31,11 +31,16 @@ function render() {
       <td style="text-align:right">${g.valorHoraMedio != null ? fmt(g.valorHoraMedio) : "—"}</td>
     </tr>`;
   el("cmContent").innerHTML = `
-    <div class="cm-chips">
-      <span class="cm-chip"><span>Pessoas</span><b>${d.totais.n}</b></span>
-      <span class="cm-chip"><span>Salário de ficha</span><b>${fmt(d.totais.ficha)}</b></span>
-      <span class="cm-chip"><span>Salários pagos em ${esc(mesLbl(d.mes))}</span><b>${fmt(d.totais.pago)}</b></span>
-    </div>
+    ${kpis([
+      kpi({ titulo: "Pessoas", valor: d.totais.n, nota: `${d.grupos.length} ${d.por === "cargo" ? "cargo(s)" : "departamento(s)"}`, tom: d.totais.n ? "blue" : "" }),
+      kpi({ titulo: "Salário de ficha (AOA)", valor: fmt(d.totais.ficha), nota: "nível salarial das fichas" }),
+      kpi({ titulo: `Salários de ${mesLbl(d.mes)}`, valor: fmt(d.totais.pago), nota: "nos pedidos de pagamento", tom: d.totais.pago ? "good" : "" }),
+      kpi({
+        titulo: "Diferença pedido × ficha",
+        valor: fmt(d.totais.pago - d.totais.ficha),
+        tom: d.totais.pago && Math.abs(d.totais.pago - d.totais.ficha) > 0.5 ? "warn" : "",
+      }),
+    ])}
     <div class="cm-table-wrap"><table class="cm-table">
       <thead><tr><th>${d.por === "cargo" ? "Cargo" : "Departamento"}</th><th style="text-align:center">Pessoas</th><th style="text-align:right">Salário (ficha)</th><th style="text-align:right">Pago no mês</th><th>Peso</th><th style="text-align:right">Valor/hora médio</th></tr></thead>
       <tbody>${

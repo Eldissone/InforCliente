@@ -14,6 +14,7 @@ import { apiRequest, getAssetUrl } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, escapeHtml } from "/shared/ui.js";
+import { kpi, kpis } from "/shared/rh/page.js";
 import "/shared/fileViewer.js";
 
 checkAuth();
@@ -62,7 +63,6 @@ function render() {
   const tipos = [...new Set((S.d.items || []).map((p) => p.tipo))].sort();
   const verSal = S.d.verSalarios;
   const tot = L.reduce((s, p) => s + (Number(p.valor) || 0), 0);
-  const semCp = (S.d.items || []).filter((p) => p.estadoCodigo === "PAGO" && !p.comprovativos.length).length;
 
   el("cmHeadActions").innerHTML = `
     <select id="rpMes" class="cell-list" aria-label="Mês"><option value="">Todos os meses</option>${(S.d.meses || [])
@@ -72,19 +72,22 @@ function render() {
       .map((t) => `<option${S.tipo === t ? " selected" : ""}>${esc(t)}</option>`)
       .join("")}</select>
     <input id="rpQ" class="cell-list" type="search" placeholder="Procurar pedido ou colaborador…" value="${esc(S.q)}" style="min-width:220px">
-    ${can("pedidosExtras", "create") ? `<a class="cm-chip is-on" href="/Financeiro/novoPedido?type=PESSOAL&returnTo=${encodeURIComponent("/rh/pedidos")}">+ Pedido de pessoal</a>` : ""}`;
+    ${can("pedidosExtras", "create") ? `<a class="cm-chip is-on rh-acao" href="/Financeiro/novoPedido?type=PESSOAL&returnTo=${encodeURIComponent("/rh/pedidos")}">+ Pedido de pessoal</a>` : ""}`;
 
-  const chip = (k, l, n) =>
-    `<button type="button" class="cm-chip${S.so === k ? " is-on" : ""}" data-so="${k}"><span>${l}</span>${n != null ? `<b>${n}</b>` : ""}</button>`;
   const base = S.d.items || [];
+  const soma = (L) => L.reduce((s, p) => s + (Number(p.falta) || 0), 0);
+  const nAb = base.filter((p) => p.estadoCodigo !== "PAGO"),
+    nPg = base.filter((p) => p.estadoCodigo === "PAGO");
+  const f = (k, titulo, L, nota, tom) =>
+    kpi({ titulo, valor: L.length, nota, tom: L.length ? tom : "", data: `data-so="${k}"`, on: S.so === k, disabled: k !== "" && !L.length });
   el("cmContent").innerHTML = `
-    <div class="cm-chips">
-      ${chip("", "Todos", base.length)}
-      ${chip("aberto", "Por pagar", base.filter((p) => p.estadoCodigo !== "PAGO").length)}
-      ${chip("pago", "Pagos", base.filter((p) => p.estadoCodigo === "PAGO").length)}
-      ${semCp ? chip("semcp", "Pagos sem comprovativo", semCp) : ""}
-      ${verSal ? `<span class="cm-chip"><span>Total na lista</span><b>${fmt(tot)}</b></span>` : ""}
-    </div>
+    ${kpis([
+      f("", "Todos os pedidos", base, verSal ? `total ${fmt(base.reduce((s, p) => s + (Number(p.valor) || 0), 0))}` : "", "blue"),
+      f("aberto", "Por pagar", nAb, verSal && nAb.length ? `falta ${fmt(soma(nAb))}` : "", "warn"),
+      f("pago", "Pagos", nPg, "", "good"),
+      f("semcp", "Pagos sem comprovativo", base.filter((p) => p.estadoCodigo === "PAGO" && !p.comprovativos.length), "anexar no Centro de Pagamentos", "bad"),
+    ])}
+    ${L.length !== base.length ? `<p class="cm-lead" style="margin:-.25rem 0 .5rem">${L.length} de ${base.length} pedido(s) com os filtros${verSal ? ` · total ${fmt(tot)}` : ""}.</p>` : ""}
     <div class="cm-table-wrap">
       <table class="cm-table">
         <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th style="text-align:right">Colaboradores</th><th style="text-align:right">Valor</th><th>Data Limite</th><th>Estado</th><th>Comprovativo</th></tr></thead>

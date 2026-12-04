@@ -12,44 +12,56 @@ import { apiRequest } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu } from "/shared/ui.js";
-import { el, esc, fmt, mesLbl } from "/shared/rh/page.js";
+import { el, esc, fmt, mesLbl, kpi, kpis } from "/shared/rh/page.js";
 
 checkAuth();
 
 const fmtD = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("/") : "—");
-const COR = { good: "#16a34a", warn: "#d97706", bad: "#dc2626", neu: "#64748b" };
-
-function kpi(titulo, valor, nota, tom = "neu", href = "") {
-  const inner = `<span style="font-size:.75rem;color:var(--cm-muted)">${esc(titulo)}</span><b style="font-size:1.35rem">${valor}</b>${nota ? `<small style="color:var(--cm-muted)">${nota}</small>` : ""}`;
-  const st = `display:flex;flex-direction:column;gap:.15rem;padding:.8rem 1rem;border:1px solid #e5e9ee;border-left:4px solid ${COR[tom]};border-radius:10px;background:#fff;min-width:190px;text-decoration:none;color:inherit`;
-  return href ? `<a href="${href}" style="${st}">${inner}</a>` : `<div style="${st}">${inner}</div>`;
-}
-
 function render(d) {
   const f = d.funcionarios,
     p = d.pedidos;
+  const semFunc = !f.ativos;
+  const emDia = (n, txt) => (n ? txt : "em dia");
   el("cmContent").innerHTML = `
-    <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
-      ${kpi("Funcionários ativos", f.ativos, f.porDepartamento.slice(0, 3).map((x) => `${esc(x.nome)}: ${x.n}`).join(" · "), "neu", "/rh/funcionarios")}
-      ${d.verSalarios ? kpi("Massa salarial (AOA)", fmt(f.massaSalarial), f.semSalario ? `${f.semSalario} sem nível salarial` : "todas as fichas com salário", f.semSalario ? "warn" : "good", "/rh/funcionarios") : ""}
-      ${kpi("Pedidos do RH em aberto", p.abertos, p.valorAberto ? `por pagar ${fmt(p.valorAberto)}` : "", p.abertos ? "warn" : "good", "/rh/pedidos")}
-      ${kpi("Por aprovar", p.porAprovar, "", p.porAprovar ? "warn" : "good", "/rh/pedidos")}
-      ${kpi("Atrasados", p.atrasados, "", p.atrasados ? "bad" : "good", "/rh/pedidos")}
-      ${kpi("Impostos do RH por pagar", d.impostos.porPagar, d.impostos.valor ? fmt(d.impostos.valor) : "IRT · INSS", d.impostos.porPagar ? "warn" : "good", "/rh/pedidos")}
-      ${kpi("Pagos sem comprovativo", p.pagosSemComprovativo, "", p.pagosSemComprovativo ? "warn" : "good", "/rh/pedidos")}
-    </div>
-
-    <h4 class="cm-panel-title" style="font-size:.8125rem;margin:.5rem 0">Seguros Obrigatórios</h4>
-    <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:.5rem">
-      ${d.seguros.obrigatorios.map((o) => kpi(o.nome, o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro", o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : "registar a apólice", o.tom, "/rh/seguros")).join("")}
-    </div>
+    <div class="rh-sec">Funcionários</div>
+    ${kpis([
+      kpi({
+        titulo: "Funcionários ativos",
+        valor: f.ativos,
+        nota: semFunc ? "registar em RH › Funcionários" : f.porDepartamento.slice(0, 3).map((x) => `${esc(x.nome)}: ${x.n}`).join(" · "),
+        tom: semFunc ? "warn" : "blue",
+        href: "/rh/funcionarios",
+      }),
+      d.verSalarios &&
+        kpi({
+          titulo: "Massa salarial (AOA)",
+          valor: fmt(f.massaSalarial),
+          nota: semFunc ? "sem funcionários" : f.semSalario ? `${f.semSalario} ficha(s) sem nível salarial` : "todas as fichas com salário",
+          tom: semFunc ? "" : f.semSalario ? "warn" : "good",
+          href: "/rh/folha",
+        }),
+    ])}
+    <div class="rh-sec">Pedidos de pagamento do RH</div>
+    ${kpis([
+      kpi({ titulo: "Em aberto", valor: p.abertos, nota: p.valorAberto ? `por pagar ${fmt(p.valorAberto)}` : emDia(p.abertos, ""), tom: p.abertos ? "warn" : "good", href: "/rh/pedidos" }),
+      kpi({ titulo: "Por aprovar", valor: p.porAprovar, nota: emDia(p.porAprovar, "no Centro de Pagamentos"), tom: p.porAprovar ? "warn" : "good", href: "/rh/pedidos" }),
+      kpi({ titulo: "Atrasados", valor: p.atrasados, nota: emDia(p.atrasados, "passaram a data limite"), tom: p.atrasados ? "bad" : "good", href: "/rh/pedidos" }),
+      kpi({ titulo: "Impostos do RH por pagar", valor: d.impostos.porPagar, nota: d.impostos.valor ? `${fmt(d.impostos.valor)} · IRT / INSS` : "IRT · INSS em dia", tom: d.impostos.porPagar ? "warn" : "good", href: "/rh/pedidos" }),
+      kpi({ titulo: "Pagos sem comprovativo", valor: p.pagosSemComprovativo, nota: emDia(p.pagosSemComprovativo, "anexar o comprovativo"), tom: p.pagosSemComprovativo ? "bad" : "good", href: "/rh/pedidos" }),
+    ])}
+    <div class="rh-sec">Seguros obrigatórios</div>
+    ${kpis(
+      d.seguros.obrigatorios.map((o) =>
+        kpi({ titulo: o.nome, valor: o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro", nota: o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : "registar a apólice", tom: o.tom, href: "/rh/seguros" })
+      )
+    )}
     ${
       d.seguros.alertas.length
         ? `<div class="cm-note ${d.seguros.alertas.some((a) => a.grave) ? "is-bad" : "is-warn"}">${d.seguros.alertas.map((a) => `<div>• ${esc(a.texto)}</div>`).join("")}</div>`
         : ""
     }
 
-    <h4 class="cm-panel-title" style="font-size:.8125rem;margin:1rem 0 .5rem">Próximos pagamentos do RH</h4>
+    <div class="rh-sec">Próximos pagamentos do RH</div>
     <div class="cm-table-wrap"><table class="cm-table">
       <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th>Data Limite</th><th>Estado</th><th style="text-align:right">Por pagar</th></tr></thead>
       <tbody>${

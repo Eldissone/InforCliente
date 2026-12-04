@@ -12,7 +12,7 @@ import { apiRequest } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, toast } from "/shared/ui.js";
-import { el, esc, norm, fmt } from "/shared/rh/page.js";
+import { el, esc, norm, fmt, kpi, kpis } from "/shared/rh/page.js";
 
 checkAuth();
 
@@ -41,20 +41,23 @@ function render() {
       <option value="exp"${S.e === "exp" ? " selected" : ""}>A expirar / por confirmar</option>
       <option value="bad"${S.e === "bad" ? " selected" : ""}>Expirados</option>
     </select>
-    ${S.podeEditar ? `<button type="button" class="cm-chip is-on" data-sgnew="">+ Nova Apólice</button>` : ""}`;
+    ${S.podeEditar ? `<button type="button" class="cm-chip is-on rh-acao" data-sgnew="">+ Nova Apólice</button>` : ""}`;
 
   el("cmContent").innerHTML = `
-    <div class="cm-chips">
-      ${S.d.obrigatorios
-        .map(
-          (o) => `<button type="button" class="cm-chip" style="flex-direction:column;align-items:flex-start;padding:.6rem .9rem;border-left:4px solid ${
-            o.tom === "good" ? "#16a34a" : o.tom === "warn" ? "#d97706" : "#dc2626"
-          }" ${o.id ? `data-sgedit="${esc(o.id)}"` : S.podeEditar ? `data-sgnew="${o.tipo}"` : ""}>
-          <span>${esc(o.nome)}</span><b>${o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro"}</b>
-          <small style="color:var(--cm-muted)">${o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : S.podeEditar ? "criar a apólice" : ""}</small></button>`
-        )
-        .join("")}
-    </div>
+    ${kpis([
+      ...S.d.obrigatorios.map((o) =>
+        kpi({
+          titulo: o.nome,
+          valor: o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro",
+          nota: o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : S.podeEditar ? "clique para registar a apólice" : "",
+          tom: o.tom,
+          data: o.id ? `data-sgedit="${esc(o.id)}"` : S.podeEditar ? `data-sgnew="${o.tipo}"` : "",
+        })
+      ),
+      kpi({ titulo: "Apólices registadas", valor: S.d.items.length, tom: S.d.items.length ? "blue" : "" }),
+      kpi({ titulo: "A expirar / por confirmar", valor: S.d.items.filter((x) => x.tom === "warn").length, tom: S.d.items.some((x) => x.tom === "warn") ? "warn" : "" }),
+      kpi({ titulo: "Expiradas", valor: S.d.items.filter((x) => x.tom === "bad").length, tom: S.d.items.some((x) => x.tom === "bad") ? "bad" : "" }),
+    ])}
     ${
       S.d.alertas.length
         ? `<div class="cm-note ${S.d.alertas.some((a) => a.grave) ? "is-bad" : "is-warn"}">${S.d.alertas.map((a) => `<div>• ${esc(a.texto)}</div>`).join("")}</div>`
