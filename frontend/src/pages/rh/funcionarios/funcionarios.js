@@ -62,8 +62,10 @@ async function loadItems() {
     if (all.length >= (d.total || 0) || !(d.items || []).length) break;
   }
   // Só pessoas internas são funcionários (os subcontratados ficam no registo de pessoal).
+  // Só funcionários: os subcontratados ficam no registo de pessoal e os utilizadores do
+  // sistema (copiados para o pessoal, com o perfil de acesso no lugar do cargo) não são do RH.
   S.items = all
-    .filter((p) => String(p.type || "INTERNO").toUpperCase() !== "SUBCONTRATADO")
+    .filter((p) => String(p.type || "INTERNO").toUpperCase() !== "SUBCONTRATADO" && !p.isUser)
     .sort((a, b) => fullName(a).localeCompare(fullName(b), "pt"));
 }
 
@@ -135,7 +137,11 @@ function render() {
           ${
             L.length
               ? L.map(rowHtml).join("")
-              : `<tr><td colspan="${cols}" style="padding:1.25rem;color:var(--cm-muted)">Nenhum funcionário corresponde à pesquisa.</td></tr>`
+              : `<tr><td colspan="${cols}" style="padding:1.25rem;color:var(--cm-muted)">${
+                  S.items.length
+                    ? "Nenhum funcionário corresponde à pesquisa."
+                    : `Ainda não há funcionários registados no RH.${S.podeCriar ? " Use «+ Novo funcionário»." : ""} Os utilizadores do sistema não entram nesta lista.`
+                }</td></tr>`
           }
         </tbody>
       </table>
@@ -261,7 +267,7 @@ function drawFicha() {
 
       ${sec("Função")}
       ${grid(`
-        ${fld(`Cargo${RQ}`, "role", { list: "dl-funcoes" })}
+        ${fld("Cargo", "role", { list: "dl-funcoes", help: "opcional" })}
         ${fld("Departamento", "department", { options: S.lists.departamentos })}
         ${fld("Vínculo", "contractType", { options: S.lists.vinculos })}
         ${fld("Centro de custo habitual", "costCenter", { help: "código da obra ou do centro geral" })}`)}
@@ -317,7 +323,6 @@ async function saveFicha(btn) {
   const msg = el("fMsg");
   if (podeGeral()) {
     if (String(p.firstName || "").trim().length < 2) return (msg.textContent = "Indique o nome (pelo menos 2 letras).");
-    if (String(p.role || "").trim().length < 2) return (msg.textContent = "Indique o cargo.");
   }
   const sal = {
     salaryLevel: numOuNull(p.salaryLevel),
@@ -337,7 +342,7 @@ async function saveFicha(btn) {
       const body = {
         firstName: String(p.firstName).trim(),
         lastName: p.lastName || null,
-        role: String(p.role).trim(),
+        role: String(p.role || "").trim(),
         type: p.type || "INTERNO",
         department: p.department || null,
         contractType: p.contractType || null,

@@ -202,7 +202,7 @@ function renderTable(users) {
 
 // ─── Permissions — catálogo dinâmico (API) ──────────────────────
 
-const ROLES = ["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"];
+const ROLES = ["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"];
 
 /** Fallback se API do catálogo falhar */
 const PERM_DISPLAY_FALLBACK = [

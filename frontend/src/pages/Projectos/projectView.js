@@ -37,7 +37,7 @@ import {
 import { getSessionUser, getToken } from "../../services/auth.js";
 import { initProjectPlaneamento, loadPlaneamentoTab } from "./projectPlaneamento.js";
 
-checkAuth({ allowedRoles: ["admin", "operador", "supervisor", "leitura", "financeiro", "tecnico", "cliente"] });
+checkAuth({ allowedRoles: ["admin", "operador", "supervisor", "leitura", "financeiro", "rh", "tecnico", "cliente"] });
 
 function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return "0 Bytes";

@@ -53,6 +53,12 @@ const optionalDate = z.preprocess(emptyToNull, z.string().nullable().optional())
 });
 
 /** Campos da ficha de funcionário (Comercial › Base › Funcionários). */
+const PERSONNEL_ROLE = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => v === "" || v.length >= 2, "O cargo tem de ter pelo menos 2 letras.");
+
 const PERSONNEL_FICHA_FIELDS = {
   department: optionalText(120),
   contractType: optionalText(60),
@@ -398,7 +404,8 @@ const personnelDef = {
     email: optionalEmail,
     phone: optionalText(60),
     type: z.preprocess(normalizePersonnelType, z.enum(PERSONNEL_TYPES).nullable().optional()),
-    role: z.string().trim().min(2).max(200),
+    // RH-1: o cargo é opcional (o RH preenche-o se quiser); vazio ou com pelo menos 2 letras.
+    role: PERSONNEL_ROLE.optional().default(""),
     projectId: optionalText(120),
     projectIds: optionalProjectIds,
     employeeCode: optionalText(60),
@@ -412,7 +419,7 @@ const personnelDef = {
     email: optionalEmail,
     phone: optionalText(60),
     type: z.preprocess(normalizePersonnelType, z.enum(PERSONNEL_TYPES).nullable().optional()),
-    role: z.string().trim().min(2).max(200).optional(),
+    role: PERSONNEL_ROLE.optional(),
     projectId: optionalText(120),
     projectIds: optionalProjectIds,
     employeeCode: optionalText(60),
@@ -876,7 +883,11 @@ personnelRoutes.get(
   "/rh/salarios",
   requirePermission("rh", "ver_salarios"),
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.personnel.findMany({ select: RH_SAL_SELECT });
+    // Os utilizadores do sistema (copiados para o pessoal, legacyId «user:…») não são funcionários do RH.
+    const rows = await prisma.personnel.findMany({
+      where: { OR: [{ legacyId: null }, { NOT: { legacyId: { startsWith: USER_CONTACT_PREFIX } } }] },
+      select: RH_SAL_SELECT,
+    });
     res.json({ items: rows.map(rhSalSerialize) });
   })
 );

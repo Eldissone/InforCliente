@@ -375,8 +375,19 @@ export const APP_MENU = [
         label: "Pedidos de Pagamento",
         icon: "payments",
         children: [
-          { label: "Pedidos de Pagamento do RH", icon: "request_quote", href: "/Financeiro/centro-pagamentos?area=rh", perm: "rh:view&pedidosExtras:view" },
-          { label: "Todos os Pedidos de Pagamento", icon: "list_alt", href: "/Financeiro/centro-pagamentos", perm: "rh:view&pedidosExtras:view" },
+          { label: "Pedidos de Pagamento", icon: "request_quote", href: "/rh/pedidos", perm: "rh:view" },
+          // O Centro de Pagamentos é do Financeiro: só aparece a quem também tem esse acesso.
+          { label: "Todos os Pedidos de Pagamento", icon: "list_alt", href: "/Financeiro/centro-pagamentos?area=rh", perm: "rh:view&financeiro:view" },
+        ],
+      },
+      {
+        // RH-3: R3 · R4 · R6 — mostram salários (rh:ver_salarios)
+        label: "Salários",
+        icon: "payments",
+        children: [
+          { label: "Folha de Salários", icon: "table_view", href: "/rh/folha", perm: "rh:view&rh:ver_salarios" },
+          { label: "Salários por Funcionário", icon: "person_search", href: "/rh/salarios", perm: "rh:view&rh:ver_salarios" },
+          { label: "Custos por Cargo e Departamento", icon: "donut_small", href: "/rh/custos", perm: "rh:view&rh:ver_salarios" },
         ],
       },
     ],

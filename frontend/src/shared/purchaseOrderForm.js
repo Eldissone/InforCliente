@@ -779,13 +779,68 @@ export function applyPaymentSourceVisibility() {}
 
 // ── Pessoal: uma linha por colaborador ──────────────────────
 
+// RH-2: cada linha pode ficar ligada à ficha do funcionário (personnelId). A lista
+// vem do registo de pessoal; sem acesso a ele, a linha fica só com o nome, como antes.
+// O IBAN da ficha só se preenche para quem tem «RH › Ver salários e IBAN».
+const FUNC = { lista: null, porNome: new Map(), sal: new Map(), p: null };
+const normNome = (v) =>
+  String(v ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+function carregarFuncionarios() {
+  if (FUNC.p) return FUNC.p;
+  FUNC.p = (async () => {
+    try {
+      const L = [];
+      for (let page = 1; page <= 20; page++) {
+        const d = await apiRequest(`/personnel?pageSize=200&page=${page}`);
+        L.push(...(d.items || []));
+        if (L.length >= (d.total || 0) || !(d.items || []).length) break;
+      }
+      // Só funcionários (não os utilizadores do sistema copiados para o pessoal).
+      FUNC.lista = L.filter((x) => x.active !== false && !x.isUser && String(x.type || "INTERNO").toUpperCase() !== "SUBCONTRATADO");
+      FUNC.lista.forEach((x) => FUNC.porNome.set(normNome([x.firstName, x.lastName].filter(Boolean).join(" ")), x));
+      const dl = document.getElementById("ccPesFuncList") || document.body.appendChild(Object.assign(document.createElement("datalist"), { id: "ccPesFuncList" }));
+      dl.innerHTML = FUNC.lista
+        .map((x) => `<option value="${escapeHtml([x.firstName, x.lastName].filter(Boolean).join(" "))}">${escapeHtml([x.employeeCode, x.role].filter(Boolean).join(" · "))}</option>`)
+        .join("");
+    } catch {
+      FUNC.lista = [];
+    }
+    try {
+      const d = await apiRequest("/personnel/rh/salarios");
+      FUNC.sal = new Map((d.items || []).map((x) => [x.id, x]));
+    } catch {
+      /* sem acesso aos salários: não se preenche o IBAN */
+    }
+  })();
+  return FUNC.p;
+}
+function ligarFuncionario(tr) {
+  const nome = tr.querySelector(".cc-pes-nome");
+  const f = FUNC.porNome.get(normNome(nome?.value));
+  if (f) {
+    tr.dataset.personnelId = f.id;
+    const iban = tr.querySelector(".cc-pes-iban");
+    const s = FUNC.sal.get(f.id);
+    if (iban && !iban.value.trim() && s?.salaryIban) iban.value = s.salaryIban;
+  } else {
+    delete tr.dataset.personnelId;
+  }
+  nome?.classList.toggle("cc-pes-ligado", Boolean(f));
+  if (nome) nome.title = f ? "Ligado à ficha do funcionário" : "";
+}
+
 export function addPersonRow(data = {}) {
   const tbody = $("ccPessoalBody");
   if (!tbody) return null;
   const tr = document.createElement("tr");
   tr.className = "cc-pes-row";
   tr.innerHTML = `
-    <td><input type="text" class="cc-pes-nome rq-in" placeholder="nome do colaborador"></td>
+    <td><input type="text" class="cc-pes-nome rq-in" placeholder="nome do colaborador" list="ccPesFuncList" autocomplete="off"></td>
     <td><input type="text" class="cc-pes-iban rq-in" placeholder="AO06…"></td>
     <td><input type="number" step="0.01" min="0" class="cc-pes-valor rq-in rq-r"></td>
     <td style="width:28px"><button type="button" class="cc-pes-del rq-del" aria-label="Remover colaborador">×</button></td>`;
@@ -797,6 +852,18 @@ export function addPersonRow(data = {}) {
   set(".cc-pes-nome", data.nome);
   set(".cc-pes-iban", data.iban);
   set(".cc-pes-valor", data.valor);
+  if (data.personnelId) tr.dataset.personnelId = data.personnelId;
+  const ligarQuandoPronto = () =>
+    carregarFuncionarios().then(() => {
+      if (!tr.isConnected) return;
+      // Uma linha guardada sem ligação liga-se se o nome bater certo com uma ficha.
+      if (!tr.dataset.personnelId) ligarFuncionario(tr);
+      else tr.querySelector(".cc-pes-nome")?.classList.add("cc-pes-ligado");
+    });
+  // Só se pede a lista de pessoal num pedido de Pessoal (ou quando se escreve um nome).
+  if (String($("ccPedidoType")?.value || "").toUpperCase() === "PESSOAL") ligarQuandoPronto();
+  tr.querySelector(".cc-pes-nome").addEventListener("focus", ligarQuandoPronto, { once: true });
+  tr.querySelector(".cc-pes-nome").addEventListener("change", () => ligarFuncionario(tr));
   tr.querySelector(".cc-pes-del").addEventListener("click", () => {
     tr.remove();
     if (!tbody.querySelector(".cc-pes-row")) addPersonRow();
@@ -822,6 +889,7 @@ function collectPessoalRows() {
       nome: tr.querySelector(".cc-pes-nome")?.value?.trim() || "",
       iban: tr.querySelector(".cc-pes-iban")?.value?.trim() || "",
       valor: N(tr.querySelector(".cc-pes-valor")?.value),
+      ...(tr.dataset.personnelId ? { personnelId: tr.dataset.personnelId } : {}),
     }))
     .filter((l) => l.nome && l.valor > 0);
 }

@@ -41,8 +41,8 @@ purchaseRouter.use((req, res, next) => {
 // Roles que podem APROVAR
 const APPROVER_ROLES = ["admin", "financeiro", "supervisor"];
 // Roles que podem VER
-const VIEWER_ROLES = ["admin", "financeiro", "supervisor", "operador", "tecnico", "leitura"];
-const WRITER_ROLES = ["admin", "financeiro", "supervisor", "operador", "tecnico"];
+const VIEWER_ROLES = ["admin", "financeiro", "rh", "supervisor", "operador", "tecnico", "leitura"];
+const WRITER_ROLES = ["admin", "financeiro", "rh", "supervisor", "operador", "tecnico"];
 const FINANCE_ROLES = ["admin", "financeiro"];
 
 const requirePurchaseView = requirePermissionOrLegacyRole("pedidosExtras", "view", VIEWER_ROLES);

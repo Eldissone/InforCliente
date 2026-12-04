@@ -15,7 +15,7 @@ import { apiRequest } from "../../services/api.js";
 import { toast } from "../../shared/ui.js";
 import { getSessionUser } from "../../services/auth.js";
 
-const ROLE_LABELS = { admin: "Admin", operador: "Operador", financeiro: "Financeiro", tecnico: "Técnico", supervisor: "Supervisor", leitura: "Leitura", cliente: "Cliente" };
+const ROLE_LABELS = { admin: "Admin", operador: "Operador", financeiro: "Financeiro", rh: "Recursos Humanos", tecnico: "Técnico", supervisor: "Supervisor", leitura: "Leitura", cliente: "Cliente" };
 const ROLES = Object.keys(ROLE_LABELS);
 const NIVEL = { true: ["Permitido", "ok"], own: ["Só os meus", "parc"], view: ["Só leitura", "parc"], false: ["Negado", "neg"] };
 

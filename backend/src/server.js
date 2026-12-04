@@ -16,7 +16,7 @@ const { catalogCategoryRoutes } = require("./routes/catalogCategories");
 const { bankRoutes } = require("./routes/banks");
 const { warehouseRoutes } = require("./routes/warehouses");
 const { itemRoutes } = require("./routes/items");
-const { permissionsRoutes } = require("./routes/permissions");
+const { permissionsRoutes, ensureDefaults: ensurePermissionDefaults } = require("./routes/permissions");
 const { dailyPlansRoutes } = require("./routes/dailyPlans");
 const { logRoutes } = require("./routes/logs");
 const { costCenterRoutes } = require("./routes/costCenters");
@@ -36,6 +36,7 @@ const { freightOrderRoutes } = require("./routes/freightOrders");
 const { purchaseOrderRoutes } = require("./routes/purchaseOrders");
 const { helpTicketRoutes } = require("./routes/helpTickets");
 const { contactRoutes, sectorRoutes, personnelRoutes } = require("./routes/registry");
+const { rhRoutes } = require("./routes/rh");
 const { financeRoutes } = require("./routes/finance");
 const { comprasStockRoutes } = require("./routes/comprasStock");
 const { fleetRoutes } = require("./routes/fleet");
@@ -152,6 +153,8 @@ app.use("/help-tickets", helpTicketRoutes);
 app.use("/contacts", contactRoutes);
 app.use("/sectors", sectorRoutes);
 app.use("/personnel", personnelRoutes);
+// Área RH (protótipo R0–R6) — só leitura do que já existe
+app.use("/rh", rhRoutes);
 // Comercial / Orçamentação (Base: baremes e parâmetros)
 app.use("/baremes", baremRoutes);
 app.use("/company-settings", companySettingsRoutes);
@@ -242,6 +245,9 @@ server.listen(config.port, async () => {
 
   await initialize();
   ensureUploadsDir();
+  // Permissões por omissão de perfis novos (ex.: «rh») sem esperar que alguém abra o ecrã
+  // de Permissões. Só acrescenta o que falta; não mexe no que um administrador configurou.
+  ensurePermissionDefaults().catch((e) => console.warn("ensurePermissionDefaults:", e.message));
 
   const io = app.get("io");
   const scanPayments = () => {

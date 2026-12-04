@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const role = (user.role || "").toLowerCase();
 
     if (projects.length === 0) {
-      if (role === "financeiro") {
+      if (role === "financeiro" || role === "rh") {
         try {
           const authRes = await apiRequest("/auth/select-account", {
             method: "POST",

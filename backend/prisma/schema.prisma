@@ -912,6 +912,8 @@ enum Role {
   admin
   operador
   financeiro
+  /// Recursos Humanos: área RH (funcionários, salários, pedidos de pessoal)
+  rh
   tecnico
   supervisor
   leitura

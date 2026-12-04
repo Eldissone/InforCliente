@@ -50,7 +50,7 @@ async function roleDoUtilizador(userId) {
   return u ? String(u.role).toLowerCase() : null;
 }
 
-const ROLE_ENUM = z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]);
+const ROLE_ENUM = z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]);
 const BULK_MAX = 1500;
 
 async function logPermissionChange({
@@ -143,6 +143,32 @@ async function ensureDefaults() {
   const missing = DEFAULT_PERMISSIONS.filter((p) => !have.has(`${p.role}|${p.module}|${p.action}`));
   if (missing.length) {
     await prisma.rolePermission.createMany({ data: missing, skipDuplicates: true });
+  }
+  for (const role of PERFIS_NOVOS) await alinharPerfilIntacto(role);
+}
+
+/**
+ * Perfis acrescentados depois (ex.: «rh»). As linhas podem ter sido criadas antes de
+ * o catálogo ter os valores do perfil (servidor a meio de uma atualização), ficando
+ * tudo a «false». Enquanto ninguém tiver mexido nesse perfil (sem registos no
+ * histórico de permissões), alinha-se com o catálogo. Depois da primeira alteração
+ * feita por um administrador, nunca mais se toca.
+ */
+const PERFIS_NOVOS = ["rh"];
+async function alinharPerfilIntacto(role) {
+  try {
+    const mexido = await prisma.permissionAuditLog.count({ where: { OR: [{ role }, { targetType: "role", targetId: role }] } });
+    if (mexido) return;
+    const quer = new Map(DEFAULT_PERMISSIONS.filter((p) => p.role === role).map((p) => [`${p.module}|${p.action}`, p.allowed]));
+    const rows = await prisma.rolePermission.findMany({ where: { role } });
+    const errados = rows.filter((r) => quer.has(`${r.module}|${r.action}`) && quer.get(`${r.module}|${r.action}`) !== r.allowed);
+    if (!errados.length) return;
+    await prisma.$transaction(
+      errados.map((r) => prisma.rolePermission.update({ where: { id: r.id }, data: { allowed: quer.get(`${r.module}|${r.action}`) } }))
+    );
+    console.info(`[permissões] perfil ${role}: ${errados.length} permissão(ões) alinhadas com o catálogo (perfil ainda não configurado).`);
+  } catch (e) {
+    console.warn(`[permissões] não foi possível alinhar o perfil ${role}:`, e.message);
   }
 }
 
@@ -568,7 +594,7 @@ permissionsRoutes.put(
   asyncHandler(async (req, res) => {
     const { role, module: mod, action } = z
       .object({
-        role: z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]),
+        role: z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]),
         module: z.string().min(1),
         action: z.string().min(1),
       })

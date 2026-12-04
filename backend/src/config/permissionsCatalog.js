@@ -3,12 +3,13 @@
  * Valores allowed: "true" | "own" | "view" | "false"
  */
 
-const ROLES = ["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"];
+const ROLES = ["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"];
 
 const ROLE_LABELS = {
   admin: "Admin",
   operador: "Operador",
   financeiro: "Financeiro",
+  rh: "Recursos Humanos",
   tecnico: "Técnico",
   supervisor: "Supervisor",
   leitura: "Leitura",
@@ -16,7 +17,7 @@ const ROLE_LABELS = {
 };
 
 /** Herança conceptual: perfis baseiam-se nesta ordem de precedência para documentação/UI */
-const ROLE_INHERITANCE_CHAIN = ["leitura", "cliente", "tecnico", "financeiro", "operador", "supervisor", "admin"];
+const ROLE_INHERITANCE_CHAIN = ["leitura", "cliente", "tecnico", "rh", "financeiro", "operador", "supervisor", "admin"];
 
 const ALLOWED_LEVELS = ["true", "own", "view", "false"];
 
@@ -414,7 +415,10 @@ const PERMISSION_GROUPS = [
     icon: "badge",
     pages: [
       { id: "rh.funcionarios", label: "Funcionários", route: "/rh/funcionarios" },
-      { id: "rh.pedidos", label: "Pedidos de Pagamento do RH", route: "/Financeiro/centro-pagamentos" },
+      { id: "rh.pedidos", label: "Pedidos de Pagamento do RH", route: "/rh/pedidos" },
+      { id: "rh.folha", label: "Folha de Salários", route: "/rh/folha" },
+      { id: "rh.salarios", label: "Salários por Funcionário", route: "/rh/salarios" },
+      { id: "rh.custos", label: "Custos por Cargo e Departamento", route: "/rh/custos" },
     ],
     actions: ["view", "edit", "ver_salarios", "full_access"],
   },
@@ -519,6 +523,10 @@ const PAGE_ROUTE_GUARDS = [
   { route: "/frota/configuracoes", module: "frota", action: "view" },
   { route: "/frota/oficina", module: "oficina", action: "view" },
   { route: "/rh/funcionarios", module: "rh", action: "view" },
+  { route: "/rh/pedidos", module: "rh", action: "view" },
+  { route: "/rh/folha", module: "rh", action: "ver_salarios" },
+  { route: "/rh/salarios", module: "rh", action: "ver_salarios" },
+  { route: "/rh/custos", module: "rh", action: "ver_salarios" },
   { route: "/frota/ordens", module: "oficina", action: "view" },
   { route: "/frota/material", module: "oficina", action: "view" },
   { route: "/frota/indicadores", module: "oficina", action: "view" },
@@ -721,6 +729,21 @@ function defaultAllowedFor(role, module, action) {
       oficina: { view: "false", create: "false", edit: "false", delete: "false", full_access: "false" },
       frota: { view: "false", create: "false", edit: "false", delete: "false", export: "false", full_access: "false" },
       navlinks: { nav_dashboard: "true", nav_registos: "true", nav_clientes: "false", nav_obras: "true", nav_logistica: "false", nav_planeamento: "true", nav_cotacao: "false", nav_comercial: "false", nav_financeiro: "false", nav_centros_gerais: "true", nav_frota: "false", nav_oficina: "false", nav_users: "false" },
+    };
+    return map[module]?.[action] ?? "false";
+  }
+
+  if (role === "rh") {
+    // Perfil Recursos Humanos: a área RH inteira (com salários), o registo de pessoal e
+    // criar pedidos de pagamento (salários, adiantamentos). Nada do Financeiro, Obras,
+    // Stock ou Comercial — quem precisar, recebe-o à parte em Permissões.
+    const map = {
+      rh: { view: "true", edit: "true", ver_salarios: "true", full_access: "false" },
+      dashboard: { view: "true", export: "false", full_access: "false" },
+      cadastros: { view: "true", create: "true", edit: "true", delete: "false", manage: "false", full_access: "false" },
+      pedidosExtras: { view: "true", create: "true", edit: "own", approve: "false", reject: "false", cancel: "false", pay: "false", delete: "false", full_access: "false" },
+      chat: { view: "true", send: "true", create_group: "false" },
+      navlinks: { nav_dashboard: "true", nav_rh: "true" },
     };
     return map[module]?.[action] ?? "false";
   }

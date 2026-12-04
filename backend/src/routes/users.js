@@ -10,7 +10,7 @@ const { asyncHandler } = require("../utils/http");
 const { uploadToSupabase } = require("../utils/storage");
 const { serializeUser, USER_PUBLIC_SELECT, buildChatUserSearchWhere } = require("../services/chatService");
 
-const STAFF_ROLES = ["admin", "operador", "financeiro", "supervisor", "tecnico"];
+const STAFF_ROLES = ["admin", "operador", "financeiro", "rh", "supervisor", "tecnico"];
 
 const avatarUpload = multer({
   storage: multer.memoryStorage(),
@@ -118,7 +118,7 @@ userRoutes.get(
   requireRole(STAFF_ROLES),
   asyncHandler(async (_req, res) => {
     const items = await prisma.user.findMany({
-      where: { role: { in: ["admin", "operador", "financeiro", "supervisor", "tecnico"] } },
+      where: { role: { in: ["admin", "operador", "financeiro", "rh", "supervisor", "tecnico"] } },
       select: {
         id: true,
         name: true,
@@ -294,7 +294,7 @@ userRoutes.post(
         email: z.string().email(),
         name: z.string().optional().nullable(),
         password: z.string().min(6),
-        role: z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]).default("leitura"),
+        role: z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]).default("leitura"),
         clientId: z.string().optional().nullable(),
         profilePic: z.string().optional().nullable(),
         assignedProjectIds: z.array(z.string()).optional(),
@@ -356,7 +356,7 @@ userRoutes.patch(
     const id = String(req.params.id);
     const body = z
       .object({
-        role: z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]).optional(),
+        role: z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]).optional(),
         name: z.string().optional().nullable(),
         email: z.string().email().optional(),
         clientId: z.string().optional().nullable(),
