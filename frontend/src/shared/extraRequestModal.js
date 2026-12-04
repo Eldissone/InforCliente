@@ -2093,24 +2093,27 @@ function bindModalEvents() {
     nifInput: "extraSupplierNif",
     button: "btnExtraConsultarNif",
     statusEl: "extraSupplierNifStatus",
-    register: true,
-    extraBody: () => ({
-      iban: document.getElementById("extraSupplierIban")?.value?.trim() || null,
-    }),
-    onResult: ({ ok, supplier, agt }) => {
+    // Só consulta: se o NIF ainda não está registado, o registo faz-se na ficha única
+    // Novo Terceiro (aberta por cima, com o NIF e o nome já preenchidos).
+    register: false,
+    onResult: async ({ ok, supplier, agt }) => {
       if (!ok) return;
-      if (supplier) {
-        const idx = allSuppliers.findIndex((s) => s.id === supplier.id);
-        if (idx >= 0) allSuppliers[idx] = supplier;
-        else allSuppliers.push(supplier);
-        populateExtraSupplierSelect(supplier.id);
-        applySupplierToForm(supplier);
-        return;
-      }
+      const usar = (sup) => {
+        const idx = allSuppliers.findIndex((s) => s.id === sup.id);
+        if (idx >= 0) allSuppliers[idx] = sup;
+        else allSuppliers.push(sup);
+        populateExtraSupplierSelect(sup.id);
+        applySupplierToForm(sup);
+      };
+      if (supplier) return usar(supplier);
       if (agt?.nome) {
         const nameEl = document.getElementById("extraSupplierName");
         if (nameEl) nameEl.value = agt.nome;
       }
+      if (!window.confirm(`${agt?.nome || "Este NIF"} ainda não está registado como terceiro. Abrir a ficha Novo Terceiro para o registar?`)) return;
+      const { abrirNovoTerceiro } = await import("./terceiroModal.js");
+      const t = await abrirNovoTerceiro({ tipo: "fornecedor", nif: document.getElementById("extraSupplierNif")?.value || "", nome: agt?.nome || "" });
+      if (t) usar(t);
     },
   });
   document.getElementById("extraSource")?.addEventListener("change", async () => {

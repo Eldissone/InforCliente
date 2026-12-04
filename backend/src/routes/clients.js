@@ -9,6 +9,7 @@ const { authRequired, requireRole, requirePermission } = require("../middlewares
 const { asyncHandler } = require("../utils/http");
 const { uploadToSupabase } = require("../utils/storage");
 const { getStaffOwnClientCondition } = require("../services/scopeService");
+const { rotaAntigaDeCriacao } = require("../services/terceiros/acesso");
 
 function ensureDir(dir) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -143,6 +144,9 @@ clientRoutes.get(
 
 clientRoutes.post(
   "/",
+  // Antigo «Criar Cliente» (com login do portal): fechado (só Administrador). O cliente regista-se
+  // na ficha Novo Terceiro; o login do portal cria-se em Utilizadores (perfil Cliente).
+  rotaAntigaDeCriacao("Registos › Terceiros › Novo Terceiro; o acesso ao portal em Utilizadores"),
   requirePermission("clientes", "create"),
   asyncHandler(async (req, res) => {
     const body = z

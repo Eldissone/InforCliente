@@ -1847,19 +1847,20 @@ function wireQuoteInvoiceScanner({ need, suppliers, apiRequest, showToast }) {
 
     banner.querySelector("#btnQuoteAiCreateSupplier")?.addEventListener("click", async (e) => {
       e.preventDefault();
-      const s = res.supplierSuggestion;
+      const s = res.supplierSuggestion || {};
+      // O fornecedor regista-se na ficha única Novo Terceiro (aberta por cima, com o NIF e o
+      // nome lidos do documento); ao gravar, fica escolhido nesta cotação.
       try {
-        const out = await apiRequest("/quotes/scan-document/create-supplier", {
-          method: "POST",
-          body: { ...s, vatPercent: f.vatPercent, withholdingPercent: f.withholdingPercent, discountPercent: f.discountPercent },
-        });
-        ensureSupplierOption(out.supplier, suppliers);
-        res.supplier = out.supplier;
+        const { abrirNovoTerceiro } = await import("./terceiroModal.js");
+        const t = await abrirNovoTerceiro({ tipo: "fornecedor", nif: s.nif || f.supplierNif || "", nome: s.name || f.supplierName || "" });
+        if (!t) return;
+        ensureSupplierOption(t, suppliers);
+        res.supplier = t;
         res.supplierSuggestion = null;
-        showToast?.("Fornecedor criado e seleccionado.", "success");
+        showToast?.("Fornecedor registado e seleccionado.", "success");
         render(res);
       } catch (err) {
-        showToast?.("Erro ao criar fornecedor: " + err.message, "error");
+        showToast?.("Erro ao registar o fornecedor: " + err.message, "error");
       }
     });
   };

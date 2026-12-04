@@ -1477,6 +1477,9 @@ quoteRoutes.post(
 // Cria o fornecedor lido da fatura, só depois de o utilizador confirmar.
 quoteRoutes.post(
   "/scan-document/create-supplier",
+  // Antes sem verificação de permissão. Fechado (só Administrador): o fornecedor lido do
+  // documento regista-se na ficha Novo Terceiro (o ecrã abre-a já preenchida).
+  require("../services/terceiros/acesso").rotaAntigaDeCriacao(),
   asyncHandler(async (req, res) => {
     const body = req.body || {};
     const name = String(body.name || "").trim();

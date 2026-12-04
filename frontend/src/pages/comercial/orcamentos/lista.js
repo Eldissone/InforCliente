@@ -221,27 +221,9 @@ function drawNew() {
           options: [
             { v: "", l: "— escolher da base de clientes —" },
             ...(d.clients || []).map((c) => ({ v: c.id, l: `${c.name}${c.code ? ` · ${c.code}` : ""}` })),
-            { v: "__new", l: "+ Novo cliente…" },
+            { v: "__new", l: "+ Novo cliente… (abre a ficha Novo Terceiro)" },
           ],
         })}
-        ${
-          F.clientId === "__new"
-            ? `<div class="cm-note" style="grid-column:span 2;margin:0">
-                 <b class="small">Novo cliente — fica gravado na base de clientes</b>
-                 <div class="cm-wizard-grid" style="margin-top:.5rem">
-                   <label style="display:grid;gap:.25rem;font-size:0.75rem">
-                     <span>Nome <b style="color:var(--cm-bad-fg)">*</b></span>
-                     <input class="cell-manual${E.newClientName ? " cm-invalid" : ""}" data-nc="name" value="${esc(F.newClient.name)}">
-                     ${E.newClientName ? `<small style="color:var(--cm-bad-fg)">${esc(E.newClientName)}</small>` : ""}
-                   </label>
-                   <label style="display:grid;gap:.25rem;font-size:0.75rem"><span>Setor</span>
-                     <input class="cell-manual" data-nc="industry" value="${esc(F.newClient.industry)}"></label>
-                   <label style="display:grid;gap:.25rem;font-size:0.75rem"><span>Província / região</span>
-                     <input class="cell-manual" data-nc="region" value="${esc(F.newClient.region)}"></label>
-                 </div>
-               </div>`
-            : ""
-        }
         ${field("projectName", "Nome da obra / projeto", { required: true, span: 2, ph: "Ex.: Rede MT 30 kV e 2 PT — Huambo" })}
         ${field("location", "Localização", { required: true, ph: "Município, província" })}
         ${field("responsibleName", "Responsável pelo orçamento", { required: true })}
@@ -308,23 +290,39 @@ function readNew(e) {
     else if (t.type === "number") v = v === "" ? null : Number(v);
     F[k] = v;
     delete S.nov.errors[k];
+    // «+ Novo cliente…»: o cliente regista-se na ficha única Novo Terceiro (protótipo
+    // `FXDRAW.terc`), aberta por cima; ao gravar volta aqui já escolhido.
+    if (k === "clientId" && v === "__new") {
+      F.clientId = "";
+      novoClienteNaFicha();
+      return;
+    }
     if (k === "clientId") drawNew();
     return;
   }
-  if (t.dataset?.nc) {
-    F.newClient[t.dataset.nc] = t.value;
-    delete S.nov.errors.newClientName;
+}
+
+async function novoClienteNaFicha() {
+  const { abrirNovoTerceiro } = await import("/shared/terceiroModal.js");
+  const t = await abrirNovoTerceiro({ tipo: "cliente" });
+  const F = S.nov?.form;
+  if (!F) return;
+  if (t?.clientId) {
+    const d = S.nov.d;
+    d.clients = [...(d.clients || []).filter((c) => c.id !== t.clientId), { id: t.clientId, name: t.name, code: t.code }];
+    F.clientId = t.clientId;
+    delete S.nov.errors.clientId;
+    toast(`Cliente ${t.name} registado e escolhido.`, { type: "success" });
+  } else if (t) {
+    toast("O terceiro foi registado, mas não como cliente. Marque «Cliente» na ficha para o poder escolher.", { type: "error" });
   }
+  drawNew();
 }
 
 function validateNew() {
   const { form: F } = S.nov;
   const E = {};
-  if (!F.clientId) E.clientId = "Escolha o cliente ou crie um novo.";
-  if (F.clientId === "__new" && !String(F.newClient.name).trim()) {
-    E.clientId = "Indique o nome do novo cliente.";
-    E.newClientName = "Obrigatório.";
-  }
+  if (!F.clientId || F.clientId === "__new") E.clientId = "Escolha o cliente ou registe um novo.";
   for (const [k, l] of [
     ["projectName", "Indique o nome da obra."],
     ["location", "Indique a localização."],
@@ -359,8 +357,7 @@ async function createNew(btn) {
   const msg = el("nvMsg");
 
   const body = {
-    clientId: F.clientId === "__new" ? null : F.clientId,
-    newClient: F.clientId === "__new" ? F.newClient : null,
+    clientId: F.clientId,
     projectName: F.projectName.trim(),
     location: F.location.trim(),
     responsibleName: F.responsibleName.trim(),

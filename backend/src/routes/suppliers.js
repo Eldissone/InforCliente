@@ -5,6 +5,7 @@ const { authRequired, requirePermission } = require("../middlewares/auth");
 const { asyncHandler } = require("../utils/http");
 const { syncSupplierBankAccounts, supplierInclude } = require("../services/supplierBankAccounts");
 const { consultarNifAgt, normalizeNif } = require("../services/agtNifLookup");
+const { tiposSemPermissao, exigirAlgumTipo, rotaAntigaDeCriacao } = require("../services/terceiros/acesso");
 const {
   normalizeSearchKey,
   withUppercaseProductName,
@@ -197,6 +198,8 @@ const terceiroSchema = z.object({
     .nullable(),
   contas: z.array(contaSchema).max(20).optional(),
   contatos: z.array(contatoSchema).max(30).optional(),
+  /** Cliente já registado (antes da ficha única) que passa a ter esta ficha. */
+  clientId: z.string().trim().min(1).max(60).optional().nullable(),
 });
 
 /** Regime de IVA → % (o que o resto da app lê em `vatPercent`). */
@@ -208,13 +211,40 @@ supplierRoutes.get(
   asyncHandler(async (_req, res) => res.json({ code: await proximoCodigoTerceiro() }))
 );
 
+/**
+ * GET /suppliers/terceiro/do-cliente/:clientId — a ficha de terceiro de um cliente (Editar
+ * cliente abre a mesma ficha). Clientes registados antes da ficha única ainda não a têm:
+ * devolve `terceiro: null` e os dados do cliente para a ficha começar preenchida.
+ */
+supplierRoutes.get(
+  "/terceiro/do-cliente/:clientId",
+  requirePermission("clientes", "edit"),
+  asyncHandler(async (req, res) => {
+    const clientId = String(req.params.clientId);
+    const cliente = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, code: true, name: true, region: true, industry: true, status: true, profilePic: true } });
+    if (!cliente) return res.status(404).json({ error: "Cliente não encontrado." });
+    const ficha = await prisma.supplier.findFirst({ where: { clientId }, select: { id: true }, orderBy: { createdAt: "asc" } });
+    const terceiro = ficha ? await prisma.supplier.findUnique({ where: { id: ficha.id }, include: supplierInclude }) : null;
+    return res.json({ cliente, terceiro });
+  })
+);
+
 /** POST /suppliers/terceiro — cria a ficha (e o cliente, se for cliente). */
 supplierRoutes.post(
   "/terceiro",
-  requirePermission("fornecedores", "manage"),
+  exigirAlgumTipo(),
   asyncHandler(async (req, res) => {
     const body = terceiroSchema.parse(req.body);
     const roles = [...new Set(body.roles)];
+    // Permissão por tipo: Cliente → clientes:create; os outros → fornecedores:create|manage.
+    // Ficha para um cliente que já existe (Editar cliente): basta poder editar clientes.
+    const clienteExistente = body.clientId && roles.includes("CLIENTE") ? String(body.clientId) : null;
+    const semPerm = await tiposSemPermissao(req, roles, { editar: Boolean(clienteExistente) });
+    if (semPerm.length) return res.status(403).json({ error: "FORBIDDEN_BY_PERMISSION", errors: [`Sem permissão para registar como ${semPerm.join(", ")}.`] });
+    if (clienteExistente) {
+      if (!(await prisma.client.findUnique({ where: { id: clienteExistente }, select: { id: true } }))) return res.status(404).json({ error: "Cliente não encontrado." });
+      if (await prisma.supplier.findFirst({ where: { clientId: clienteExistente }, select: { id: true } })) return res.status(409).json({ error: "Este cliente já tem ficha de terceiro." });
+    }
     if (roles.includes("CLIENTE") && !body.cliente) return res.status(400).json({ error: "Preencha as condições como cliente." });
     if (roles.includes("FORNECEDOR") && !body.fornecedor) return res.status(400).json({ error: "Preencha as condições como fornecedor." });
     const nif = normalizeNif(body.nif);
@@ -239,7 +269,10 @@ supplierRoutes.post(
     const result = await prisma.$transaction(async (tx) => {
       // Cliente: liga-se ao cliente com o mesmo nome, ou cria-se (sem acesso ao portal).
       let clientId = null;
-      if (roles.includes("CLIENTE")) {
+      if (clienteExistente) {
+        clientId = clienteExistente;
+        await tx.client.update({ where: { id: clientId }, data: { name: body.name, region: body.region, ...(body.setorCliente ? { industry: body.setorCliente } : {}) } });
+      } else if (roles.includes("CLIENTE")) {
         const igual = await tx.client.findFirst({ where: { name: { equals: body.name, mode: "insensitive" } }, select: { id: true } });
         if (igual) clientId = igual.id;
         else {
@@ -292,13 +325,17 @@ supplierRoutes.post(
  */
 supplierRoutes.put(
   "/terceiro/:id",
-  requirePermission("fornecedores", "manage"),
+  exigirAlgumTipo({ editar: true }),
   asyncHandler(async (req, res) => {
     const id = String(req.params.id);
-    const atual = await prisma.supplier.findUnique({ where: { id }, select: { id: true, code: true, clientId: true, profile: true } });
+    const atual = await prisma.supplier.findUnique({ where: { id }, select: { id: true, code: true, clientId: true, profile: true, roles: true } });
     if (!atual) return res.status(404).json({ error: "Terceiro não encontrado." });
     const body = terceiroSchema.parse(req.body);
     const roles = [...new Set(body.roles)];
+    // Editar pede permissão para os tipos que a ficha passa a ter e para os que tinha.
+    const antes = Array.isArray(atual.roles) ? atual.roles : [];
+    const semPerm = await tiposSemPermissao(req, [...new Set([...roles, ...antes, ...(atual.clientId ? ["CLIENTE"] : [])])], { editar: true });
+    if (semPerm.length) return res.status(403).json({ error: "FORBIDDEN_BY_PERMISSION", errors: [`Sem permissão para alterar terceiros do tipo ${semPerm.join(", ")}.`] });
     if (roles.includes("CLIENTE") && !body.cliente) return res.status(400).json({ error: "Preencha as condições como cliente." });
     if (roles.includes("FORNECEDOR") && !body.fornecedor) return res.status(400).json({ error: "Preencha as condições como fornecedor." });
     const nif = normalizeNif(body.nif);
@@ -340,6 +377,10 @@ supplierRoutes.put(
             clientId = novo.id;
           }
         }
+      }
+      // O cliente ligado acompanha o nome e a região da ficha.
+      if (clientId && clientId === atual.clientId) {
+        await tx.client.update({ where: { id: clientId }, data: { name: body.name, region: body.region, ...(body.setorCliente ? { industry: body.setorCliente } : {}) } });
       }
       await tx.supplier.update({
         where: { id },
@@ -462,6 +503,8 @@ supplierRoutes.get(
 
 supplierRoutes.post(
   "/",
+  // Antigo «Criar Fornecedor»: fechado (só Administrador) — usa-se a ficha Novo Terceiro.
+  rotaAntigaDeCriacao(),
   requirePermission("fornecedores", "manage"),
   asyncHandler(async (req, res) => {
     const body = supplierBodySchema.parse(req.body);
@@ -513,6 +556,8 @@ supplierRoutes.post(
 
 supplierRoutes.post(
   "/from-nif",
+  // Antigo registo direto pela AGT: fechado (só Administrador) — a consulta de NIF continua em /lookup-nif.
+  rotaAntigaDeCriacao(),
   requirePermission("fornecedores", "create"),
   asyncHandler(async (req, res) => {
     const body = nifBodySchema.parse(req.body);

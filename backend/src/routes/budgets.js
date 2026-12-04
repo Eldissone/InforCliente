@@ -307,6 +307,11 @@ budgetRoutes.post(
       }
       throw err;
     }
+    // «+ Novo cliente…» já não cria o cliente aqui: regista-se na ficha única Novo Terceiro
+    // (o ecrã abre-a e volta com o cliente escolhido). Só o Administrador mantém o caminho antigo.
+    if (body.newClient && String(req.user?.role || "").toLowerCase() !== "admin") {
+      return res.status(400).json({ error: "USE_NOVO_TERCEIRO", errors: ["Registe o cliente na ficha Novo Terceiro e escolha-o na lista."] });
+    }
 
     const feito = await criarOrcamento(body, { userId: req.user.sub });
     if (feito.error) return res.status(feito.status || 400).json(feito.error);

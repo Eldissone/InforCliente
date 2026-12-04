@@ -261,8 +261,8 @@ function bindSupplierNifLookup() {
     nifInput: "ccExtraSupplierNif",
     button: "btnCcConsultarNif",
     statusEl: "ccExtraSupplierNifStatus",
-    register: true,
-    extraBody: () => ({ iban: val("ccExtraSupplierIban") || null }),
+    // Só consulta: registar um terceiro faz-se na ficha Novo Terceiro.
+    register: false,
     onResult: ({ ok, agt, supplier }) => {
       if (!ok) return;
       if (supplier) {
@@ -1213,7 +1213,7 @@ async function buildPedidoPayload() {
     const validado = $("ccExtraSupplierNif")?.dataset?.validatedNif || "";
     if (!requiresQuote) {
       if (!supplierId && !(nif && validado === nif && supplierName) && !GEN_RE.test(supplierName || "")) {
-        notify("Escolha o terceiro na lista, ou use «+ Criar terceiro» e consulte o NIF.", "error");
+        notify("Escolha o terceiro na lista, ou use «+ Criar terceiro».", "error");
         return null;
       }
       if (GEN_RE.test(supplierName || "")) {
@@ -1533,7 +1533,16 @@ export function initPurchaseOrderForm({ showToast, apiError } = {}) {
   $("rqCriarProduto")?.addEventListener("click", () => abrirNovoProduto(null));
   $("rqNpGravar")?.addEventListener("click", gravarNovoProduto);
   $("rqNpCancelar")?.addEventListener("click", () => show("rqNovoProduto", false));
-  $("rqCriarTerceiro")?.addEventListener("click", () => modoCriarTerceiro(!ST.criarTerceiro));
+  // «+ Criar terceiro» abre a ficha única Novo Terceiro por cima do pedido (protótipo `FXDRAW.terc`);
+  // ao gravar, o terceiro fica escolhido aqui e nada do pedido se perde.
+  $("rqCriarTerceiro")?.addEventListener("click", async () => {
+    const { abrirNovoTerceiro } = await import("./terceiroModal.js");
+    const t = await abrirNovoTerceiro({ tipo: "fornecedor", nif: val("ccExtraSupplierNif"), nome: val("rqTerceiro") });
+    if (!t) return;
+    upsertSupplierOption(t);
+    escolherTerceiro(t);
+    notify(`Terceiro ${t.code || ""} — ${t.name} registado e escolhido.`, "success");
+  });
 
   bindSuggest($("rqTerceiro"), $("rqTerceiroSug"), { search: procurarTerceiros, pick: escolherTerceiro });
   bindSuggest($("ccEmpPor"), $("rqEmpSug"), {

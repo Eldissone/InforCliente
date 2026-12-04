@@ -1,9 +1,27 @@
-import { apiRequest } from "/services/api.js";
+import { apiRequest, apiUpload } from "/services/api.js";
 import { checkAuth } from "/services/auth.js";
 import { can, guardPageAccess, initPermissionLayer } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, toast } from "/shared/ui.js";
 import { bindNifLookup, normalizeNif } from "/shared/supplierNifLookup.js";
+import { isEmbeddedView } from "/shared/embedMode.js";
+
+// ── Formulário único de terceiros (protótipo `FXDRAW.terc`) ──
+// Permissões por tipo: Cliente pede «Clientes › Criar» (editar: «Editar»); Fornecedor,
+// Empresa do grupo e Sócio pedem «Fornecedores › Criar» ou «Gerir» (editar: «Editar» / «Gerir»).
+const podeTipo = (k, editar = false) =>
+  k === "CLIENTE"
+    ? can("clientes", "create") || (editar && can("clientes", "edit"))
+    : can("fornecedores", "create") || can("fornecedores", "manage") || (editar && can("fornecedores", "edit"));
+const EMBED = isEmbeddedView();
+/** Na janela por cima de outro ecrã (shared/terceiroModal.js): avisa a janela de origem. */
+function avisarOrigem(msg) {
+  try {
+    if (window.parent && window.parent !== window) window.parent.postMessage(msg, window.location.origin);
+  } catch {
+    /* sem janela de origem */
+  }
+}
 
 /**
  * RG3 Novo Terceiro — o FXDRAW.terc do protótipo, com o aspeto dos
@@ -130,11 +148,24 @@ function secCondicoes(roles) {
 
 async function render() {
   const root = document.getElementById("registryRoot");
-  const canManage = can("fornecedores", "manage");
+  const Q = new URLSearchParams(window.location.search);
   // Editar: /registos/terceiros?id=… (o lápis da lista de Fornecedores) — a mesma ficha, preenchida.
   const editId = new URLSearchParams(window.location.search).get("id");
+  // Editar cliente (lista de Clientes): /registos/terceiros?cliente=… — a ficha do cliente;
+  // os clientes de antes da ficha única começam com o que o registo do cliente tem.
+  const clienteId = Q.get("cliente");
   let T = null;
-  if (editId) {
+  let CLI = null;
+  if (clienteId) {
+    try {
+      const r = await apiRequest(`/suppliers/terceiro/do-cliente/${encodeURIComponent(clienteId)}`);
+      CLI = r.cliente;
+      T = r.terceiro || null;
+    } catch (err) {
+      root.innerHTML = `<p class="forn-denied">Não foi possível abrir o cliente: ${esc(err.message || "")}</p>`;
+      return;
+    }
+  } else if (editId) {
     try {
       T = await apiRequest(`/suppliers/${encodeURIComponent(editId)}`);
     } catch (err) {
@@ -156,10 +187,19 @@ async function render() {
     BANCOS = [];
   }
   // «Novo Fornecedor» (lista de Fornecedores) abre esta ficha com ?tipo=fornecedor já marcado.
-  const pre = { fornecedor: "FORNECEDOR", cliente: "CLIENTE" }[String(new URLSearchParams(window.location.search).get("tipo") || "").toLowerCase()];
-  const roles = new Set(T ? (T.roles?.length ? T.roles : ["FORNECEDOR"]) : pre ? [pre] : []);
-  if (T?.clientId) roles.add("CLIENTE");
-  const V = T ? valoresDe(T) : null;
+  const pre = { fornecedor: "FORNECEDOR", cliente: "CLIENTE", grupo: "GRUPO", socio: "SOCIO" }[String(Q.get("tipo") || "").toLowerCase()];
+  const EDITAR = Boolean(T || CLI);
+  const roles = new Set(T ? (T.roles?.length ? T.roles : ["FORNECEDOR"]) : CLI ? ["CLIENTE"] : pre && podeTipo(pre) ? [pre] : []);
+  if (T?.clientId || CLI) roles.add("CLIENTE");
+  // Pode gravar? Novo: se puder criar algum tipo. Editar: se puder editar os tipos que a ficha tem.
+  const tiposPermitidos = TIPOS.filter(([k]) => podeTipo(k, EDITAR)).map(([k]) => k);
+  const canManage = EDITAR ? [...roles].every((k) => podeTipo(k, true)) && tiposPermitidos.length > 0 : tiposPermitidos.length > 0;
+  const voltar = CLI ? "/Clientes/clienteLista" : "/fornecedores";
+  const V = T
+    ? valoresDe(T)
+    : CLI
+      ? { name: CLI.name || "", region: PROVINCIAS.includes(CLI.region) ? CLI.region : "", setorCliente: SET_CLI.includes(CLI.industry) ? CLI.industry : "", country: "Angola" }
+      : null;
   const contasIni = T ? (T.bankAccounts || []).map((b) => contaRow(b)).join("") || contaRow() : contaRow();
   // Os terceiros antigos têm só contacto / telefone / email soltos: passam a ser o primeiro contacto.
   const contatosT = T ? (Array.isArray(T.contacts) && T.contacts.length ? T.contacts : T.contact || T.phone || T.email ? [{ nome: T.contact, telefone: T.phone, email: T.email }] : []) : [];
@@ -169,10 +209,10 @@ async function render() {
     <header class="forn-header">
       <div>
         <div class="tc-kick">${T?.code ? ` · ${esc(T.code)}` : ""}</div>
-        <h1 class="forn-title">${T ? "Editar Terceiro" : "Novo Terceiro"}</h1>
-        <p class="forn-lead">${T ? esc(T.name) : "Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois."}</p>
+        <h1 class="forn-title">${CLI ? "Editar Cliente" : T ? "Editar Terceiro" : "Novo Terceiro"}</h1>
+        <p class="forn-lead">${CLI ? `${esc(CLI.name)}${T ? "" : " — complete a ficha de terceiro (NIF e condições) para gravar."}` : T ? esc(T.name) : "Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois."}</p>
       </div>
-      <a href="/fornecedores" class="forn-top-btn"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Lista de Fornecedores</a>
+      ${EMBED ? "" : `<a href="/fornecedores" class="forn-top-btn"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Lista de Fornecedores</a>`}
     </header>
     <form class="forn-form" id="tcForm" novalidate>
       <section class="forn-card">
@@ -184,7 +224,10 @@ async function render() {
             <div class="forn-nif-row"><input name="nif" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="ex.: 5417XXXXXX"><button type="button" class="forn-nif-btn" data-lookup-nif>Consultar AGT</button></div>
             <p class="forn-nif-status hidden" data-nif-status></p></div>
           <div class="forn-field span-2"><span>Tipo de terceiro <b class="tc-req">*</b></span>
-            <div class="tc-chips">${TIPOS.map(([k, l]) => `<label class="tc-chip"><input type="checkbox" data-role="${k}"${roles.has(k) ? " checked" : ""}> ${l}</label>`).join("")}</div></div>
+            <div class="tc-chips">${TIPOS.map(([k, l]) => {
+              const ok = podeTipo(k, EDITAR);
+              return `<label class="tc-chip"${ok ? "" : ' title="Sem permissão para este tipo de terceiro" style="opacity:.5"'}><input type="checkbox" data-role="${k}"${roles.has(k) ? " checked" : ""}${ok ? "" : " disabled"}> ${l}</label>`;
+            }).join("")}</div></div>
           <div class="forn-field tc-setcli hidden"><span>Setor / categoria (cliente)</span><select name="setorCliente">${opts(SET_CLI)}</select></div>
           <div class="forn-field tc-setforn hidden"><span>Setor / categoria (fornecedor)</span><select name="setorFornecedor">${opts(SET_FORN)}</select></div>
           ${fld("País", `<select name="country">${opts(PAISES, "Angola")}</select>`, "", true)}
@@ -203,9 +246,21 @@ async function render() {
         <div id="tcContatos">${contatosIni}</div>
         <button type="button" class="forn-add-bank" data-add="contato">+ Adicionar contacto</button>
       </section>
+      ${
+        CLI
+          ? `<section class="forn-card">
+        <h2>Cliente <small class="tc-muted">(${esc(CLI.code || "")} · o acesso ao portal gere-se em Utilizadores)</small></h2>
+        <div class="forn-grid">
+          ${fld("Estado", `<select name="cliStatus">${opts([["ACTIVE", "Ativo"], ["AT_RISK", "Em risco"], ["INACTIVE", "Inativo"]], CLI.status || "ACTIVE", null)}</select>`)}
+          ${fld("Foto de perfil", '<input name="cliFoto" type="file" accept="image/*">', "span-2")}
+        </div>
+      </section>`
+          : ""
+      }
       <div class="forn-actions">
-        <a href="/fornecedores" class="forn-top-btn">Cancelar</a>
-        ${canManage ? `<button class="forn-submit" type="submit">${T ? "Guardar alterações" : "Guardar terceiro"}</button>` : '<p class="forn-denied">Sem permissão para guardar terceiros.</p>'}
+        ${CLI && can("clientes", "delete") ? `<button type="button" class="forn-top-btn" data-excluir style="margin-right:auto;color:#b91c1c;border-color:#fecaca">Excluir cliente</button>` : ""}
+        ${EMBED ? `<button type="button" class="forn-top-btn" data-cancelar>Cancelar</button>` : `<a href="${voltar}" class="forn-top-btn">Cancelar</a>`}
+        ${canManage ? `<button class="forn-submit" type="submit">${EDITAR ? "Guardar alterações" : "Guardar terceiro"}</button>` : '<p class="forn-denied">Sem permissão para guardar terceiros.</p>'}
       </div>
     </form>`;
 
@@ -222,6 +277,25 @@ async function render() {
   };
   if (roles.size) sincronizar();
   if (V) preencher(form, V);
+  // Vindo de outro ecrã (pedido, cotação, orçamento): NIF e nome já preenchidos.
+  if (!T) {
+    if (Q.get("nif")) form.querySelector("[name=nif]").value = normalizeNif(Q.get("nif"));
+    if (Q.get("nome")) form.querySelector("[name=name]").value = String(Q.get("nome")).toUpperCase();
+  }
+  form.querySelector("[data-cancelar]")?.addEventListener("click", () => avisarOrigem({ type: "terceiro:cancelado" }));
+  form.querySelector("[data-excluir]")?.addEventListener("click", async (e) => {
+    if (!window.confirm(`Excluir o cliente ${CLI.name}? Esta ação não pode ser desfeita.`)) return;
+    e.currentTarget.disabled = true;
+    try {
+      await apiRequest(`/clients/${encodeURIComponent(CLI.id)}`, { method: "DELETE" });
+      toast("Cliente excluído.", { type: "success" });
+      if (EMBED) avisarOrigem({ type: "terceiro:excluido" });
+      else window.location.href = voltar;
+    } catch (err) {
+      e.currentTarget.disabled = false;
+      toast(err.message || "Não foi possível excluir.", { type: "error" });
+    }
+  });
   form.addEventListener("change", (e) => {
     const r = e.target.dataset?.role;
     if (r) {
@@ -272,7 +346,9 @@ async function render() {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!can("fornecedores", "manage")) return toast("Sem permissão para guardar.", { type: "error" });
+    if (!canManage) return toast("Sem permissão para guardar.", { type: "error" });
+    const semPerm = [...roles].filter((k) => !podeTipo(k, EDITAR));
+    if (semPerm.length) return toast(`Sem permissão para registar como ${semPerm.map((k) => (TIPOS.find((t) => t[0] === k) || [k, k])[1]).join(", ")}.`, { type: "error" });
     const v = (n) => form.querySelector(`[name=${n}]`)?.value?.trim() || "";
     const falta = [];
     if (v("name").length < 2) falta.push("o nome");
@@ -310,17 +386,32 @@ async function render() {
       contatos: [...form.querySelectorAll("[data-contato]")]
         .map((r) => Object.fromEntries([...r.querySelectorAll("[data-k]")].map((i) => [i.dataset.k, i.value.trim() || null])))
         .filter((c) => c.nome || c.telefone || c.email),
+      ...(CLI && !T ? { clientId: CLI.id } : {}),
     };
     const btn = form.querySelector("[type=submit]");
     btn.disabled = true;
     try {
-      if (T) {
-        const t = await apiRequest(`/suppliers/terceiro/${encodeURIComponent(T.id)}`, { method: "PUT", body });
-        toast(`Terceiro ${t.code || ""} — ${t.name} atualizado.`, { type: "success" });
-        window.location.href = "/fornecedores";
+      if (EDITAR) {
+        const t = T
+          ? await apiRequest(`/suppliers/terceiro/${encodeURIComponent(T.id)}`, { method: "PUT", body })
+          : await apiRequest("/suppliers/terceiro", { method: "POST", body });
+        if (CLI) {
+          // Estado e foto ficam no registo do cliente.
+          if (v("cliStatus") && v("cliStatus") !== CLI.status) await apiRequest(`/clients/${encodeURIComponent(CLI.id)}`, { method: "PATCH", body: { status: v("cliStatus") } });
+          const foto = form.querySelector("[name=cliFoto]")?.files?.[0];
+          if (foto) await apiUpload(`/clients/${encodeURIComponent(CLI.id)}/avatar`, { file: foto });
+        }
+        toast(`${CLI ? "Cliente" : "Terceiro"} ${t.code || ""} — ${t.name} atualizado.`, { type: "success" });
+        if (EMBED) avisarOrigem({ type: "terceiro:guardado", terceiro: t });
+        else window.location.href = voltar;
         return;
       }
       const t = await apiRequest("/suppliers/terceiro", { method: "POST", body });
+      if (EMBED) {
+        // Janela por cima de outro ecrã: devolve o terceiro e a janela fecha-se lá.
+        avisarOrigem({ type: "terceiro:criado", terceiro: t });
+        return;
+      }
       toast(`Terceiro ${t.code} — ${t.name} guardado${roles.has("CLIENTE") ? " (e registado como cliente)" : ""}.`, { type: "success" });
       await render();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -335,7 +426,8 @@ async function render() {
 async function boot() {
   if (!document.body?.dataset.terceiro) return;
   if (!checkAuth()) return;
-  const ok = await guardPageAccess("fornecedores", "view");
+  // Abre para quem vê fornecedores ou pode criar clientes (a ficha mostra só os tipos permitidos).
+  const ok = await guardPageAccess("fornecedores:view|clientes:create|clientes:edit|fornecedores:create");
   if (!ok) return;
   await initPermissionLayer();
   wireUsersNav();
