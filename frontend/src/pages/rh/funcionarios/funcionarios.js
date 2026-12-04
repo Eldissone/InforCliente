@@ -48,7 +48,8 @@ const fmtMoney = (v) =>
 // ───────────────────────── carregamento ─────────────────────────
 
 async function loadLists() {
-  const settings = await apiRequest("/company-settings/budget-lists").catch(() => ({ lists: {} }));
+  // Listas da ficha pela API do RH (o perfil RH não tem acesso aos Parâmetros do Comercial).
+  const settings = await apiRequest("/rh/listas").catch(() => ({ lists: {} }));
   const l = settings.lists || {};
   S.lists = { departamentos: l.departamentos || [], vinculos: l.vinculos || [], funcoes: l.funcoes || [] };
 }

@@ -3,7 +3,7 @@ export function resolveHomePathByRole(role) {
   const r = (role || "").toLowerCase();
   if (r === "cliente") return "/Dashboard/clientDashboard";
   if (r === "tecnico") return "/Projectos/tecnicoPlanos";
-  if (r === "rh") return "/rh/funcionarios";
+  if (r === "rh") return "/rh/painel";
   return "/Dashboard";
 }
 

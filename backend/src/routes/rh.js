@@ -63,6 +63,42 @@ async function podeVerSalarios(req) {
   }
 }
 
+/** Os pedidos do RH já decorados (estado, valor, comprovativos). */
+async function pedidosRh(verSal) {
+  const rows = await prisma.purchaseOrder.findMany({
+    where: { deletedAt: null, requestType: { in: ["PESSOAL", "IMPOSTOS"] } },
+    orderBy: [{ createdAt: "desc" }],
+    take: 2000,
+    include: {
+      items: true,
+      requisition: { include: { attachments: { select: { fileName: true, url: true } } } },
+      paymentPlan: { include: { installments: true } },
+    },
+  });
+  const hoje = new Date();
+  return rows.filter(ePedidoRh).map((o) => {
+    const dec = PT.decorateOrder(o, hoje);
+    const linhas = Array.isArray(o.typeData?.linhas) ? o.typeData.linhas : [];
+    return {
+      id: o.id,
+      number: o.number,
+      tipo: tipoDe(o),
+      requestType: o.requestType,
+      mes: mesDe(o),
+      colaboradores: o.requestType === "PESSOAL" ? linhas.length : null,
+      ligados: o.requestType === "PESSOAL" ? linhas.filter((l) => l && l.personnelId).length : null,
+      valor: verSal || o.requestType === "IMPOSTOS" ? dec.totals.total : null,
+      pago: verSal || o.requestType === "IMPOSTOS" ? dec.paid : null,
+      falta: verSal || o.requestType === "IMPOSTOS" ? Math.max(0, dec.outstanding) : null,
+      dataLimite: dec.dueDate,
+      estado: dec.statusLabel,
+      estadoCodigo: dec.status,
+      comprovativos: comprovativos(o),
+      linhas: verSal ? linhas.map((l) => ({ nome: l?.nome || "", valor: Number(l?.valor) || 0, personnelId: l?.personnelId || null })) : undefined,
+    };
+  });
+}
+
 /** GET /rh/pedidos?mes=AAAA-MM — R2 Pedidos de Pagamento do RH. */
 rhRoutes.get(
   "/pedidos",
@@ -70,42 +106,75 @@ rhRoutes.get(
   asyncHandler(async (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || "")) ? String(req.query.mes) : "";
     const verSal = await podeVerSalarios(req);
-    const rows = await prisma.purchaseOrder.findMany({
-      where: { deletedAt: null, requestType: { in: ["PESSOAL", "IMPOSTOS"] } },
-      orderBy: [{ createdAt: "desc" }],
-      take: 2000,
-      include: {
-        items: true,
-        requisition: { include: { attachments: { select: { fileName: true, url: true } } } },
-        paymentPlan: { include: { installments: true } },
-      },
-    });
-    const hoje = new Date();
-    const todos = rows.filter(ePedidoRh).map((o) => {
-      const dec = PT.decorateOrder(o, hoje);
-      const linhas = Array.isArray(o.typeData?.linhas) ? o.typeData.linhas : [];
-      return {
-        id: o.id,
-        number: o.number,
-        tipo: tipoDe(o),
-        requestType: o.requestType,
-        mes: mesDe(o),
-        colaboradores: o.requestType === "PESSOAL" ? linhas.length : null,
-        ligados: o.requestType === "PESSOAL" ? linhas.filter((l) => l && l.personnelId).length : null,
-        valor: verSal || o.requestType === "IMPOSTOS" ? dec.totals.total : null,
-        pago: verSal || o.requestType === "IMPOSTOS" ? dec.paid : null,
-        dataLimite: dec.dueDate,
-        estado: dec.statusLabel,
-        estadoCodigo: dec.status,
-        comprovativos: comprovativos(o),
-        linhas: verSal
-          ? linhas.map((l) => ({ nome: l?.nome || "", valor: Number(l?.valor) || 0, personnelId: l?.personnelId || null }))
-          : undefined,
-      };
-    });
+    const todos = await pedidosRh(verSal);
     const meses = [...new Set(todos.map((p) => p.mes).filter(Boolean))].sort().reverse();
     const items = mes ? todos.filter((p) => p.mes === mes) : todos;
     res.json({ items, meses, verSalarios: verSal });
+  })
+);
+
+/**
+ * GET /rh/painel — R0 Painel de Recursos Humanos (protótipo `V.frhdash`).
+ * Funcionários, pedidos do RH em aberto / por aprovar / atrasados, impostos do RH
+ * por pagar, seguros obrigatórios e próximos pagamentos. A massa salarial só com
+ * rh:ver_salarios.
+ */
+const FECHADOS = new Set(["PAGO", "REJEITADO", "CANCELADO", "ELIMINADO", "RASCUNHO"]);
+rhRoutes.get(
+  "/painel",
+  requirePermission("rh", "view"),
+  asyncHandler(async (req, res) => {
+    const verSal = await podeVerSalarios(req);
+    const SGs = require("../services/rh/seguros");
+    const [pedidos, pessoas, seguros] = await Promise.all([
+      pedidosRh(verSal),
+      prisma.personnel.findMany({
+        where: {
+          active: true,
+          AND: [
+            { OR: [{ type: null }, { type: { not: "SUBCONTRATADO" } }] },
+            { OR: [{ legacyId: null }, { NOT: { legacyId: { startsWith: "user:" } } }] },
+          ],
+        },
+        select: { department: true, salaryLevel: true, salaryCurrency: true },
+      }),
+      prisma.personnelInsurance ? prisma.personnelInsurance.findMany().catch(() => []) : Promise.resolve([]),
+    ]);
+    const hoje = new Date().toISOString().slice(0, 10);
+    const abertos = pedidos.filter((p) => !FECHADOS.has(p.estadoCodigo));
+    const soma = (L) => Math.round(L.reduce((s, p) => s + (Number(p.falta) || 0), 0) * 100) / 100;
+    const impostos = abertos.filter((p) => p.requestType === "IMPOSTOS");
+    const porDep = {};
+    pessoas.forEach((p) => {
+      const k = p.department || "Sem departamento";
+      porDep[k] = (porDep[k] || 0) + 1;
+    });
+    res.json({
+      hoje,
+      verSalarios: verSal,
+      funcionarios: {
+        ativos: pessoas.length,
+        porDepartamento: Object.entries(porDep).map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n),
+        semSalario: verSal ? pessoas.filter((p) => !(Number(p.salaryLevel) > 0)).length : null,
+        massaSalarial: verSal
+          ? Math.round(pessoas.filter((p) => (p.salaryCurrency || "AOA") === "AOA").reduce((s, p) => s + (Number(p.salaryLevel) || 0), 0) * 100) / 100
+          : null,
+      },
+      pedidos: {
+        abertos: abertos.length,
+        porAprovar: abertos.filter((p) => p.estadoCodigo === "POR_APROVAR").length,
+        atrasados: abertos.filter((p) => p.estadoCodigo === "ATRASADO").length,
+        valorAberto: verSal ? soma(abertos) : soma(impostos),
+        pagosSemComprovativo: pedidos.filter((p) => p.estadoCodigo === "PAGO" && !p.comprovativos.length).length,
+      },
+      impostos: { porPagar: impostos.length, valor: soma(impostos) },
+      seguros: { obrigatorios: SGs.resumoObrigatorios(seguros, hoje), alertas: SGs.alertasSeguros(seguros, hoje) },
+      proximos: abertos
+        .slice()
+        .sort((a, b) => String(a.dataLimite || "9").localeCompare(String(b.dataLimite || "9")))
+        .slice(0, 10)
+        .map((p) => ({ id: p.id, number: p.number, tipo: p.tipo, mes: p.mes, dataLimite: p.dataLimite, estado: p.estado, estadoCodigo: p.estadoCodigo, falta: p.falta })),
+    });
   })
 );
 
@@ -198,6 +267,132 @@ rhRoutes.get(
     const meses = F.mesesComSalarios(linhas);
     const mes = mesOk(req.query.mes) || meses[0] || new Date().toISOString().slice(0, 7);
     res.json({ ...F.custosMes(linhas, pessoas, mes, String(req.query.por || "dep")), meses });
+  })
+);
+
+// ─── Listas da ficha do funcionário (departamentos, vínculos, funções) ─────────
+// As mesmas do Comercial (CompanySetting «budget.lists»), só leitura, para quem tem
+// rh:view — o perfil RH não tem acesso aos Parâmetros do Comercial.
+const { getBudgetLists } = require("../services/budget/companySettings");
+rhRoutes.get(
+  "/listas",
+  requirePermission("rh", "view"),
+  asyncHandler(async (_req, res) => {
+    const { lists } = await getBudgetLists();
+    res.json({ lists: { departamentos: lists?.departamentos || [], vinculos: lists?.vinculos || [], funcoes: lists?.funcoes || [] } });
+  })
+);
+
+// ─── RH-4: R5 Seguros Obrigatórios ───────────────────────────────────────────
+const { z } = require("zod");
+const SG = require("../services/rh/seguros");
+
+const hojeKey = () => new Date().toISOString().slice(0, 10);
+const diaOuNull = (v) => (v ? new Date(`${v}T00:00:00Z`) : null);
+const seguroOut = (s, hoje) => {
+  const [estado, tom] = SG.estadoSeguro(s, hoje);
+  return {
+    id: s.id,
+    codigo: s.code,
+    tipo: s.type,
+    tipoNome: SG.tipoLbl(s.type),
+    seguradora: s.insurer,
+    apolice: s.policyNumber,
+    inicio: s.startDate ? s.startDate.toISOString().slice(0, 10) : null,
+    fim: s.endDate ? s.endDate.toISOString().slice(0, 10) : null,
+    datasConfirmadas: s.datesConfirmed !== false,
+    premio: s.premium == null ? null : Number(s.premium),
+    pagamento: s.paymentMode,
+    pedido: s.purchaseOrderRef,
+    notas: s.notes,
+    estado,
+    tom,
+  };
+};
+
+// Enquanto o cliente Prisma não for gerado de novo (npx prisma generate), a tabela
+// nova não existe para o servidor: responde-se com uma mensagem clara.
+rhRoutes.use("/seguros", (_req, res, next) => {
+  if (prisma.personnelInsurance) return next();
+  return res.status(503).json({ error: "PRISMA_CLIENT_DESATUALIZADO", errors: ["Os Seguros Obrigatórios precisam de uma atualização do servidor (prisma generate + reiniciar o backend)."] });
+});
+
+/** GET /rh/seguros — lista, cartões dos obrigatórios e avisos. */
+rhRoutes.get(
+  "/seguros",
+  requirePermission("rh", "view"),
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.personnelInsurance.findMany({ orderBy: [{ endDate: "desc" }, { createdAt: "desc" }] });
+    const hoje = hojeKey();
+    res.json({
+      hoje,
+      tipos: SG.TIPOS.map(([id, nome]) => ({ id, nome, obrigatorio: SG.OBRIGATORIOS.includes(id) })),
+      obrigatorios: SG.resumoObrigatorios(rows, hoje),
+      alertas: SG.alertasSeguros(rows, hoje),
+      items: rows.map((s) => seguroOut(s, hoje)),
+    });
+  })
+);
+
+const dataTxt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
+const seguroBody = z
+  .object({
+    tipo: z.enum(["AT", "RC", "OUT"]),
+    seguradora: z.string().trim().min(2).max(160),
+    apolice: z.string().trim().max(80).nullable().optional(),
+    inicio: dataTxt,
+    fim: dataTxt,
+    datasConfirmadas: z.boolean().optional().default(true),
+    premio: z.coerce.number().min(0).max(1e12).nullable().optional(),
+    pagamento: z.string().trim().max(30).nullable().optional(),
+    pedido: z.string().trim().max(40).nullable().optional(),
+    notas: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine((b) => !b.inicio || !b.fim || b.fim >= b.inicio, { message: "O fim não pode ser antes do início." });
+const seguroData = (b) => ({
+  type: b.tipo,
+  insurer: b.seguradora,
+  policyNumber: b.apolice || null,
+  startDate: diaOuNull(b.inicio),
+  endDate: diaOuNull(b.fim),
+  datesConfirmed: b.datasConfirmadas !== false,
+  premium: b.premio ?? null,
+  paymentMode: b.pagamento || null,
+  purchaseOrderRef: b.pedido || null,
+  notes: b.notas || null,
+});
+
+rhRoutes.post(
+  "/seguros",
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const b = seguroBody.parse(req.body || {});
+    const codigos = (await prisma.personnelInsurance.findMany({ select: { code: true } })).map((x) => x.code);
+    const s = await prisma.personnelInsurance.create({ data: { ...seguroData(b), code: SG.proximoCodigo(codigos), createdById: req.user?.sub || null } });
+    res.status(201).json(seguroOut(s, hojeKey()));
+  })
+);
+
+rhRoutes.patch(
+  "/seguros/:id",
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const b = seguroBody.parse(req.body || {});
+    const existe = await prisma.personnelInsurance.findUnique({ where: { id: String(req.params.id) }, select: { id: true } });
+    if (!existe) return res.status(404).json({ error: "NOT_FOUND" });
+    const s = await prisma.personnelInsurance.update({ where: { id: existe.id }, data: seguroData(b) });
+    res.json(seguroOut(s, hojeKey()));
+  })
+);
+
+rhRoutes.delete(
+  "/seguros/:id",
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const existe = await prisma.personnelInsurance.findUnique({ where: { id: String(req.params.id) }, select: { id: true } });
+    if (!existe) return res.status(404).json({ error: "NOT_FOUND" });
+    await prisma.personnelInsurance.delete({ where: { id: existe.id } });
+    res.json({ ok: true });
   })
 );
 

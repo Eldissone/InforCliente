@@ -366,10 +366,14 @@ export const APP_MENU = [
     icon: "badge",
     navPerm: "navlinks:nav_rh",
     children: [
+      { label: "Painel de Recursos Humanos", icon: "insights", href: "/rh/painel", perm: "rh:view" },
       {
         label: "Registos",
         icon: "folder_shared",
-        children: [{ label: "Funcionários", icon: "badge", href: "/rh/funcionarios", perm: "rh:view&cadastros:view" }],
+        children: [
+          { label: "Funcionários", icon: "badge", href: "/rh/funcionarios", perm: "rh:view&cadastros:view" },
+          { label: "Seguros Obrigatórios", icon: "verified_user", href: "/rh/seguros", perm: "rh:view" },
+        ],
       },
       {
         label: "Pedidos de Pagamento",

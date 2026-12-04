@@ -336,7 +336,7 @@ export const ACCESSIBLE_FALLBACK_ROUTES = [
   { spec: "navlinks:nav_cotacao&obras:view", path: "/Projectos/Cotacao/index.html" },
   { spec: "navlinks:nav_centros_gerais&pedidosExtras:view", path: "/Financeiro/centro-pagamentos" },
   { spec: "navlinks:nav_frota&frota:view", path: "/frota/painel" },
-  { spec: "navlinks:nav_rh&rh:view", path: "/rh/funcionarios" },
+  { spec: "navlinks:nav_rh&rh:view", path: "/rh/painel" },
   { spec: "navlinks:nav_oficina&oficina:view", path: "/frota/oficina" },
   { spec: "navlinks:nav_registos&cadastros:view", path: "/registos/contactos" },
   { spec: "navlinks:nav_registos&materiais:view", path: "/registos/produtos" },
@@ -358,7 +358,7 @@ export function resolveFirstAccessiblePath(map, role = (getSessionUser()?.role |
   if (role === "cliente") return "/Dashboard/clientDashboard.html";
   if (role === "tecnico" && canPermSpec(map, "obras:view")) return "/Projectos/tecnicoPlanos.html";
   // O perfil Recursos Humanos abre na sua área (o Dashboard das obras não é para ele).
-  if (role === "rh" && canPermSpec(map, "rh:view")) return "/rh/funcionarios";
+  if (role === "rh" && canPermSpec(map, "rh:view")) return "/rh/painel";
 
   for (const route of ACCESSIBLE_FALLBACK_ROUTES) {
     if (canPermSpec(map, route.spec)) {

@@ -3459,6 +3459,33 @@ model FleetDocument {
 }
 
 /// V10 Seguros (o `FX.seg` do protótipo). Uma apólice cobre uma ou várias viaturas.
+/// RH-4: seguros obrigatórios do pessoal (protótipo R5). Independente dos seguros da Frota.
+model PersonnelInsurance {
+  id               String    @id @default(cuid())
+  /// SRH-001…
+  code             String    @unique
+  /// AT (Acidentes de Trabalho) | RC (Responsabilidade Civil) | OUT (Outro)
+  type             String
+  insurer          String
+  policyNumber     String?
+  startDate        DateTime?
+  endDate          DateTime?
+  /// false enquanto o período coberto não estiver confirmado
+  datesConfirmed   Boolean   @default(true)
+  premium          Decimal?  @db.Decimal(16, 2)
+  /// ANUAL | SEMESTRAL | TRIMESTRAL | MENSAL | ÚNICO
+  paymentMode      String?
+  /// N.º do pedido de pagamento do prémio (texto, ex.: RP26-0312)
+  purchaseOrderRef String?
+  notes            String?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([type])
+  @@index([endDate])
+}
+
 model FleetInsurance {
   id           String   @id @default(cuid())
   /// SEG-001…

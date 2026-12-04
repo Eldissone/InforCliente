@@ -414,7 +414,9 @@ const PERMISSION_GROUPS = [
     label: "Recursos Humanos",
     icon: "badge",
     pages: [
+      { id: "rh.painel", label: "Painel de Recursos Humanos", route: "/rh/painel" },
       { id: "rh.funcionarios", label: "Funcionários", route: "/rh/funcionarios" },
+      { id: "rh.seguros", label: "Seguros Obrigatórios", route: "/rh/seguros" },
       { id: "rh.pedidos", label: "Pedidos de Pagamento do RH", route: "/rh/pedidos" },
       { id: "rh.folha", label: "Folha de Salários", route: "/rh/folha" },
       { id: "rh.salarios", label: "Salários por Funcionário", route: "/rh/salarios" },
@@ -523,6 +525,8 @@ const PAGE_ROUTE_GUARDS = [
   { route: "/frota/configuracoes", module: "frota", action: "view" },
   { route: "/frota/oficina", module: "oficina", action: "view" },
   { route: "/rh/funcionarios", module: "rh", action: "view" },
+  { route: "/rh/painel", module: "rh", action: "view" },
+  { route: "/rh/seguros", module: "rh", action: "view" },
   { route: "/rh/pedidos", module: "rh", action: "view" },
   { route: "/rh/folha", module: "rh", action: "ver_salarios" },
   { route: "/rh/salarios", module: "rh", action: "ver_salarios" },
