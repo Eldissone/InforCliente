@@ -84,9 +84,9 @@ function abrir(s, tipo = "") {
   const f = (lbl, k, ty = "text", extra = "") =>
     `<label style="display:grid;gap:.25rem;font-size:.75rem;color:var(--cm-muted)"><span>${lbl}</span><input class="cell-manual" type="${ty}" data-sg="${k}" value="${esc(e[k] ?? "")}" ${extra} ${ro}></label>`;
   el("cmDrawer").innerHTML = `
-    <div class="cm-panel" style="position:fixed;right:1rem;top:5rem;width:min(720px,calc(100% - 2rem));max-height:calc(100vh - 7rem);overflow:auto;z-index:60;box-shadow:0 20px 50px rgba(0,0,0,.25)">
-      <div class="cm-head" style="margin-bottom:.5rem"><div><div class="cm-head-num">${e.id ? esc(e.codigo) : "Nova apólice"}</div><h2 class="cm-panel-title">Seguro Obrigatório</h2></div>
-        <button class="cm-chip" type="button" data-sgclose>Fechar</button></div>
+    <div class="cm-panel rh-drawer" style="width:min(720px,calc(100% - 2rem))">
+      <div class="rh-drawer-head"><div><div class="cm-head-num">${e.id ? esc(e.codigo) : "Nova apólice"}</div><h2 class="cm-panel-title">Seguro Obrigatório</h2></div>
+        <button class="rh-drawer-x" type="button" data-sgclose title="Fechar (Esc)" aria-label="Fechar">✕</button></div>
       <div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">
         <label style="display:grid;gap:.25rem;font-size:.75rem;color:var(--cm-muted)"><span>Seguro *</span><select class="cell-list" data-sg="tipo" ${ro}>${S.d.tipos
           .map((t) => `<option value="${t.id}"${e.tipo === t.id ? " selected" : ""}>${esc(t.nome)}</option>`)

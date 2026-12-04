@@ -208,12 +208,12 @@ function drawFicha() {
        ${p.subcontractVia === "Empresa" ? fld("Empresa intermediária", "intermediaryCompany", { span: 2, help: "o colaborador pertence a esta empresa; a empresa paga-lhe o serviço" }) : ""}`
     : "";
   el("cmDrawer").innerHTML = `
-    <div class="cm-panel" style="position:fixed;right:1rem;top:5rem;width:min(860px,calc(100% - 2rem));max-height:calc(100vh - 7rem);overflow:auto;z-index:60;box-shadow:0 20px 50px rgba(0,0,0,.25)">
-      <div class="cm-head" style="margin-bottom:.25rem"><div>
+    <div class="cm-panel rh-drawer" style="width:min(860px,calc(100% - 2rem))">
+      <div class="rh-drawer-head"><div>
         <div class="cm-head-num">FICHA DE FUNCIONÁRIO</div>
         <h2 class="cm-panel-title">${esc(p.id ? p.nome : "Novo funcionário")}</h2>
         <p class="cm-lead" style="margin:.25rem 0 0">Dados reservados aos Recursos Humanos. Nas áreas Comercial e Obras só se vê o nome, cargo, departamento, vínculo, telefone e custo por hora.</p></div>
-        <button class="finance-btn finance-btn--sm" type="button" data-fclose="1">Fechar</button></div>
+        <button class="rh-drawer-x" type="button" data-fclose="1" title="Fechar (Esc)" aria-label="Fechar">✕</button></div>
       ${sec("Identificação", grid(`${fld("N.º de funcionário", "employeeCode")}${fld("Nome completo", "nome", { span: 2, req: true })}
         <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>Estado</span><select class="cell-list" data-f="active" ${podeGeral() ? "" : "disabled"}>
           <option value="true"${p.active !== false ? " selected" : ""}>Ativo</option><option value="false"${p.active === false ? " selected" : ""}>Inativo</option></select></label>

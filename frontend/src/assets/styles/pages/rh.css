@@ -9,6 +9,7 @@
   width: 100%;
   margin-top: 0.25rem;
 }
+
 .rh-page .cm-head-actions .cell-list,
 .rh-page .cm-head-actions .cell-manual {
   display: inline-block;
@@ -18,10 +19,12 @@
   padding: 0.35rem 0.6rem;
   font-size: 0.8125rem;
 }
+
 .rh-page .cm-head-actions input[type="search"] {
   flex: 1 1 18rem;
   max-width: 28rem;
 }
+
 .rh-page .cm-head-actions .rh-flt-lbl {
   display: inline-flex;
   align-items: center;
@@ -29,9 +32,11 @@
   font-size: 0.75rem;
   color: var(--cm-muted);
 }
+
 .rh-page .cm-head-actions .rh-acao {
   margin-left: auto;
 }
+
 .rh-page .cm-head-actions .cm-chip {
   height: 2.25rem;
 }
@@ -43,6 +48,7 @@
   gap: 0.75rem;
   margin: 0 0 1rem;
 }
+
 .rh-kpi {
   display: flex;
   flex-direction: column;
@@ -57,29 +63,57 @@
   text-decoration: none;
   font: inherit;
 }
-.rh-kpi > span {
+
+.rh-kpi>span {
   font-size: 0.75rem;
   color: var(--cm-muted);
 }
-.rh-kpi > b {
+
+.rh-kpi>b {
   font-size: 1.3rem;
   font-weight: 700;
   color: var(--cm-ink, #1f2937);
   font-variant-numeric: tabular-nums;
 }
-.rh-kpi > small {
+
+.rh-kpi>small {
   font-size: 0.72rem;
   color: var(--cm-muted);
 }
-.rh-kpi.good { border-left-color: #16a34a; }
-.rh-kpi.warn { border-left-color: #d97706; }
-.rh-kpi.bad { border-left-color: #dc2626; }
-.rh-kpi.blue { border-left-color: #2563eb; }
+
+.rh-kpi.good {
+  border-left-color: #16a34a;
+}
+
+.rh-kpi.warn {
+  border-left-color: #d97706;
+}
+
+.rh-kpi.bad {
+  border-left-color: #dc2626;
+}
+
+.rh-kpi.blue {
+  border-left-color: #2563eb;
+}
+
 a.rh-kpi:hover,
-button.rh-kpi:hover { border-color: #1fa36a; }
-button.rh-kpi { cursor: pointer; }
-button.rh-kpi.on { box-shadow: inset 0 0 0 2px #1fa36a; }
-button.rh-kpi:disabled { cursor: default; opacity: 0.55; }
+button.rh-kpi:hover {
+  border-color: #1fa36a;
+}
+
+button.rh-kpi {
+  cursor: pointer;
+}
+
+button.rh-kpi.on {
+  box-shadow: inset 0 0 0 2px #1fa36a;
+}
+
+button.rh-kpi:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 
 .rh-sec {
   margin: 1.25rem 0 0.5rem;
@@ -98,15 +132,18 @@ button.rh-kpi:disabled { cursor: default; opacity: 0.55; }
   gap: 0.4rem;
   margin: 0 0 0.75rem;
 }
-.rh-flt > .rh-flt-t {
+
+.rh-flt>.rh-flt-t {
   font-size: 0.75rem;
   color: var(--cm-muted);
   margin-right: 0.15rem;
 }
+
 .rh-flt input[type="search"] {
   flex: 0 1 22rem;
   height: 2.25rem;
 }
+
 .rh-flt .lnk {
   background: none;
   border: 0;
@@ -116,7 +153,115 @@ button.rh-kpi:disabled { cursor: default; opacity: 0.55; }
   font-size: 0.8rem;
   cursor: pointer;
 }
-.rh-flt .lnk.b { font-weight: 700; text-decoration: underline; }
-.rh-nota { font-size: 0.75rem; color: var(--cm-muted); margin: 0.5rem 0 0; line-height: 1.5; }
-.rh-page .fx2-blk { margin-bottom: 1rem; }
-.rh-page .fx2-t tr[data-href], .rh-page .fx2-t tr[data-open] { cursor: pointer; }
+
+.rh-flt .lnk.b {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.rh-nota {
+  font-size: 0.75rem;
+  color: var(--cm-muted);
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+}
+
+.rh-page .fx2-blk {
+  margin-bottom: 1rem;
+}
+
+.rh-page .fx2-t tr[data-href],
+.rh-page .fx2-t tr[data-open] {
+  cursor: pointer;
+}
+
+/* Painel lateral (fichas): termina acima dos botões fixos de ajuda e chat (canto inferior
+   direito), para «Cancelar / Gravar» ficarem sempre visíveis; «✕» no canto superior direito. */
+.rh-drawer {
+  position: fixed;
+  right: 1rem;
+  top: 5rem;
+  bottom: 6.5rem;
+  max-height: none !important;
+  overflow: auto;
+  z-index: 60;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.rh-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.rh-drawer-head>div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rh-drawer-x {
+  flex: none;
+  margin-left: auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--cm-line, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--cm-muted, #64748b);
+  cursor: pointer;
+}
+
+.rh-drawer-x:hover {
+  background: #f1f5f9;
+  color: var(--cm-ink, #1f2937);
+}
+
+@media (max-height: 640px) {
+  .rh-drawer {
+    bottom: 5.5rem;
+  }
+}
+
+/* o rodapé fixo da ficha encosta ao fundo do painel (sem texto a passar por baixo) */
+.rh-drawer {
+  padding-bottom: 0 !important;
+}
+
+.rh-drawer>.cm-head-actions:last-child,
+.rh-drawer>div:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0.75rem;
+}
+
+/* Mais altura: o painel vai até perto do fundo; só o rodapé (Cancelar / Gravar) se afasta
+   dos botões fixos de ajuda e chat, ficando à esquerda deles. */
+.rh-drawer {
+  bottom: 1rem;
+}
+
+.rh-drawer>.cm-head-actions:last-child {
+  padding-right: 9.5rem !important;
+}
+
+@media (max-height: 640px) {
+  .rh-drawer {
+    bottom: 0.5rem;
+  }
+}
+
+/* Painel em altura total: do topo ao fundo do ecrã, por cima do cabeçalho e dos botões
+   fixos de ajuda e chat — o rodapé (Cancelar / Gravar) fica no seu lugar normal. */
+.rh-drawer {
+  top: 0 !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  z-index: 9990 !important; /* acima do cabeçalho (50) e dos botões fixos (≤200); abaixo dos avisos (9999) e janelas (9998) */
+  border-radius: 16px 0 0 16px !important;
+}
+
+.rh-drawer>.cm-head-actions:last-child {
+  padding-right: 0 !important;
+}
