@@ -59,6 +59,25 @@ const S = {
   sel: new Set(),
 };
 const POR_PAGINA = 100;
+const CONTA_SS = "infogestor.conciliacao.conta";
+/** Guarda a conta escolhida no endereço (para «voltar» e para o returnTo dos pedidos) e na sessão. */
+function lembrarConta() {
+  try {
+    const u = new URL(location.href);
+    if (S.conta) {
+      u.searchParams.set("conta", S.conta);
+      u.searchParams.set("so", S.so ? "1" : "0");
+    } else {
+      u.searchParams.delete("conta");
+      u.searchParams.delete("so");
+    }
+    history.replaceState(history.state, "", u);
+    if (S.conta) sessionStorage.setItem(CONTA_SS, S.conta);
+    else sessionStorage.removeItem(CONTA_SS);
+  } catch {
+    /* nada */
+  }
+}
 const TRF = "TRANSFERENCIA_INTERNA";
 
 const cardId = (m) => m.card?.id || m.cardId || "";
@@ -460,7 +479,15 @@ export async function render() {
   codigoNoCabecalho("T2");
   // Vindo dos Extratos (T3) › «Por conciliar» de uma conta (id, ou o nome antigo).
   const q = new URLSearchParams(location.search);
-  const pedida = q.get("conta") || "";
+  // Protótipo v727: ao voltar à conciliação mantém-se a conta escolhida (endereço ou sessão).
+  let pedida = q.get("conta") || "";
+  if (!pedida) {
+    try {
+      pedida = sessionStorage.getItem(CONTA_SS) || "";
+    } catch {
+      /* nada */
+    }
+  }
   const el = root();
   el.addEventListener("click", (e) => {
     const t = e.target;
@@ -510,7 +537,11 @@ export async function render() {
     if (!k) return;
     S[k] = t.type === "checkbox" ? t.checked : t.value;
     S.pg = 0;
-    if (k === "conta") S.mes = null;
+    if (k === "so") lembrarConta();
+    if (k === "conta") {
+      S.mes = null;
+      lembrarConta();
+    }
     desenhar();
   });
   let tempo = null;
@@ -540,7 +571,8 @@ export async function render() {
     const c = S.cards.find((x) => x.id === pedida || contaT2(x) === pedida);
     if (c) {
       S.conta = c.id;
-      S.so = true;
+      // Vindo dos Extratos: só os por conciliar. Ao voltar, fica como estava («so» no endereço).
+      S.so = q.get("so") === "0" ? false : true;
       S.mes = null;
       desenhar();
     }

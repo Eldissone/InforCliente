@@ -165,6 +165,29 @@ function ensureShell() {
  * (API/armazenamento): tenta descarregar via blob e, se não der, deixa o
  * link seguir (abre o ficheiro à parte).
  */
+/**
+ * Protótipo: o ficheiro descarregado leva sempre a extensão certa. Quando o
+ * nome mostrado é só uma etiqueta («Comprovativo», «NL»), junta-se a extensão
+ * pelo tipo do ficheiro ou pelo endereço; tira-se o que o nome não pode ter.
+ */
+const EXT_DE_TIPO = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "text/csv": "csv",
+};
+function nomeComExtensao(name, type, href) {
+  let fn = String(name || "ficheiro").replace(/[\\/:*?"<>|]/g, "-").trim() || "ficheiro";
+  if (/\.[a-z0-9]{2,5}$/i.test(fn)) return fn;
+  const ext = EXT_DE_TIPO[String(type || "").split(";")[0].trim().toLowerCase()] || extensionOf(fileNameFromUrl(href) || "");
+  return ext ? `${fn}.${String(ext).replace(/^\./, "").toLowerCase()}` : fn;
+}
+
 async function onDownloadClick(e) {
   const a = e.currentTarget;
   const href = a.getAttribute("href");
@@ -187,7 +210,7 @@ async function onDownloadClick(e) {
     const objectUrl = URL.createObjectURL(blob);
     const tmp = document.createElement("a");
     tmp.href = objectUrl;
-    tmp.download = name;
+    tmp.download = nomeComExtensao(name, blob.type, href);
     document.body.appendChild(tmp);
     tmp.click();
     tmp.remove();
@@ -210,7 +233,7 @@ function renderNoPreview(body, { fileUrl, name }) {
   wrap.querySelector("[data-fv-name]").textContent = name;
   const a = wrap.querySelector("[data-fv-download]");
   a.href = fileUrl;
-  a.setAttribute("download", name);
+  a.setAttribute("download", nomeComExtensao(name, "", fileUrl));
   a.addEventListener("click", onDownloadClick);
   body.appendChild(wrap);
 }
@@ -242,7 +265,7 @@ export function openFileViewer(file = {}) {
   el("fileViewerMeta").textContent = metaParts.join(" · ") || "—";
   const dl = el("fileViewerDownloadBtn");
   dl.href = fileUrl;
-  dl.setAttribute("download", name);
+  dl.setAttribute("download", nomeComExtensao(name, file.mimeType, fileUrl));
 
   const body = el("fileViewerBody");
   body.innerHTML = "";

@@ -62,6 +62,10 @@ const PERSONNEL_FICHA_FIELDS = {
   emergencyContact: optionalText(120),
   emergencyPhone: optionalText(60),
   notes: optionalText(2000),
+  // RH-1 — dados não sensíveis da ficha (os de salário ficam na API do RH, abaixo)
+  phone2: optionalText(60),
+  address: optionalText(300),
+  costCenter: optionalText(60),
 };
 
 const photoUpload = multer({
@@ -545,6 +549,9 @@ const personnelDef = {
       emergencyContact: row.emergencyContact,
       emergencyPhone: row.emergencyPhone,
       notes: row.notes,
+      phone2: row.phone2 ?? null,
+      address: row.address ?? null,
+      costCenter: row.costCenter ?? null,
       legacyId: row.legacyId,
       isUser: String(row.legacyId || "").startsWith(USER_CONTACT_PREFIX),
       createdAt: row.createdAt,
@@ -850,5 +857,61 @@ function createRegistryRouter(def) {
 const contactRoutes = createRegistryRouter(contactDef);
 const sectorRoutes = createRegistryRouter(sectorDef);
 const personnelRoutes = createRegistryRouter(personnelDef);
+
+// ─── RH-1: salário, custo/hora e conta do funcionário ────────────────────────
+// Fora da API geral de Pessoal: só sai e só se grava com rh:ver_salarios (e
+// rh:edit para gravar). Assim nenhum outro ecrã, exportação ou o assistente de
+// IA recebe estes dados por engano.
+const RH_SAL_SELECT = { id: true, salaryLevel: true, salaryCurrency: true, hourlyCost: true, bankName: true, iban: true };
+const rhSalSerialize = (r) => ({
+  id: r.id,
+  salaryLevel: r.salaryLevel == null ? null : Number(r.salaryLevel),
+  salaryCurrency: r.salaryCurrency || "AOA",
+  hourlyCost: r.hourlyCost == null ? null : Number(r.hourlyCost),
+  salaryBankName: r.bankName || null,
+  salaryIban: r.iban || null,
+});
+
+personnelRoutes.get(
+  "/rh/salarios",
+  requirePermission("rh", "ver_salarios"),
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.personnel.findMany({ select: RH_SAL_SELECT });
+    res.json({ items: rows.map(rhSalSerialize) });
+  })
+);
+
+const rhSalPatch = z.object({
+  salaryLevel: z.coerce.number().min(0).max(1e12).nullable().optional(),
+  salaryCurrency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).nullable().optional(),
+  hourlyCost: z.coerce.number().min(0).max(1e9).nullable().optional(),
+  salaryBankName: optionalText(120),
+  salaryIban: z.preprocess(
+    (v) => (v == null || String(v).trim() === "" ? null : String(v).replace(/\s+/g, "").toUpperCase()),
+    z.string().regex(/^[A-Z]{2}[0-9A-Z]{10,32}$/, "IBAN inválido").nullable().optional()
+  ),
+});
+
+personnelRoutes.patch(
+  "/:id/rh",
+  requirePermission("rh", "ver_salarios"),
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const b = rhSalPatch.parse(req.body || {});
+    const exists = await prisma.personnel.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) return res.status(404).json({ error: "NOT_FOUND" });
+    const data = {};
+    if (b.salaryLevel !== undefined) data.salaryLevel = b.salaryLevel;
+    if (b.salaryCurrency !== undefined) data.salaryCurrency = b.salaryCurrency;
+    if (b.hourlyCost !== undefined) data.hourlyCost = b.hourlyCost;
+    if (b.salaryBankName !== undefined) data.bankName = b.salaryBankName;
+    if (b.salaryIban !== undefined) data.iban = b.salaryIban;
+    const row = await prisma.personnel.update({ where: { id }, data, select: RH_SAL_SELECT });
+    // Só os nomes dos campos — nunca os valores.
+    await logRegistry(req, "PERSONNEL_RH_UPDATE", { id, fields: Object.keys(data) });
+    res.json(rhSalSerialize(row));
+  })
+);
 
 module.exports = { contactRoutes, sectorRoutes, personnelRoutes };

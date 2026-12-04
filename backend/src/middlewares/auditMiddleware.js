@@ -46,6 +46,11 @@ const auditMiddleware = (moduleName) => {
             "secretaccesskey",
             "privatekey",
             "sftppassword",
+            // RH (salário e conta do funcionário) — nunca em claro no registo de auditoria
+            "salarylevel",
+            "hourlycost",
+            "salaryiban",
+            "salarybankname",
           ]);
           const redactBody = (value, depth = 0) => {
             if (!value || typeof value !== "object" || depth > 6) return value;

@@ -34,6 +34,7 @@ const ACTION_LABELS = {
   full_access: "Acesso total",
   confirm_invoice: "Confirmar fatura (crédito)",
   pay: "Executar pagamento",
+  ver_salarios: "Ver salários e IBAN (RH)",
   reply: "Responder",
   // Legado (rotas existentes)
   read: "Visualizar (leitura)",
@@ -85,6 +86,7 @@ const ACTION_LABELS = {
   nav_centros_gerais: "Menu: Compras e Pedidos Extra",
   nav_frota: "Menu: Frota",
   nav_oficina: "Menu: Oficina (ordens de trabalho)",
+  nav_rh: "Menu: Recursos Humanos",
   nav_users: "Menu: Administração / Gestão",
 };
 
@@ -406,6 +408,17 @@ const PERMISSION_GROUPS = [
     actions: ["view", "create", "edit", "delete", "full_access"],
   },
   {
+    // Protótipo: área RH (R0–R6). Dados sensíveis — só Administrador e quem o perfil autorizar.
+    id: "rh",
+    label: "Recursos Humanos",
+    icon: "badge",
+    pages: [
+      { id: "rh.funcionarios", label: "Funcionários", route: "/rh/funcionarios" },
+      { id: "rh.pedidos", label: "Pedidos de Pagamento do RH", route: "/Financeiro/centro-pagamentos" },
+    ],
+    actions: ["view", "edit", "ver_salarios", "full_access"],
+  },
+  {
     id: "navlinks",
     label: "Menus & Áreas de Navegação",
     icon: "menu_open",
@@ -422,6 +435,7 @@ const PERMISSION_GROUPS = [
       { id: "navlinks.centros_gerais", label: "Menu: Compras e Pedidos Extra", route: "/Financeiro/centro-pagamentos" },
       { id: "navlinks.frota", label: "Menu: Frota", route: "/frota/painel" },
       { id: "navlinks.oficina", label: "Menu: Oficina", route: "/frota/oficina" },
+      { id: "navlinks.rh", label: "Menu: Recursos Humanos", route: "/rh/funcionarios" },
       { id: "navlinks.users", label: "Menu: Gestão / Administração", route: "/Users/index.html" },
     ],
     actions: [
@@ -437,6 +451,7 @@ const PERMISSION_GROUPS = [
       "nav_centros_gerais",
       "nav_frota",
       "nav_oficina",
+      "nav_rh",
       "nav_users",
     ],
   },
@@ -503,6 +518,7 @@ const PAGE_ROUTE_GUARDS = [
   { route: "/frota/custos", module: "frota", action: "view" },
   { route: "/frota/configuracoes", module: "frota", action: "view" },
   { route: "/frota/oficina", module: "oficina", action: "view" },
+  { route: "/rh/funcionarios", module: "rh", action: "view" },
   { route: "/frota/ordens", module: "oficina", action: "view" },
   { route: "/frota/material", module: "oficina", action: "view" },
   { route: "/frota/indicadores", module: "oficina", action: "view" },
@@ -711,6 +727,8 @@ function defaultAllowedFor(role, module, action) {
 
   if (role === "leitura") {
     const readOnly = ["view", "read", "export"];
+    // Salários e dados pessoais: a leitura geral não chega.
+    if (module === "rh") return "false";
     if (module === "portal") return "false";
     if (module === "sistema" || module === "permissoes" || module === "configuracoes") return "false";
     if (module === "navlinks") {

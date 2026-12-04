@@ -152,3 +152,14 @@ textarea.rq-in { height: auto; min-height: 44px; resize: vertical; }
 /* «Registar o Pagamento e Conciliar» (vindo da Conciliação Bancária) */
 .rq-mov #rqPagRow, .rq-mov #rqCond, .rq-mov label.rq-dt { display: none !important; }
 .rq-mov #rqMovInfo { display: inline-flex !important; color: var(--pt-muted, #667085); }
+
+/* Protótipo v705: em formulários longos os botões (Cancelar / Submeter) ficam
+   sempre visíveis no fundo do ecrã, também em ecrãs pequenos. */
+.rq-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: var(--pt-surface, #fff);
+  padding: 10px 14px;
+  box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.06);
+}

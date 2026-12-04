@@ -2241,6 +2241,20 @@ model Personnel {
   emergencyPhone   String?
   notes            String?
 
+  // ─── RH-1 (protótipo R1 Funcionários) ───
+  phone2           String?
+  address          String?
+  /// Centro de custo habitual (código: obra ou centro geral)
+  costCenter       String?
+  /// Sensível — só pela API do RH (rh:ver_salarios). Nível salarial: líquido mensal.
+  salaryLevel      Decimal?  @db.Decimal(16, 2)
+  salaryCurrency   String?
+  /// Sensível — custo por hora (para orçamentos e obras)
+  hourlyCost       Decimal?  @db.Decimal(16, 2)
+  /// Sensível — conta para pagamento do salário
+  bankName         String?
+  iban             String?
+
   legacyId      String?  @unique
   importBatchId String?
   createdById   String?

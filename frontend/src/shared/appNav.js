@@ -358,6 +358,29 @@ export const APP_MENU = [
       },
     ],
   },
+  {
+    // Protótipo: área RH (R0 Painel · Registos · Pedidos de Pagamento · Salários).
+    // RH-0: só aponta para ecrãs que já existem; os outros entram nas fases RH-1…RH-5.
+    type: "group",
+    label: "Recursos Humanos",
+    icon: "badge",
+    navPerm: "navlinks:nav_rh",
+    children: [
+      {
+        label: "Registos",
+        icon: "folder_shared",
+        children: [{ label: "Funcionários", icon: "badge", href: "/rh/funcionarios", perm: "rh:view&cadastros:view" }],
+      },
+      {
+        label: "Pedidos de Pagamento",
+        icon: "payments",
+        children: [
+          { label: "Pedidos de Pagamento do RH", icon: "request_quote", href: "/Financeiro/centro-pagamentos?area=rh", perm: "rh:view&pedidosExtras:view" },
+          { label: "Todos os Pedidos de Pagamento", icon: "list_alt", href: "/Financeiro/centro-pagamentos", perm: "rh:view&pedidosExtras:view" },
+        ],
+      },
+    ],
+  },
 ];
 
 /**
