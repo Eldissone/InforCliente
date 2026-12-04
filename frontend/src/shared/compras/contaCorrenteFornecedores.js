@@ -6,7 +6,8 @@
  *    faturas em aberto, registo/remoção de notas e saldos iniciais, e «⤓ Extrato PDF» para enviar ao fornecedor (v631).
  */
 
-import { apiRequest } from "../../services/api.js";
+import { apiRequest, getAssetUrl } from "../../services/api.js";
+import "../fileViewer.js";
 import { openModal, toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmt, fmtData, kpis, vazio, erro, moedaSeg, root, norm, chip, pesquisa, ligar } from "./ui.js";
@@ -401,7 +402,11 @@ function extrato() {
         return `<tr${l.orderId ? ` class="fx2-k-row" data-ccorder="${esc(l.orderId)}" title="Clique para abrir no Centro de Pagamentos"` : ""}>
           <td>${fmtData(l.data)}</td>
           <td><span class="fcal-pill fcal-pill--${tc}">${esc(tl)}</span></td>
-          <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.doc || "")}"><b>${esc(l.doc || "—")}</b></td>
+          <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.doc || "")}">${
+            l.comp?.url
+              ? `<a href="${esc(getAssetUrl(l.comp.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(l.comp.nome || "Comprovativo")}" title="Abrir o comprovativo deste pagamento">📎 <b>${esc(l.doc || "Comprovativo")}</b></a>`
+              : `<b>${esc(l.doc || "—")}</b>`
+          }</td>
           <td class="fx2-mut">${esc(l.pedido || "")}</td>
           <td class="fx2-mut">${esc(l.obra || "")}</td>
           <td>${esc(l.desc || "")}</td>
@@ -497,7 +502,7 @@ export async function render() {
       return;
     }
     const ord = e.target.closest("[data-ccorder]");
-    if (ord && !e.target.closest("button")) {
+    if (ord && !e.target.closest("button,a")) {
       window.location.href = "/Financeiro/centro-pagamentos";
       return;
     }

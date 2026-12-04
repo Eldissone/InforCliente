@@ -197,7 +197,7 @@ comprasStockRoutes.get(
           dueDate: true,
           items: true,
           project: { select: { code: true, name: true } },
-          requisition: { select: { quotedValue: true, attachments: { select: { fileName: true } } } },
+          requisition: { select: { quotedValue: true, attachments: { select: { fileName: true, url: true } } } },
           paymentPlan: { select: { installments: { select: { id: true, amount: true, paidAt: true, status: true, notes: true } } } },
         },
       }),

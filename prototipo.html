@@ -6317,7 +6317,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const b=
   case"distpadd":D.partes=D.partes||[];D.partes.push({socioId:"",pct:""});return H();
   case"distpdel":D.partes.splice(+x,1);return H();
   case"distdel":if(!await uiConfirm("Eliminar esta distribuição?"))return;await fxDel("dist",x);return fxClose();
-  case"socok":{const L=concMovs();if(L.length!==1)return;const id=(FXD.o||{}).socio,stp=(FXD.o||{}).socTipo;if(!id){toast("Escolha o sócio.");return}if(!stp){toast("Escolha o tipo (lucro, IAC ou adiantamento).");return}L[0].socTipo=stp;const cs=((FXD.o||{}).comps||[]).filter(a=>a&&a.url);if(!cs.length){toast("Anexe o comprovativo de pagamento ao sócio (obrigatório).");return}L[0].comps=[...(L[0].comps||[]),...cs];await socSet(L[0],id);fxClose();toast("Pagamento ao sócio conciliado.");return render(true)}
+  case"socok":{const L=concMovs();if(L.length!==1)return;const id=(FXD.o||{}).socio,stp=(FXD.o||{}).socTipo;if(!id){toast("Escolha o sócio.");return}if(!stp){toast("Escolha o tipo (lucro, IAC ou adiantamento).");return}L[0].socTipo=stp;const cs=((FXD.o||{}).comps||[]).filter(a=>a&&a.url);if(!cs.length&&!(window.ccMovIsCC&&ccMovIsCC(L[0]))){toast("Anexe o comprovativo de pagamento ao sócio (obrigatório).");return}L[0].comps=[...(L[0].comps||[]),...cs];await socSet(L[0],id);fxClose();toast("Pagamento ao sócio conciliado.");return render(true)}
   case"frmulti":{D.multiViat=x==="1"?"1":"";if(D.multiViat&&D.viatId)(D.itens||[]).forEach(it=>{if(!it.viatId)it.viatId=D.viatId});if(!D.multiViat){const f=(D.itens||[]).find(it=>it.viatId);if(f){D.viatId=f.viatId;const v=(FX.frota||[]).find(q=>q.id===f.viatId);D.viat=v?v.matricula:""}}return H()}
   case"parceq":parcEq(D,D.nParc||(D.parcs||[]).length||2);return H();
   case"alocnew":return fxOpen("aloc",alocForm(null));
@@ -6436,7 +6436,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const b=
   case"empplano":FXF._empOpen=FXF._empOpen===x?"":x;return render(true);
   case"empta":D.taxas=[...(D.taxas||[]),{n:"",taxa:""}];return H();
   case"emptd":(D.taxas||[]).splice(N(x),1);return H();
-  case"empok":{const L=concMovs();if(L.length!==1)return;const m=L[0],o=FXD.o||{},e=FX.emp.find(q=>q.id===o.empId),k=N(o.empN);if(!e||!k){toast("Escolha o financiamento e a prestação.");return}const cs=(o.comps||[]).filter(a=>a&&a.url);if(!cs.length){toast("Anexe o comprovativo do débito do banco (obrigatório).");return}
+  case"empok":{const L=concMovs();if(L.length!==1)return;const m=L[0],o=FXD.o||{},e=FX.emp.find(q=>q.id===o.empId),k=N(o.empN);if(!e||!k){toast("Escolha o financiamento e a prestação.");return}const cs=(o.comps||[]).filter(a=>a&&a.url);if(!cs.length&&!(window.ccMovIsCC&&ccMovIsCC(m))){toast("Anexe o comprovativo do débito do banco (obrigatório).");return}
     const p=o.empP||"tot";m.comps=[...(m.comps||[]),...cs];m.lig={k:"emp",id:e.id,n:k,p,valor:Math.abs(N(m.valor)),t:(p==="selo"?"IMPOSTO DE SELO S/ JUROS":p==="jur"?"JUROS":p==="cap"?"CGM":"CGM+JUROS")+" · Prestação "+k+" — "+nomeBanco(e.entidade)+(e.contrato?" "+e.contrato:""),por:meNome(),em:isoToday()};await fxPut("mov",m);const tx=p==="selo"?null:await empTaxaAprende(e,k,p,Math.abs(N(m.valor)));fxClose();toast((p==="selo"?"Imposto de selo da prestação ":"Prestação ")+k+" conciliad"+(p==="selo"?"o.":"a.")+(tx!=null?" Taxa aplicada pelo banco: "+fmtN(tx,3).replace(/0+$/,"").replace(/,$/,"")+"% — o plano foi atualizado a partir desta prestação.":""));return render(true)}
   case"emprp":{const q=FX.emp.find(w=>w.id===x);if(!q)return;const p=empPlano(q).find(w=>w.d>=isoToday());if(!p)return;const r=rpNew("GERAL");r.cc="CC-FINANC";r.forn=q.entidade||"";r.moeda=q.moeda||"AOA";r.itens=[{cod:"",desc:`Prestação n.º ${p.k} — ${q.tipo} ${q.contrato||""} (juros ${fmtN(p.juro,2)} + capital ${fmtN(p.amort,2)})`,un:"UN",obs:"",q:1,pu:roundTo(p.prest,2),iva:0,rf:0,dc:0}];r.venc=p.d;r.obs="Débito / transferência da prestação do financiamento.";return fxOpen("rpf",r)}
   case"retmes":FXF.fret.mes=x;return render(true);
@@ -8424,7 +8424,13 @@ async function anxVer(url,nome){let w=document.getElementById("anxv");if(w)w.rem
   w.innerHTML=`<div class="uiask-b" style="max-width:min(980px,96vw);width:96vw;height:92vh;display:flex;flex-direction:column;padding:12px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nome||"Anexo")}</b><button type="button" class="btn" data-av="dl">⬇ Descarregar</button><button type="button" class="btn" data-av="x">Fechar</button></div><div id="anxvb" style="flex:1;overflow:auto;background:#e9edf1;border-radius:8px;padding:10px;text-align:center"><p class="muted">A carregar o anexo…</p></div></div>`;
   document.body.appendChild(w);const body=w.querySelector("#anxvb");let blob=null;
   w.addEventListener("click",async e=>{if(e.target===w){w.remove();return}const b=e.target.closest("[data-av]");if(!b)return;if(b.dataset.av==="x"){w.remove();return}
-    if(b.dataset.av==="dl"){if(!blob)return;try{if(DL)await DL.save({filename:(nome||"anexo").replace(/[\\/:*?"<>|]/g,"-"),data:blob});else toast("Transferência indisponível nesta vista.")}catch(er){toast("Transferência cancelada.")}}});
+    if(b.dataset.av==="dl"){if(!blob)return toast("O anexo ainda está a carregar — tente daqui a um segundo.");let fn=String(nome||"anexo").split(" · ").pop().replace(/[\\/:*?"<>|]/g,"-").trim()||"anexo";const ext={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[blob.type]||"";if(ext&&!/\.[a-z0-9]{2,5}$/i.test(fn))fn+="."+ext;
+      let data=blob;const OK=/\.(gif|png|jpe?g|webp|mp4|webm|txt|json|md|docx|pptx|epub|csv|ttf|html|svg|pdf|xlsx|zip)$/i;
+      if(!OK.test(fn)){try{if(typeof ensureLib==="function")await ensureLib("xlsx");
+          if(/\.(xls|xlsm|xlsb|ods)$/i.test(fn)&&window.XLSX){const wb=XLSX.read(await blob.arrayBuffer(),{type:"array",cellStyles:true,cellDates:true});data=new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array",cellStyles:true})]);fn=fn.replace(/\.[a-z0-9]+$/i,"")+".xlsx";toast("Ficheiro convertido para .xlsx para poder ser descarregado.")}
+          else if(window.XLSX&&XLSX.CFB){const z=XLSX.CFB.utils.cfb_new();XLSX.CFB.utils.cfb_add(z,fn,new Uint8Array(await blob.arrayBuffer()));data=new Blob([XLSX.CFB.write(z,{type:"array",fileType:"zip"})]);fn=fn.replace(/\.[a-z0-9]+$/i,"")+".zip";toast("Ficheiro posto num .zip para poder ser descarregado.")}}catch(er){console.warn("conv",er)}}
+      try{if(DL){await DL.save({filename:fn,data});return}}catch(er){const c=String(er&&(er.code||er.message)||"");if(/declin|cancel|denied/i.test(c))return toast("Transferência cancelada.");if(/rate_limited/.test(c))return toast("Já há uma transferência a decorrer — tente daqui a uns segundos.");if(/rejected_extension|extension_not_enabled/.test(c))return toast("Este tipo de ficheiro não pode ser descarregado aqui.");console.warn("dl",er)}
+      try{const u=URL.createObjectURL(data),x=document.createElement("a");x.href=u;x.download=fn;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}catch(er){toast("Não foi possível descarregar nesta vista.")}}});
   try{blob=await (await fetch(url)).blob();if(!blob||!blob.size)throw new Error("o anexo está vazio");
     const ty=blob.type||"",isPdf=/pdf/i.test(ty)||/\.pdf$/i.test(nome||"");
     if(/^image\//.test(ty)){const u=URL.createObjectURL(blob);body.innerHTML=`<img src="${u}" style="max-width:100%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15)">`;return}
@@ -8985,7 +8991,7 @@ function rpTT(r){if(!r)return"";return r.movTipo||(r.tipo==="PESSOAL"?((r.pes||{
 let XS_ALL=[];
 xsList=(function(X0){return function(){const L=X0(),mv=new Map();FX.mov.forEach(m=>(m.comps||[]).forEach(a=>a&&a.url&&!mv.has(a.url)&&mv.set(a.url,m)));
   L.forEach(d=>{if(d.tt)return;const m=mv.get(d.a.url);let t=m&&m.tipo&&!(m.tipo==="PF"&&d.rp)?m.tipo:"";if(!t&&d.rp)t=rpTT(FX.rp.find(q=>q.id===d.rp));if(!t&&m&&m.lig&&m.lig.k==="fisc")t="PE";if(!t&&d.terc==="AGT")t="PE";if(!t&&/^TRF INT/.test(d.ref||""))t="TRF INT";d.tt=t||"—"});
-  XS_ALL=L;return XSF.tt?L.filter(d=>d.tt===XSF.tt):L}})(xsList);
+  XS_ALL=window.__xsEnrich?__xsEnrich(L):L;return XSF.tt?XS_ALL.filter(d=>d.tt===XSF.tt):XS_ALL}})(xsList);
 V.fxs=(function(V0){return function(){if(FXF.fxsTab==="falta")return V0();let h=V0();const C={};XS_ALL.forEach(d=>{C[d.tt]=(C[d.tt]||0)+1});const K=Object.keys(C).sort((a,b)=>C[b]-C[a]);
   const sel=` <span class="small muted" style="margin-left:14px">Tipo de transação:</span> <select class="in" data-xstt="1" style="width:auto"><option value="">Todas (${XS_ALL.length})</option>${K.map(k=>`<option value="${esc(k)}"${XSF.tt===k?" selected":""}>${esc(k==="—"?"Sem tipo":k+" — "+movTLbl(k))} (${C[k]})</option>`).join("")}</select>`;
   return h.replace(/(<div class="fxflt"><span class="small muted">Tipo de documento:<\/span> <span class="empseg">[\s\S]*?<\/span>)(<\/div>)/,"$1"+sel+"$2")}})(V.fxs);
@@ -11951,7 +11957,7 @@ function xsContas(L){const urlC=new Map();
   FX.mov.forEach(m=>(m.comps||[]).forEach(a=>{if(a&&a.url&&m.contaId&&!urlC.has(a.url))urlC.set(a.url,m.contaId)}));
   FX.fisc.forEach(f=>{const c=f.pago&&f.pago.contaId;if(c&&f.comp&&f.comp.url&&!urlC.has(f.comp.url))urlC.set(f.comp.url,c)});
   L.forEach(d=>{d.conta=urlC.get(d.a.url)||""})}
-xsList=(function(X0){return function(){const L=X0();try{xsContas(L);XS_ALL2=L.slice();const q=fxNorm(XSF.q||"");return L.filter(d=>(!XSF.conta||(XSF.conta==="__sem"?!d.conta:d.conta===XSF.conta))&&(!q||fxNorm([d.ref,d.terc,d.tipo,d.tt,d.a&&d.a.nome,fmtN(d.valor,2),d.data,d.xs&&d.xs.motivo].join(" ")).includes(q))&&(XSF.est!=="nao"||(d.xs&&d.xs.nao)))}catch(e){console.warn(e);return L}}})(xsList);
+xsList=(function(X0){return function(){let L=X0();try{if(window.__xsEnrich)L=__xsEnrich(L);xsContas(L);XS_ALL2=L.slice();const q=fxNorm(XSF.q||"");return L.filter(d=>(!XSF.conta||(XSF.conta==="__sem"?!d.conta:d.conta===XSF.conta))&&(!q||fxNorm([d.ref,d.terc,d.tipo,d.tt,d.a&&d.a.nome,fmtN(d.valor,2),d.data,d.xs&&d.xs.motivo].join(" ")).includes(q))&&(XSF.est!=="nao"||(d.xs&&d.xs.nao)))}catch(e){console.warn(e);return L}}})(xsList);
 let XS_ALL2=[];
 const ctNome=id=>{const c=FX.banco.find(b=>b.id===id);return c?contaCod(c):"—"};
 function tabsBar(cur){let nf=0;try{nf=docFaltaRows().length}catch(e){}const B=(k,l,act)=>`<button type="button" class="btn sm${cur===k?" pri":""}" data-xstab="${k}">${l}</button>`;
@@ -12535,7 +12541,7 @@ const ISENTO=["TRF INT","COM","IVA","JUROS","DESP","CGM","ENC","SI","IS"];
 const compsO=o=>[...(o.comp&&o.comp.url?[o.comp]:[]),...(o.comps||[]).filter(a=>a&&a.url),...(o.duComps||[]).filter(a=>a&&a.url)];
 const temCp=m=>(m.comps||[]).some(a=>a&&a.url);
 window.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-ccpay],[data-duok],[data-fxo="empok"],[data-fxo="socok"],[data-salped],[data-fmcok]');if(!b||!FXD||FXD.k!=="conc")return;let L=[];try{L=concMovs()}catch(x){}const o=FXD.o||{},cs=compsO(o);
-  const F=L.filter(m=>N(m.valor)<0&&!ISENTO.includes(m.tipo)&&!temCp(m));if(!F.length)return;
+  const F=L.filter(m=>N(m.valor)<0&&!ISENTO.includes(m.tipo)&&!temCp(m)&&!(window.ccMovIsCC&&ccMovIsCC(m)));if(!F.length)return;
   if(!cs.length){e.preventDefault();e.stopImmediatePropagation();cpFaltaAlerta();const st=document.getElementById("fxst");if(st)st.textContent="Anexe o comprovativo de pagamento antes de conciliar.";return}
   F.forEach(m=>{m.comps=[...(m.comps||[]),...cs]})},true);
 fxPut=(function(P0){return function(k,o){try{if(k==="mov"&&o&&Array.isArray(o.comps)){const u=new Set();o.comps=o.comps.filter(a=>{if(!a||!a.url)return false;if(u.has(a.url))return false;u.add(a.url);return true})}}catch(e){}return P0.apply(this,arguments)}})(fxPut);
@@ -12998,7 +13004,7 @@ const later=()=>{clearTimeout(dT);dT=setTimeout(snap,600)};
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#drawerHost"))later()},true);document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#drawerHost"))later()},true);
 fxDraw=(function(F0){return function(){const r=F0.apply(this,arguments);if(FXD)later();return r}})(fxDraw);
 fxClose=(function(F0){return function(){clearTimeout(dT);try{localStorage.removeItem(KEY)}catch(e){}return F0.apply(this,arguments)}})(fxClose);
-setTimeout(()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(!d||!d.k||Date.now()-d.t>24*3600e3)return;if(FXD)return;
+setTimeout(()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(!d||!d.k||Date.now()-d.t>24*3600e3)return;if(FXD)return;if(window.__draftOk&&!window.__draftOk(d))return;
   const nm={rpf:"pedido de pagamento",conc:"conciliação",fisc:"imposto",ppp:"plano de pagamento",imp:"processo de importação",terc:"terceiro",fte:"fatura"}[d.k]||"formulário";
   const b=document.createElement("div");b.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9998;background:#14202b;color:#fff;padding:10px 14px;border-radius:10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:13px";
   b.innerHTML=`<span>Ficou por gravar um(a) <b>${nm}</b> (${new Date(d.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})}). Recuperar?</span><button type="button" class="btn sm pri">Recuperar</button><button type="button" class="btn sm">Descartar</button>`;document.body.appendChild(b);
@@ -13018,7 +13024,7 @@ window.fextPick=function(){const B=(FX.banco||[]).filter(c=>!c.inativo&&!c.arqui
   const rows=B.map(c=>{let sd="";try{sd=fmtN(contaSaldo(c),2)}catch(e){}const n=nc(c);return`<tr class="fxrow" style="cursor:pointer" data-fextc="${esc(c.id)}"><td><b>${esc(contaCod(c))}</b></td><td>${esc(c.nome||"")}</td><td class="small muted">${esc(c.tipo||"")}</td><td class="r">${sd} <span class="small muted">${esc(c.moeda||"AOA")}</span></td><td class="r"${n?' style="color:var(--warn);font-weight:600"':""}>${n?n+" por conciliar":"—"}</td></tr>`}).join("");
   return`<div class="vh"><div><div class="num">T2</div><h2>Conciliação Bancária</h2></div><div class="acts"><button type="button" class="btn" data-fextc="__all">Todas as contas</button></div></div><p class="lead">Escolha a conta bancária.</p><section class="blk" style="padding:0"><div class="tw" style="border:0"><table class="g"><thead><tr><th>Conta</th><th>Nome</th><th>Tipo</th><th class="r">Saldo</th><th class="r">Movimentos</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="muted">Sem contas.</td></tr>'}</tbody></table></div></section>`};
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-fextc]");if(!b)return;e.preventDefault();FXF.fext.conta=b.dataset.fextc;render(true)});
-go=(function(G0){let left;return function(v){try{const prev=typeof VIEW!=="undefined"?VIEW:"";if(prev==="fext"&&v!=="fext")left=FXF.fext.conta;if(v==="fext"&&prev!=="fext"&&FXF.fext&&FXF.fext.conta&&FXF.fext.conta===left)FXF.fext.conta="__all"}catch(e){}return G0.apply(this,arguments)}})(go);
+go=(function(G0){let left;return function(v){try{const prev=typeof VIEW!=="undefined"?VIEW:"";if(prev==="fext"&&v!=="fext")left=FXF.fext.conta;/* v727: mantém a conta ao voltar */0}catch(e){}return G0.apply(this,arguments)}})(go);
 try{const st=document.createElement("style");st.textContent=".fxfatl{grid-template-columns:150px minmax(110px,.8fr) minmax(220px,1.8fr) 140px 140px minmax(120px,auto) 22px!important;align-items:end}.fxfatl .tpk{margin:0}.fxfatl .tpk>label,.fxfatl .tpk{min-width:0}";document.head.appendChild(st)}catch(e){}
 
 </script>
@@ -13837,7 +13843,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
   if(b.dataset.iacsave!=null){e.preventDefault();e.stopPropagation();const m=FX.mov.find(z=>z.id===FXD.o.mid);if(!m)return;const sp=spBuild(FXD.o,Math.abs(N(m.valor)));if(!sp){toast("As percentagens têm de somar 100%.");return}b.disabled=true;await apply(m,sp);fxClose();toast("Repartição do IAC gravada.");return render(true)}
   const o=FXD&&FXD.o;if(!o||o.socTipo!=="IAC")return;e.preventDefault();e.stopPropagation();const L=concMovs();if(L.length!==1)return;
   const sp=spBuild(o,Math.abs(N(L[0].valor)));if(!sp){toast("Indique a parte de cada sócio (tem de somar 100%).");return}
-  const cs=(o.comps||[]).filter(a=>a&&a.url);if(!cs.length){toast("Anexe o comprovativo de pagamento (obrigatório).");return}
+  const cs=(o.comps||[]).filter(a=>a&&a.url);if(!cs.length&&!(window.ccMovIsCC&&ccMovIsCC(L[0]))){toast("Anexe o comprovativo de pagamento (obrigatório).");return}
   L[0].comps=[...(L[0].comps||[]),...cs];b.disabled=true;await apply(L[0],sp);fxClose();toast("IAC conciliado e repartido pelos sócios.");render(true)},true);
 FXDRAW.iacrep=()=>{const o=FXD.o,m=FX.mov.find(z=>z.id===o.mid)||{},tot=Math.abs(N(m.valor));
   return fxHead("IAC — PARTE DE CADA SÓCIO",fmtD(m.data)+" · "+fmtN(tot,2),esc(m.desc||""))+`<section class="fxsec">${spHtml(o,tot)}</section><div class="nvft"><span id="fxst"></span><button type="button" class="btn" data-fxo="close">Cancelar</button><button type="button" class="btn pri" data-iacsave="1">Gravar</button></div>`};
@@ -19718,7 +19724,7 @@ V.fcp=(function(V0){return function(){let h=V0.apply(this,arguments);try{(FX.rp|
  const movOf=r=>(FX.mov||[]).find(m=>m.lig&&m.lig.k==="rp"&&!m.lig.aloc&&N(m.valor)<0&&[m.lig.id,...(m.lig.rps||[]),...(m.lig.multi||[])].includes(r.id));
  const P0=fxPut;fxPut=async function(k,o){const res=await P0.apply(this,arguments);if(busy||k!=="rp"||!o||!o.id)return res;
   try{busy=true;const r=(FX.rp||[]).find(q=>q.id===o.id)||o,m=movOf(r);if(!m)return res;const P=(r.pagamentos||[]);const i=P.map((p,j)=>j).reverse().find(j=>P[j].ref==="débito no extrato"&&P[j].contaId===m.contaId&&P[j].data===m.data);if(i==null)return res;
-   const tot=R2(rpTot(r).tot),pago=R2(rpPago(r)),T=R2(Math.abs(N(m.valor))),just=R2(N(m.assocVal)),rest=R2(T-just);let d=0;
+   const tot=R2(rpTot(r).tot),pago=R2(rpPago(r)),T=R2(Math.abs(N(m.valor))),just=R2(N(m.assocVal)>0?N(m.assocVal):(m.lig&&m.lig.parcial?0:Math.min(T,N(P[i].valor)))),rest=R2(T-just);let d=0;
    if(tot-pago>0.5&&rest>0.5)d=Math.min(R2(tot-pago),rest);else if(pago-tot>0.5)d=-Math.min(R2(pago-tot),R2(N(P[i].valor)));
    if(Math.abs(d)<0.005)return res;const np=P.map((p,j)=>j===i?Object.assign({},p,{valor:R2(N(p.valor)+d)}):p);
    const r2=Object.assign({},r,{pagamentos:np,hist:(r.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Pagamento acertado em "+(d>0?"+":"")+fmtN(d,2)+" (de "+fmtN(N(P[i].valor),2)+" para "+fmtN(R2(N(P[i].valor)+d),2)+") — o valor do pedido foi corrigido; é o mesmo débito no extrato de "+fmtD(m.data)+" ("+fmtN(T,2)+")"}])});
@@ -21551,7 +21557,7 @@ const movOf=d=>d&&d.movId?(FX.mov||[]).find(m=>m.id===d.movId):null;
 const livre=d=>!d.movId||!movOf(d);
 function proxNum(data){const y=String(data||isoToday()).slice(0,4);const n=(FX.dsc||[]).filter(d=>String(d.num||"").startsWith("DSC-"+y+"-")).reduce((m,d)=>Math.max(m,+String(d.num).split("-")[2]||0),0)+1;return"DSC-"+y+"-"+String(n).padStart(4,"0")}
 // ---------- página: separador novo «Registo» + o que já existia («Linhas dos Pedidos»)
-const VD=V.fdsc;V.fdsc=function(){const F=FXF.fdsc2=FXF.fdsc2||{tab:"reg",f:"pend",q:""};const tabs=`<div class="cctab"><button type="button" class="${F.tab==="reg"?"on":""}" data-dsctab="reg">📝 Registo de Despesas</button><button type="button" class="${F.tab==="lin"?"on":""}" data-dsctab="lin">📄 Linhas dos Pedidos de Pagamento</button></div>`;
+const VD=V.fdsc;V.fdsc=function(){const F=FXF.fdsc2=FXF.fdsc2||{tab:"reg",f:"todas",q:""};const tabs=`<div class="cctab"><button type="button" class="${F.tab==="reg"?"on":""}" data-dsctab="reg">📝 Registo de Despesas</button><button type="button" class="${F.tab==="lin"?"on":""}" data-dsctab="lin">📄 Linhas dos Pedidos de Pagamento</button></div>`;
   if(F.tab==="lin"){let h=VD.apply(this,arguments);return h.replace(/(<div class="vh">[\s\S]*?<\/div><\/div>)/,"$1"+tabs)}
   const A=(FX.dsc||[]).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))||String(b.num).localeCompare(String(a.num))),q=fxNorm(F.q||"");
   const L=A.filter(d=>(F.f==="todas"||(F.f==="pend"?livre(d):!livre(d)))&&(!q||fxNorm([d.num,d.resp,d.obra,d.obs,(d.L||[]).map(l=>l.desc).join(" ")].join(" ")).includes(q)));
@@ -21702,7 +21708,7 @@ async function guardar(b){const o=FXD.o,st=document.getElementById("fxst");o.L=(
       await fxPut("rp",q)}
     o.total=dtot(o);o.hist=(o.hist||[]).concat([{d:nowI(),por:nomeMe(),t:(old?"Alterada":"Registada")+" — "+NF(o.total)+(nLig?" · "+nLig+" linha(s) ligadas":"")}]);
     const sv=JSON.parse(JSON.stringify(o));sv.L.forEach(l=>delete l._np);await fxPut("dsc",sv);Object.assign(o,sv);
-    if(o.L.some(l=>l.lig==="novo"&&!l.rpId)){toast("Gravada. Falta criar o pedido de pagamento das linhas sem pedido.");FXD.o=JSON.parse(JSON.stringify(sv));return fxDraw()}
+    if(o.L.some(l=>l.lig==="novo"&&!l.rpId)){const LN=o.L.filter(l=>l.lig==="novo"&&!l.rpId),TN=LN.reduce((s,l)=>s+ltot(l),0);FXD.o=JSON.parse(JSON.stringify(sv));fxDraw();b.disabled=false;if(await uiConfirm("Despesa "+o.num+" gravada.\n\nHá "+LN.length+" linha(s) sem pedido de pagamento (total "+NF(TN)+"):\n"+LN.map(l=>"• "+(l.desc||"")+" — "+NF(ltot(l))).join("\n")+"\n\nCriar agora o pedido de pagamento no Centro de Pagamentos, já preenchido com estes dados?"))return novoPedido();toast("Gravada. Falta criar o pedido de pagamento das linhas sem pedido.");return}
     fxClose();toast("Despesa "+o.num+" gravada.");render(true)}catch(err){console.error(err);if(st)st.textContent="Não foi possível gravar: "+(err.message||err)}finally{b.disabled=false}}
 async function soltar(rpId,idx,o){const r=rpById(rpId);if(!r||!r.itens||!r.itens[idx])return;const q=JSON.parse(JSON.stringify(r)),qi=q.itens[idx];if(qi.dscId!==o.id)return;repoe(qi);delete qi.dscId;delete qi.dscNum;delete qi.dscRetif;delete qi.dscReal;if(qi.docT==="SC"&&!qi.dscDec)qi.docT="";q.hist=(q.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Linha «"+(qi.desc||"")+"» deixou de estar ligada à despesa "+o.num}]);await fxPut("rp",q)}
 async function unlinkAll(o){for(const l of o.L||[])if(l.rpId)await soltar(l.rpId,l.itIdx,o)}
@@ -21725,9 +21731,9 @@ function novoPedido(){const o=FXD.o,L=o.L.map((l,i)=>({l,i})).filter(z=>z.l.lig=
 const RS=rpSave;rpSave=async function(){const o=FXD&&FXD.k==="rpf"&&FXD.o,info=o&&o.dscOrig&&!o.id?JSON.parse(JSON.stringify(o.dscOrig)):null,n0=new Set((FX.rp||[]).map(r=>r.id));const res=await RS.apply(this,arguments);
   try{if(info){const r=(FX.rp||[]).find(z=>!n0.has(z.id)&&z.dscOrig&&z.dscOrig.id===info.id);const d=dscById(info.id);if(r&&d){const c=JSON.parse(JSON.stringify(d));info.lin.forEach((li,k)=>{if(c.L[li]){c.L[li].rpId=r.id;c.L[li].itIdx=k}});c.hist=(c.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Pedido de pagamento "+(r.num||"")+" criado para as linhas sem pedido"}]);await fxPut("dsc",c);toast("Despesa "+c.num+" ligada ao pedido "+(r.num||""))}}}catch(e){console.warn("v689 rp",e)}return res};
 // ---------- lista (separador Registo)
-const VD=V.fdsc;V.fdsc=function(){const F=FXF.fdsc2=FXF.fdsc2||{tab:"reg",f:"pend",q:""};if(F.tab==="lin")return VD.apply(this,arguments);
+const VD=V.fdsc;V.fdsc=function(){const F=FXF.fdsc2=FXF.fdsc2||{tab:"reg",f:"todas",q:""};if(F.tab==="lin")return VD.apply(this,arguments);
   const tabs=`<div class="cctab"><button type="button" class="on" data-dsctab="reg">📝 Registo de Despesas</button><button type="button" data-dsctab="lin">📄 Linhas dos Pedidos de Pagamento</button></div>`;
-  const A=(FX.dsc||[]).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))||String(b.num).localeCompare(String(a.num))),q=fxNorm(F.q||"");const ks={pend:d=>dEst(d)!=="ok",ok:d=>dEst(d)==="ok",todas:()=>true};if(!ks[F.f])F.f="pend";
+  const A=(FX.dsc||[]).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))||String(b.num).localeCompare(String(a.num))),q=fxNorm(F.q||"");const ks={pend:d=>dEst(d)!=="ok",ok:d=>dEst(d)==="ok",todas:()=>true};if(!ks[F.f])F.f="todas";
   const L=A.filter(d=>ks[F.f](d)&&(!q||fxNorm([d.num,d.resp,d.obra,d.obs,(d.L||[]).map(l=>l.desc+" "+(l.obs||"")).join(" ")].join(" ")).includes(q)));
   const ch=(k,l)=>{const X=A.filter(ks[k]);return`<button type="button" class="fcpchip${F.f===k?" on":""}${X.length?"":" off"}" data-dscf="${k}"><span>${l}</span><b>${X.length}</b><i>${NF(X.reduce((s,d)=>s+dtot(d),0))}</i></button>`};
   return`<div class="vh"><div><div class="num">P5</div><h2>Despesas sem Comprovante</h2></div><div class="acts"><button type="button" class="btn pri" data-dscnew="1">+ Nova Despesa sem Comprovante</button></div></div>${tabs}
@@ -21838,7 +21844,7 @@ const D0=FXDRAW.rpmov;FXDRAW.rpmov=function(){try{if(FXD&&FXD.o)norm(FXD.o)}catc
      return`<tr${a}>${pre}<td class="r">${pv}<div class="small" style="white-space:nowrap" title="Custo real pela despesa sem comprovante ${esc(it.dscNum||"")}"><span class="fxdoc dsc">DSC</span> real <b>${fmtN(real,2)}</b></div></td><td class="r">${us}</td><td class="r"><b>${fmtN(f,2)}</b></td>${post}`});
   }catch(e){console.warn("v694 draw",e)}return h};
 // ---- conciliação do cartão (vários movimentos → pagamentos do fundo de maneio): o «Valor que saiu do banco» vem com o custo real da despesa sem comprovante e o documento fica «DSC»
-const realDe=q=>{try{let it=(q&&q.itens||[])[0];if(it&&it.dscReal)return{v:R2(it.dscReal.v),num:it.dscNum||it.dscReal.dsc||""};if(q&&q.fmOrig){const p=FX.rp.find(z=>z.id===q.fmOrig.rp),pi=p&&(p.itens||[])[q.fmOrig.i];if(pi&&pi.dscReal)return{v:R2(pi.dscReal.v),num:pi.dscNum||pi.dscReal.dsc||""}}}catch(e){}return null};
+const realDe=q=>{try{let it=(q&&q.itens||[])[0];if(it&&it.dscReal)return{v:R2(it.dscReal.v),num:it.dscNum||it.dscReal.dsc||""};if(it&&it.docT==="SC"&&it.dscNum&&q.fmOrig)return{v:R2(rpTot(q).tot),num:it.dscNum};if(q&&q.fmOrig){const p=FX.rp.find(z=>z.id===q.fmOrig.rp),pi=p&&(p.itens||[])[q.fmOrig.i];if(pi&&pi.dscReal)return{v:R2(pi.dscReal.v),num:pi.dscNum||pi.dscReal.dsc||""}}}catch(e){}return null};
 function normC(){let ch=false;try{const F=FXD&&FXD.k==="conc"&&FXD.o&&FXD.o.fmc;if(!F)return false;(F.L||[]).forEach(l=>{if(!l||!l.rp||l._dsc)return;const q=FX.rp.find(z=>z.id===l.rp),d=realDe(q);l._dsc=1;if(!d)return;let lig=0;try{lig=fmFilhoLig(q)}catch(e){}
    l.valor=R2(Math.max(0,d.v-lig))||d.v;l.tipo="DSC";l.num="";l.a=null;l.dscNum=d.num;if(!l.just)l.just="Custo real registado na despesa sem comprovante "+d.num;ch=true})}catch(e){console.warn("v694 conc",e)}return ch}
 const C0=FXDRAW.conc;FXDRAW.conc=function(){normC();let h=C0.apply(this,arguments);try{const F=FXD.o&&FXD.o.fmc;if(!F)return h;(F.L||[]).forEach((l,i)=>{if(!l||!l.dscNum||l.tipo!=="DSC")return;
@@ -21880,6 +21886,709 @@ try{const RA=reglAdd;reglAdd=async function(k,v){return RA.call(this,k,UPK.inclu
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.dataset||!FXD||!FXD.o)return;const f=t.dataset.fx||"";
   const ok=(FXD.k==="regl"&&UPK.includes(FXD.o.k)&&(/^ed\.\d+$/.test(f)||f==="novo"))||(FXD.k==="terc"&&/^_novoSet(Forn|Cli)$/.test(f));if(!ok)return;
   const p=t.selectionStart,u=t.value.toUpperCase();if(u!==t.value){t.value=u;try{t.setSelectionRange(p,p)}catch(x){}}},true);
+})();
+</script>
+<script>
+/* ===================== v700: cores distintas por estado em todo o sistema (Por aprovar ≠ Por pagar …); nota de liquidação dos impostos acessível no Centro de Pagamentos ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 700"}catch(e){}
+const MAP=[[/^(por aprovar|pendente( de aprovação)?|aguarda aprovação|a aprovar|submetid[ao])$/,"apr"],[/^(↻ )?reaprova/,"reap"],[/^(por pagar|em aberto|a pagar|aprovad[ao]|por receber|previsto)$/,"pag"],[/^(pag[oa]|recebid[oa]s?|liquidad[ao]|conciliad[ao]|fechad[ao]|regularizad[ao])$/,"ok"],[/^(pag[oa]|recebid[oa]s?) em parte$|^parcial/,"parc"],[/^atrasad[oa]s?$|^vencid[oa]/,"atr"],[/^rejeitad[oa]$|^anulad[ao]$|^recusad[ao]$/,"rej"],[/^em trânsito/,"tra"],[/^em pausa$/,"pau"],[/^em cotação$/,"cot"]];
+const cls=t=>{t=String(t||"").trim().toLowerCase();if(!t||t.length>40)return"";for(const[re,c]of MAP)if(re.test(t))return c;return""};
+const ALL=MAP.map(m=>"st-"+m[1]);
+function pinta(root){(root||document).querySelectorAll(".pill").forEach(p=>{const t=p.textContent;if(p.dataset.stt===t)return;p.dataset.stt=t;ALL.forEach(c=>p.classList.remove(c));const c=cls(t);if(c)p.classList.add("st-"+c)})}
+let q=0;const mo=new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;try{pinta()}catch(e){}})});mo.observe(document.body,{childList:true,subtree:true,characterData:true});setTimeout(pinta,500);
+const st=document.createElement("style");st.textContent=
+ '.pill.st-apr{background:#fff0d4!important;color:#8a4b00!important;border:1px solid #f2c97a!important}'
++'.pill.st-reap{background:#e9e2ff!important;color:#5a3fb5!important;border:1px solid #cfc2f5!important}'
++'.pill.st-pag{background:#e1ecff!important;color:#1b4f9c!important;border:1px solid #b5cdf3!important}'
++'.pill.st-ok{background:#dff3e6!important;color:#16653a!important;border:1px solid #a9dcbb!important}'
++'.pill.st-parc{background:#eef6d6!important;color:#4f6a10!important;border:1px solid #cfe39a!important}'
++'.pill.st-atr{background:#fde3e3!important;color:#a11d1d!important;border:1px solid #f2b0b0!important}'
++'.pill.st-rej{background:#ececec!important;color:#4a4a4a!important;border:1px solid #c9c9c9!important;text-decoration:line-through;text-decoration-color:#999}'
++'.pill.st-tra{background:#dcf4f1!important;color:#0d6b5f!important;border:1px solid #9fd9d0!important}'
++'.pill.st-pau{background:#f3f1ec!important;color:#6b6457!important;border:1px dashed #c8c0ae!important}'
++'.pill.st-cot{background:#f6ece2!important;color:#7a4d22!important;border:1px solid #e0c4a6!important}';
+document.head.appendChild(st);
+// ---- impostos: nota de liquidação (documento) acessível no Centro de Pagamentos
+const nlDoc=r=>{try{const d=(r.docs||{}).nota;if(d&&d.url)return d;const f=fiscDeRp(r);const a=f&&(f.nota||f.nlDoc||f.anexo);return a&&a.url?a:null}catch(e){return null}};
+try{const DP=rpDestPop;rpDestPop=function(r,b){const h=DP.apply(this,arguments);try{if(r&&r.tipo==="IMPOSTOS"){const a=nlDoc(r);const pop=document.getElementById("fxpop");if(a&&pop&&!pop.querySelector("[data-nlv]")){const x=document.createElement("div");x.className="fxibr";x.dataset.nlv="1";x.innerHTML=`<span>Documento</span><b>${anexoLink(a)}</b>`;const bt=pop.querySelector("button");pop.insertBefore(x,bt||null)}}}catch(e){}return h}}catch(e){}
+const VP=V.fcp;V.fcp=function(){let h=VP.apply(this,arguments);try{(FX.rp||[]).forEach(r=>{if(r.tipo!=="IMPOSTOS")return;const a=nlDoc(r);if(!a)return;const id=r.id.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   h=h.replace(new RegExp('(<tr class="fxm fcprow(?: open)?(?: [a-z]+)?" data-rpopen="'+id+'">(?:(?!</tr>)[\\s\\S])*?)<span class="muted small" title="Não se aplica a Impostos">—</span>'),(m,a1)=>a1+`<span title="Nota de liquidação">${anexoLink(Object.assign({},a,{nome:"NL"}))}</span>`)})}catch(e){console.warn("v700 nl",e)}return h};
+})();
+</script>
+<script>
+/* ===================== v701: pedido de Frota — «+ Várias viaturas / equipamentos (repartir em % ou valor)» também aparece quando já há uma viatura escolhida (ao editar ou depois de escolher) ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 701"}catch(e){}
+const F=frRpCampos;frRpCampos=function(r){let h=F.apply(this,arguments);try{if(r&&r.tipo==="FROTA"&&!r.rateio&&!(r.segIds||[]).length&&!/data-rtx="on"/.test(h)){
+  const lk='<small class="muted" style="display:block;margin-top:2px"><span class="small"><button type="button" class="lnk small" data-rtx="on"><b>+ Várias viaturas / equipamentos</b> (repartir em % ou valor)</button> · <button type="button" class="lnk small" data-fxo="frmulti|1">por item</button></span></small>';
+  h=h.replace(/(<label class="w1"><span>Viatura \/ equipamento[\s\S]*?)(<\/label>)/,(m,a,b)=>a+lk+b)}}catch(e){}return h};
+})();
+</script>
+<script>
+/* ===================== v702: RH — o comprovativo de pagamento (salários, subcontratados, adiantamentos, IRT, INSS…) vê-se na lista de pedidos do RH ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 704"}catch(e){}
+const comps=r=>{const L=[],add=a=>{if(a&&a.url&&!L.some(x=>x.url===a.url))L.push(a)};(r.pagamentos||[]).forEach(p=>{add(p.comp);(p.comps||[]).forEach(add)});add((r.docs||{}).comprovativo);try{(FX.mov||[]).filter(m=>m.lig&&(m.rpId===r.id||(m.rpIds||[]).includes(r.id))).forEach(m=>(m.comps||[]).forEach(add))}catch(e){}return L};
+const cel=r=>{const L=comps(r);if(!L.length)return`<td class="c"><span class="muted small" title="${(r.pagamentos||[]).length?"Pago, mas o comprovativo ainda não foi anexado":"Ainda não pago"}">—</span></td>`;
+  return`<td class="rhcp"><span title="${esc(L[0].nome||"Comprovativo")}"><a href="${esc(L[0].url)}" target="_blank" rel="noopener" title="${esc(L[0].nome||"Comprovativo")}">📎 Comprovativo</a></span>${L.length>1?` <span class="small muted" title="${L.length} comprovativos — abra o pedido para ver todos">+${L.length-1}</span>`:""}</td>`};
+function addCol(h){try{if(!/data-fxo="rpd\|/.test(h))return h;let done=false;
+  h=h.replace(/(<th[^>]*>Estado<\/th>)(\s*<\/tr>\s*<\/thead>)/,(m,a,b)=>{done=true;return a+'<th class="c" style="width:120px">Comprovativo</th>'+b});if(!done)return h;
+  h=h.replace(/<colgroup>([\s\S]*?)<\/colgroup>/,(m,a)=>"<colgroup>"+a+'<col style="width:120px"></colgroup>');
+  h=h.replace(/(<tr[^>]*data-fxo="rpd\|([^"]+)"[^>]*>)([\s\S]*?)(<\/tr>)/g,(m,a,id,body,c)=>{const r=(FX.rp||[]).find(z=>z.id===id);return a+body+(r?cel(r):"<td></td>")+c})}catch(e){console.warn("v702",e)}return h}
+["frhp","opag"].forEach(k=>{const F=V[k];if(!F)return;V[k]=function(){const h=F.apply(this,arguments);try{if(typeof AREA!=="undefined"&&AREA==="rh")return addCol(h)}catch(e){}return h}});
+const st=document.createElement("style");st.textContent='td.rhcp{white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}td.rhcp a{font-size:12px}';document.head.appendChild(st);
+})();
+</script>
+<script>
+/* ===================== v705: pedido criado a partir da despesa sem comprovante fica logo «Pago» (sem aprovação, pago pelo fundo de maneio); colunas «Ligada CP» e «Conciliação» nas despesas; formulários longos com botões sempre visíveis ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 706"}catch(e){}
+const NF=v=>fmtN(v,2),R2=x=>Math.round(N(x)*100)/100,nowI=()=>new Date().toISOString(),nomeMe=()=>{try{return meNome()}catch(e){return(LOGIN&&LOGIN.nome)||"Sistema"}};
+const rpById=id=>(FX.rp||[]).find(r=>r.id===id),dscById=id=>(FX.dsc||[]).find(d=>d.id===id);
+// conta do fundo de maneio: a dos pedidos ligados na mesma despesa, senão a última transferência de fundo de maneio da obra / do responsável
+function contaFMDe(d,r){try{for(const l of d&&d.L||[]){const q=l.rpId&&rpById(l.rpId);if(q&&q.contaFM&&q.id!==(r&&r.id))return q.contaFM}
+  const F=(FX.rp||[]).filter(q=>q.contaFM&&!q.fmCompra&&q.estado!=="Rejeitado").sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const a=F.find(q=>d&&d.obra&&q.obraCod===d.obra)||F.find(q=>d&&d.resp&&fxNorm(q.requerente||"")===fxNorm(d.resp))||F[0];return a?a.contaFM:""}catch(e){return""}}
+const precisa=r=>r&&r.dscOrig&&!r.fmOrig&&r.estado!=="Rejeitado"&&!(r.pagamentos||[]).length&&!r.dscPago;
+async function marcaPago(r){if(!precisa(r))return false;const d=dscById(r.dscOrig.id)||{};const q=JSON.parse(JSON.stringify(r)),tot=R2(rpTot(q).tot),dt=d.data||q.data||isoToday();
+  const ap={estado:"Aprovado",aprov:{por:nomeMe(),data:isoToday(),auto:"despesa sem comprovante"},cond:"PRONTO",cotSel:"N",requerCot:"",venc:dt,dscPago:true};
+  if(q.modo==="FM"&&!q.fmCompra){ // pedido de fundo de maneio: paga-se com o saldo que já estava no cartão (sem nova transferência) — os pagamentos a fornecedor são criados como pagos e conciliam-se com as saídas do cartão
+    if(!q.contaFM)q.contaFM=contaFMDe(d,r);Object.assign(q,ap,{fmSaldo:tot});const cb=(FX.banco||[]).find(b=>b.id===q.contaFM);
+    q.hist=(q.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Aprovação dispensada e pago com o saldo do cartão"+(cb?" "+(cb.sigla||cb.nome||""):"")+": criado a partir da despesa sem comprovante "+(r.dscOrig.num||"")+" (despesa já paga pelo fundo de maneio). Os pagamentos ficam por conciliar com as saídas do cartão."}]);
+    await fxPut("rp",q);return true}
+  const conta=contaFMDe(d,r);Object.assign(q,ap);const cb=conta&&(FX.banco||[]).find(b=>b.id===conta);
+  q.pagamentos=[{data:dt,valor:tot,contaId:conta||"",ref:"DSC "+(r.dscOrig.num||""),comp:d.anexo&&d.anexo.url?d.anexo:null,comps:[],por:nomeMe(),fmAuto:true,dsc:r.dscOrig.num||""}];
+  q.hist=(q.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Aprovação dispensada e pago: criado a partir da despesa sem comprovante "+(r.dscOrig.num||"")+" (despesa já paga pelo fundo de maneio"+(cb?" — "+(cb.sigla||cb.nome||""):"")+"). Fica por conciliar com a saída do cartão."}]);
+  await fxPut("rp",q);return true}
+window.dscMarcaPago=marcaPago;
+// depois de gravar o pedido criado a partir da despesa
+const RS=rpSave;rpSave=async function(){const o=FXD&&FXD.k==="rpf"&&FXD.o,info=o&&o.dscOrig&&!o.id?o.dscOrig.id:null,n0=new Set((FX.rp||[]).map(r=>r.id));const res=await RS.apply(this,arguments);
+  try{if(info){setTimeout(async()=>{const r=(FX.rp||[]).find(z=>!n0.has(z.id)&&z.dscOrig&&z.dscOrig.id===info);if(r&&await marcaPago(r))toast("Pedido "+(r.num||"")+" registado como pago (despesa sem comprovante) — sem aprovação.")},700)}}catch(e){console.warn("v705",e)}return res};
+// os que já existem (ex.: criados antes desta versão)
+let OKV=false;setInterval(async()=>{if(OKV||!LOGIN||!(FX.rp||[]).length||!(FX.dsc||[]).length)return;OKV=true;try{for(const r of (FX.rp||[]).filter(z=>z.dscOrig&&!z.fmOrig&&!z.fmCompra&&z.estado!=="Rejeitado")){const d=dscById(r.dscOrig.id);if(!d)continue;const lin=r.dscOrig.lin||[];let ch=false;const c=JSON.parse(JSON.stringify(d));lin.forEach((li,k)=>{const l=c.L&&c.L[li];if(l&&l.lig==="novo"&&!l.rpId&&(r.itens||[])[k]){l.rpId=r.id;l.itIdx=k;ch=true}});if(ch){c.hist=(c.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Ligada ao pedido de pagamento "+(r.num||"")}]);await fxPut("dsc",c)}}
+  for(const r of (FX.rp||[]).filter(precisa)){const d=dscById(r.dscOrig.id);if(!d)continue;const dono=r.porId?r.porId===LOGIN.id:d.criadoPorId===LOGIN.id;if(dono)await marcaPago(r)}}catch(e){console.warn("v705 sweep",e)}finally{OKV=false}},20000);
+// ---------- estado de ligação ao Centro de Pagamentos e à conciliação
+const movsDe=id=>{try{return rpMovs(id)}catch(e){return[]}};
+function concLinha(l){const r=l.rpId&&rpById(l.rpId);if(!r)return null;let alvo=r;if(l.lig!=="novo"){const it=(r.itens||[])[l.itIdx];if(it&&it.fmRp){alvo=rpById(it.fmRp)||null}else if(r.modo==="FM"&&!r.fmCompra)alvo=null}
+  if(!alvo)return{ok:false};const M=movsDe(alvo.id);return M.length?{ok:true,m:M[0].m||M[0]}:{ok:false}}
+function estCP(d){const L=d.L||[];if(!L.length)return{k:"falta",t:"—"};const sem=L.filter(l=>!l.rpId).length;const R=[...new Set(L.map(l=>l.rpId&&(rpById(l.rpId)||{}).num).filter(Boolean))];return sem?{k:"falta",t:"Falta "+sem+" linha(s)",R}:{k:"ok",t:"✓ Ligada CP",R}}
+function estCon(d){const L=(d.L||[]).filter(l=>l.rpId);if(!L.length)return{k:"na",t:"—"};const C=L.map(concLinha).filter(Boolean),ok=C.filter(c=>c.ok);
+  if(ok.length===C.length&&C.length){const m=ok[0].m||{};const cb=(FX.banco||[]).find(b=>b.id===m.contaId);return{k:"ok",t:"✓ Conciliada",s:[cb&&(cb.sigla||cb.nome),m.data&&fmtD(m.data)].filter(Boolean).join(" · ")}}
+  return ok.length?{k:"parc",t:"Conciliada em parte",s:ok.length+" de "+C.length}:{k:"por",t:"Por conciliar"}}
+window.dscEstCon=estCon;
+const VD=V.fdsc;V.fdsc=function(){let h=VD.apply(this,arguments);try{const F=FXF.fdsc2||{};if(F.tab==="lin"||!/table class="g dsct"/.test(h))return h;
+  h=h.replace('<th>Pedidos</th>','<th>Ligada CP</th>').replace('<th>Situação</th>','<th class="c">Conciliação</th>');
+  h=h.replace(/(<tr data-dscopen="([^"]+)"[\s\S]*?)<td><span class="pill [a-z]+">[^<]*<\/span><\/td>([\s\S]*?<\/tr>)/g,(m,a,id,c)=>{const d=dscById(id);if(!d)return m;const e=estCP(d),k=estCon(d);
+    a=a.replace(/<td class="small tcut" title="([^"]*)">[^<]*<\/td>(\s*<td class="r">)/,(z,ti,nx)=>`<td class="small tcut" title="${esc((e.R||[]).join(", "))}"><span class="pill ${e.k==="ok"?"st-ok":"st-apr"}">${esc(e.t)}</span>${(e.R||[]).length?" "+esc(e.R.join(", ")):""}</td>${nx}`);
+    return a+`<td class="c"><span class="pill ${k.k==="ok"?"st-ok":k.k==="parc"?"st-parc":k.k==="por"?"st-pag":""}">${esc(k.t)}</span>${k.s?`<div class="small muted">${esc(k.s)}</div>`:""}</td>`+c});
+  // filtro rápido «Por Conciliar»
+  const A=(FX.dsc||[]),nP=A.filter(d=>{const k=estCon(d).k;return k==="por"||k==="parc"}).length;
+  h=h.replace(/(<button type="button" class="fcpchip[^"]*" data-dscf="todas">)/,`<button type="button" class="fcpchip${F.f==="conc"?" on":""}${nP?"":" off"}" data-dscf="conc"><span>Por Conciliar</span><b>${nP}</b></button>$1`)}catch(e){console.warn("v705 lista",e)}return h};
+// filtro «conc»: só as que faltam conciliar
+document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-dscf="conc"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();FXF.fdsc2=Object.assign(FXF.fdsc2||{},{f:"conc"});render(true)},true);
+const VD2=V.fdsc;V.fdsc=function(){const F=FXF.fdsc2||{};if(F.f!=="conc")return VD2.apply(this,arguments);const keep=FX.dsc;try{FX.dsc=(keep||[]).filter(d=>{const k=estCon(d).k;return k==="por"||k==="parc"});F.f="todas";let h=VD2.apply(this,arguments);F.f="conc";
+  h=h.replace(/class="fcpchip on"( data-dscf="todas")/,'class="fcpchip"$1').replace(/(<button type="button" class="fcpchip[^"]*)(" data-dscf="conc")/,'$1 on$2');return h}finally{FX.dsc=keep}};
+// ---------- formulários longos: botões (rodapé) sempre visíveis, também em ecrãs pequenos
+const st=document.createElement("style");st.textContent='#fxdw .pan.fxw{max-height:100vh;overflow-y:auto}#fxdw .pan.fxw>.fxfoot{position:sticky;bottom:-14px;z-index:20;background:var(--surface,#fff);margin:0 -14px -14px;padding:10px 14px;border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(0,0,0,.06)}@media(max-height:760px){#fxdw .pan.fxw{padding-top:8px}}';document.head.appendChild(st);
+// ---------- conciliação do cartão: selecionar de uma vez todos os pagamentos de um pedido (ou um a um)
+const C1=FXDRAW.conc;FXDRAW.conc=function(){let h=C1.apply(this,arguments);try{const k='<h3>Saída do Cartão — Pagamentos a Fornecedor</h3>';const i=h.indexOf(k);if(i<0)return h;
+  const ids=[...h.matchAll(/data-fmcsel="([^"]+)"/g)].map(m=>m[1]),F=(FXD.o&&FXD.o.fmc)||{L:[]},G=new Map();
+  ids.forEach(id=>{const q=rpById(id);if(!q||!q.fmOrig)return;const pid=q.fmOrig.rp;if(!G.has(pid))G.set(pid,{num:q.fmOrig.num||(rpById(pid)||{}).num||"",ids:[],v:0});const g=G.get(pid);g.ids.push(id);g.v+=Math.max(0,rpTot(q).tot-(typeof fmFilhoLig==="function"?fmFilhoLig(q):0))});
+  const B=[...G.entries()].filter(([,g])=>g.ids.length>1);if(!B.length)return h;
+  const bar=`<div class="fmcall"><span class="small muted">Selecionar de uma vez:</span>${B.map(([pid,g])=>{const n=g.ids.filter(id=>F.L.some(l=>l.rp===id)).length,all=n===g.ids.length;return`<button type="button" class="btn sm${all?" pri":""}" data-fmcall="${esc(pid)}|${all?0:1}" title="${all?"Desmarcar":"Marcar"} os ${g.ids.length} pagamentos do pedido ${esc(g.num)}">${all?"☑":"☐"} ${esc(g.num)} <span class="small">(${n?n+" de ":""}${g.ids.length} · ${NF(g.v)})</span></button>`}).join("")}</div>`;
+  h=h.slice(0,i+k.length)+bar+h.slice(i+k.length)}catch(e){console.warn("v706 fmcall",e)}return h};
+document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-fmcall]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopImmediatePropagation();const[pid,on]=b.dataset.fmcall.split("|");const F=FXD.o.fmc=FXD.o.fmc||{L:[]};
+  const ids=[...document.querySelectorAll("#fxdw [data-fmcsel]")].map(x=>x.dataset.fmcsel).filter(id=>{const q=rpById(id);return q&&q.fmOrig&&q.fmOrig.rp===pid});
+  if(on==="1"){ids.forEach(id=>{if(F.L.some(l=>l.rp===id))return;const q=rpById(id);const falta=Math.max(0,rpTot(q).tot-(typeof fmFilhoLig==="function"?fmFilhoLig(q):0));const mo=q.multiObra&&(q.obras||[]).length>1;
+    F.L.push({rp:id,valor:R2(falta),tipo:"FT",fecha:true,cc:mo?"__multi":(q.cc||""),rep:mo?q.obras.map(x=>({cc:rpObCC(x.obraId),pct:N(x.pct)})):null})})}
+  else F.L=F.L.filter(l=>!ids.includes(l.rp));
+  fxDraw()},true);
+const st2=document.createElement("style");st2.textContent='.fmcall{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}';document.head.appendChild(st2);
+})();
+</script>
+<script>
+/* ===================== v707: conciliação do cartão em parte — se os pagamentos escolhidos passam o valor das saídas, concilia-se o que saiu e a diferença fica por conciliar numa próxima saída ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 707"}catch(e){}
+const R2=x=>Math.round(N(x)*100)/100,NF=v=>fmtN(v,2);
+let PART=null; // {id:{prev,itens,pags,falta,val}}
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-fmcok2]");if(!b||!FXD||FXD.k!=="conc"||b.dataset.v707)return;
+  const F=(FXD.o.fmc||{L:[]}),L=F.L.filter(l=>l.rp);if(!L.length)return;let LM=[];try{LM=concMovs()}catch(x){return}
+  const v=R2(LM.reduce((s,z)=>s+Math.abs(N(z.valor)),0)),S=R2(L.reduce((s,l)=>s+N(l.valor),0)),D=R2(S-v);if(D<=0.5)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  // tira a diferença das últimas linhas
+  let rest=D;const P=[];for(let k=L.length-1;k>=0&&rest>0.005;k--){const l=L[k],q=FX.rp.find(z=>z.id===l.rp);if(!q)continue;const tira=Math.min(rest,Math.max(0,N(l.valor)-0.01));if(tira<=0)continue;P.push({l,q,tira,novo:R2(N(l.valor)-tira)});rest=R2(rest-tira)}
+  if(rest>0.5)return toast("Não foi possível repartir a diferença.");
+  const txt=P.map(p=>"• "+p.q.num+" — concilia "+NF(p.novo)+", fica por conciliar "+NF(p.tira)).join("\n");
+  if(!await uiConfirm("Os pagamentos escolhidos ("+NF(S)+") são mais do que as saídas do banco ("+NF(v)+").\n\nConciliar agora "+NF(v)+" e deixar "+NF(D)+" por conciliar numa próxima saída do cartão?\n\n"+txt))return;
+  PART={};P.forEach(p=>{const q=p.q,lg=typeof fmFilhoLig==="function"?fmFilhoLig(q):0;PART[q.id]={prev:R2(rpTot(q).tot),itens:JSON.parse(JSON.stringify(q.itens||[])),pags:JSON.parse(JSON.stringify(q.pagamentos||[])),val:p.novo,acum:R2(lg+p.novo),falta:p.tira};
+    p.l.valor=p.novo;if(!String(p.l.just||"").trim())p.l.just="Pago em parte — falta "+NF(p.tira)+" para outra saída do cartão";p.l.fecha=false});
+  b.dataset.v707="1";try{b.click()}finally{delete b.dataset.v707;setTimeout(()=>{PART=null},20000)}},true);
+// durante a gravação: o pagamento em parte não reduz o pedido nem o fecha
+const P0=fxPut;fxPut=function(k,o){try{if(k==="rp"&&PART&&o){const x=o.fmOrig&&PART[o.id];
+   if(x){o.itens=x.itens;o.pagamentos=x.pags;o.fmAberto=true;o.hist=(o.hist||[]).filter(h=>!/^Valor alterado na conciliação/.test(h.t||"")).concat([{d:new Date().toISOString(),por:meNome(),t:"Pago em parte na conciliação: "+NF(x.acum)+" de "+NF(x.prev)+" — falta "+NF(R2(x.prev-x.acum))+" para outra saída do cartão"}])}
+   else (o.itens||[]).forEach(it=>{const y=it&&it.fmRp&&PART[it.fmRp];if(y){it.fmFech=false;it.fmUso=y.acum;it.fmReal=y.prev}})}}catch(e){console.warn("v707",e)}return P0.apply(this,arguments)};
+})();
+</script>
+<script>
+/* ===================== v708: rascunho da conciliação guardado por movimento(s) — se a página recarregar (atualização do sistema, falha de rede, outro separador), ao voltar a abrir a mesma conciliação tudo o que estava escolhido e anexado volta automaticamente ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 708"}catch(e){}
+const PFX="mbt_conc_",TTL=10*24*3600e3;
+const key=()=>{try{if(!FXD||FXD.k!=="conc")return"";const ids=(FXD.ids||[FXD.id]).filter(Boolean).slice().sort();return ids.length?PFX+ids.join("+"):""}catch(e){return""}};
+const temAlgo=o=>!!o&&(((o.fmc&&o.fmc.L)||[]).some(l=>l&&l.rp)||(o.comps||[]).length||Object.values(o.mc||{}).some(a=>(a||[]).length)||o.pick!=null);
+function grava(){try{const k=key();if(!k)return;const o=FXD.o||{};if(!temAlgo(o))return;localStorage.setItem(k,JSON.stringify({o,t:Date.now(),ids:FXD.ids||null,id:FXD.id||null}))}catch(e){console.warn("v708",e)}}
+let T;const depois=()=>{clearTimeout(T);T=setTimeout(grava,400)};
+fxDraw=(function(F0){return function(){const r=F0.apply(this,arguments);if(FXD&&FXD.k==="conc")depois();return r}})(fxDraw);
+["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{if(FXD&&FXD.k==="conc"&&e.target.closest&&e.target.closest("#drawerHost"))depois()},true));
+setInterval(()=>{if(FXD&&FXD.k==="conc")grava()},5000);
+window.addEventListener("beforeunload",()=>{if(FXD&&FXD.k==="conc")grava()});
+// limpar: rascunhos antigos ou cujas saídas já ficaram conciliadas
+function limpa(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(!k||k.indexOf(PFX))continue;let d=null;try{d=JSON.parse(localStorage.getItem(k))}catch(e){}
+  const ids=k.slice(PFX.length).split("+");const feito=(FX.mov||[]).length&&ids.every(id=>{const m=FX.mov.find(z=>z.id===id);return !m||m.lig});if(!d||Date.now()-d.t>TTL||feito)localStorage.removeItem(k)}}catch(e){}}
+setTimeout(limpa,20000);setInterval(limpa,120000);
+// ao abrir a mesma conciliação: recupera automaticamente
+fxOpen=(function(F0){return function(k,o,x){const r=F0.apply(this,arguments);try{if(k==="conc"){const kk=key();const d=kk&&JSON.parse(localStorage.getItem(kk)||"null");
+   if(d&&Date.now()-d.t<TTL&&!temAlgo(FXD.o)&&temAlgo(d.o)){const ms=concMovs();if(ms.length&&ms.every(m=>!m.lig)){FXD.o=Object.assign({},FXD.o,d.o);fxDraw();
+     const n=((d.o.fmc&&d.o.fmc.L)||[]).filter(l=>l&&l.rp).length;toast("Recuperado o que estava preenchido às "+new Date(d.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})+(n?" ("+n+" pedido(s))":"")+" — confirme e grave.")}}}}catch(e){console.warn("v708",e)}return r}})(fxOpen);
+// depois de gravar com sucesso, o rascunho sai
+const FP=fxPut;fxPut=async function(k,o){const r=await FP.apply(this,arguments);try{if(k==="mov"&&o&&o.lig){for(let i=localStorage.length-1;i>=0;i--){const kk=localStorage.key(i);if(kk&&!kk.indexOf(PFX)&&kk.slice(PFX.length).split("+").includes(o.id))localStorage.removeItem(kk)}}}catch(e){}return r};
+})();
+</script>
+<script>
+/* ===================== v709: conciliação do cartão — a saída do banco pode ser maior do que os pedidos: concilia-se o valor dos pedidos e o resto do movimento fica «Parcial · falta X» para conciliar depois (＋ Conciliar o Resto) ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 709"}catch(e){}
+const R2=x=>Math.round(N(x)*100)/100,NF=v=>fmtN(v,2);
+let PM=null; // {movId:{orig}}
+function repoe(){if(!PM)return;try{Object.keys(PM).forEach(id=>{const z=FX.mov.find(q=>q.id===id);if(z&&PM[id]&&!PM[id].feito)z.valor=PM[id].orig})}catch(e){}PM=null}
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-fmcok2]");if(!b||!FXD||FXD.k!=="conc"||b.dataset.v707||b.dataset.v709)return;
+  const F=(FXD.o.fmc||{L:[]}),L=F.L.filter(l=>l.rp);if(!L.length)return;let LM=[];try{LM=concMovs()}catch(x){return}if(!LM.length||LM.some(z=>z.lig))return;
+  const v=R2(LM.reduce((s,z)=>s+Math.abs(N(z.valor)),0)),S=R2(L.reduce((s,l)=>s+N(l.valor),0)),D=R2(v-S);if(D<=0.5||S<=0)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const ult=LM.slice().sort((x,y)=>String(x.data||"").localeCompare(String(y.data||""))||(N(x.ord)-N(y.ord))).slice(-1)[0];
+  const msg=LM.length>1?"As saídas do banco somam "+NF(v)+", mais do que os pedidos escolhidos ("+NF(S)+").\n\nConciliar agora "+NF(S)+"? As saídas ficam conciliadas por inteiro e só a última («"+(ult.desc||"").slice(0,40)+"», "+fmtD(ult.data)+", "+NF(Math.abs(N(ult.valor)))+") fica com "+NF(D)+" por conciliar.":"A saída do banco ("+NF(v)+") é maior do que os pedidos escolhidos ("+NF(S)+").\n\nConciliar agora "+NF(S)+" e deixar "+NF(D)+" do movimento por conciliar?";
+  if(!await uiConfirm(msg+"\n\nO resto concilia-se depois com outro pedido («＋ Conciliar o Resto» no extrato)."))return;
+  // reparte o valor dos pedidos pelas saídas (proporcional) — só durante a gravação; o valor do movimento é reposto antes de gravar
+  // as saídas mais antigas ficam conciliadas por inteiro; a diferença fica só na última saída
+  const OD=LM.slice().sort((x,y)=>String(x.data||"").localeCompare(String(y.data||""))||(N(x.ord)-N(y.ord)));let rest=S;const A={};OD.forEach((z,i)=>{const a=Math.abs(N(z.valor)),p=i===OD.length-1?R2(rest):R2(Math.min(a,rest));A[z.id]=p;rest=R2(rest-p)});
+  const zero=OD.filter(z=>A[z.id]<0.005);if(zero.length){toast("Os pedidos não chegam para todas as saídas: retire "+zero.map(z=>fmtD(z.data)+" "+NF(Math.abs(N(z.valor)))).join(", ")+".");return}
+  PM={};LM.forEach(z=>{const o=N(z.valor);PM[z.id]={orig:o,part:A[z.id]};z.valor=(o<0?-1:1)*A[z.id]});
+  b.dataset.v709="1";try{b.click()}finally{delete b.dataset.v709}
+  // se a validação parou (falta algum dado), repõe já
+  setTimeout(()=>{if(!b.disabled&&!/A gravar/.test(b.textContent||""))repoe()},50);setTimeout(repoe,90000)},true);
+const P0=fxPut;fxPut=function(k,o){try{if(k==="mov"&&PM&&o&&PM[o.id]&&!PM[o.id].feito){const x=PM[o.id];o.valor=x.orig;x.feito=1;
+   if(o.lig){const vals=Object.assign({},o.lig.vals||{});o.lig.valor=x.part;if(Math.abs(x.orig)-x.part>0.5){o.lig.aloc=vals;o.lig.parc=true}else{delete o.lig.aloc;delete o.lig.parc}}
+   if(Object.values(PM).every(y=>y.feito))setTimeout(()=>{const fl=R2(Object.values(PM).reduce((s,y)=>s+Math.abs(y.orig)-y.part,0));PM=null;try{toast("Conciliado — fica "+NF(fl)+" por conciliar na última saída.");render(true)}catch(e){}},300)}}catch(e){console.warn("v709",e)}return P0.apply(this,arguments)};
+// valor ligado de cada pedido do cartão: o valor repartido de cada um (também depois de conciliar o resto)
+fmFilhoLig=function(r){return rpMovs(r.id).reduce((s,z)=>{const l=z.lig||{};return s+N(l.vals&&l.vals[r.id]!=null?l.vals[r.id]:l.aloc&&l.aloc[r.id]!=null?l.aloc[r.id]:(N(l.valor)||Math.abs(N(z.valor))))},0)};
+})();
+</script>
+<script>
+/* ===================== v710: Produção — botões «＋ Despesa sem Comprovante» e «Despesas sem Comprovante» na página inicial (ao lado de Pedir Requisição de Pagamento) e no topo da área Produção ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 710"}catch(e){}
+const nomeMe=()=>{try{return meNome()}catch(e){return(LOGIN&&LOGIN.nome)||""}};
+const BT=`<button type="button" class="hgo hreq" data-dscnova="1">＋ Despesa sem Comprovante</button> <button type="button" class="hgo" data-dscver="1">Despesas sem Comprovante</button> `;
+const HH=homeHtml;homeHtml=function(){let h=HH.apply(this,arguments);try{if(false){const k=h.indexOf('data-hreq="1"');if(k>=0){const e=h.indexOf("</button>",k)+9;h=h.slice(0,e)+" "+BT+h.slice(e)}}}catch(e){}return h};
+// área Produção: nos ecrãs da área, ao lado do título
+const RD=render;render=function(){const r=RD.apply(this,arguments);try{if(false){const m=null;if(m){const ac=m.querySelector(".vh .acts, .vh")||m.firstElementChild;if(ac){const d=document.createElement("span");d.className="dscprod";d.innerHTML=`<button type="button" class="btn sm pri" data-dscnova="1">＋ Despesa sem Comprovante</button> <button type="button" class="btn sm" data-dscver="1">Despesas sem Comprovante</button>`;ac.appendChild(d)}}}}catch(e){}return r};
+const st=document.createElement("style");st.textContent='.dscprod{display:inline-flex;gap:6px;margin-left:8px;align-items:center;flex-wrap:wrap}';document.head.appendChild(st);
+const abrir=()=>{try{fxSub()}catch(e){}try{const w=document.getElementById("welcome");if(w)w.remove()}catch(e){}FXD=null;try{if(typeof PK!=="undefined"){PK.i=-1;PK.q=""}}catch(e){}fxOpen("dscf",{data:isoToday(),resp:nomeMe(),obra:"",obs:"",anexo:null,L:[{q:1,pu:"",obs:""}]})};
+window.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-dscnova],[data-dscver]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+  if(b.dataset.dscnova!=null){try{abrir()}catch(er){console.warn(er);toast("Não foi possível abrir. Tente de novo dentro de segundos.")}return}
+  try{fxSub()}catch(er){}try{const w=document.getElementById("welcome");if(w)w.remove()}catch(er){}FXF.fdsc2=Object.assign(FXF.fdsc2||{},{tab:"reg",f:"todas"});go("fdsc")},true);
+})();
+</script>
+<script>
+/* ===================== v711: página inicial — botões iguais (mesma cor, tamanho e espaçamento); Produção › Requisições (Nova Requisição de Pagamento, Nova Despesa sem Comprovante, Nova Requisição de Material) e Custos da Obra › Despesas sem Comprovante (só o Registo de Despesas) ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 711"}catch(e){}
+const nomeMe=()=>{try{return meNome()}catch(e){return(LOGIN&&LOGIN.nome)||""}};
+// ---------- página inicial: uma só fila de botões
+const HH=homeHtml;homeHtml=function(){let h=HH.apply(this,arguments);try{
+  const pega=re=>{const m=h.match(re);if(!m)return"";h=h.replace(m[0],"");return m[0]};
+  const bNew=pega(/<button[^>]*data-hnew="1"[^>]*>[\s\S]*?<\/button>\s*/),bEnt=pega(/<button[^>]*class="hgo"[^>]*data-wl="[^"]*"[^>]*>[\s\S]*?<\/button>\s*/),bReq=pega(/<button[^>]*data-hreq="1"[^>]*>[\s\S]*?<\/button>\s*/),bMat=pega(/<button[^>]*data-hreqi="1"[^>]*>[\s\S]*?<\/button>\s*/),bApv=pega(/<button[^>]*data-hapv="1"[^>]*>[\s\S]*?<\/button>\s*/);
+  pega(/<button[^>]*data-dscnova="1"[^>]*>[\s\S]*?<\/button>\s*/);pega(/<button[^>]*data-dscver="1"[^>]*>[\s\S]*?<\/button>\s*/);
+  const B=[];if(bNew)B.push(`<button type="button" class="hgo" data-hnew="1">＋ Novo Orçamento</button>`);
+  if(bReq)B.push(`<button type="button" class="hgo hreq" data-hreq="1">＋ Nova Requisição de Pagamento</button>`);
+  B.push(`<button type="button" class="hgo" data-dscnova="1">＋ Nova Despesa sem Comprovante</button>`);
+  if(bMat)B.push(`<button type="button" class="hgo" data-hreqi="1">＋ Nova Requisição de Material ao Armazém</button>`);
+  if(bApv)B.push(bApv.replace(/class="[^"]*"/,'class="hgo hapv"').trim());
+  if(bEnt)B.push(bEnt.trim());
+  const k=h.indexOf("</div></header>");if(k>=0)h=h.slice(0,k)+`<div class="hbtns">${B.join("")}</div>`+h.slice(k);
+ }catch(e){console.warn("v711 home",e)}return h};
+const st=document.createElement("style");st.textContent=`#welcome .hgreet:has(.hbtns){max-width:1200px}#welcome .hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#welcome .hbtns .hgo,#welcome .hbtns .hgo.hreq,#welcome .hbtns .hgo.hapv,#welcome .hbtns .hgo.hgo2{margin:0;background:#1fa36a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap}
+#welcome .hbtns .hgo:hover{background:#178a58;color:#fff}
+.dscprod{display:none!important}`;document.head.appendChild(st);
+// ---------- Produção: submenu Requisições e Custos da Obra › Despesas sem Comprovante
+const NEWS=[["prnrp","R1","＋ Nova Requisição de Pagamento"],["prndsc","R2","＋ Nova Despesa sem Comprovante"],["prnmat","R3","＋ Nova Requisição de Material ao Armazém"]],LST=["prdsc","C·","Despesas sem Comprovante"];
+const IDS=new Set([...NEWS.map(x=>x[0]),LST[0]]);
+const NO=navObra;navObra=function(){const G=NO.apply(this,arguments);try{if(!G.some(g=>g[0]==="Requisições")){const i=G.findIndex(g=>g[0]==="Dia a dia");const g=["Requisições",NEWS.map(x=>x.slice())];if(i>=0)G.splice(i+1,0,g);else G.push(g)}
+   let c=G.find(g=>g[0]==="Custos da obra");if(!c){c=["Custos da obra",[]];const j=G.findIndex(g=>g[0]==="Requisições");G.splice(j+1,0,c)}if(!c[1].some(x=>x[0]===LST[0]))c[1].push(LST.slice())}catch(e){console.warn("v711 nav",e)}return G};
+const PO=permOf;permOf=function(area,id){try{if(IDS.has(id)&&area==="obra")return"a"}catch(e){}return PO.apply(this,arguments)};
+try{FX_VIEWS.push("prdsc");OBX_VIEWS.push("prdsc")}catch(e){}
+try{const NL=window.navLbl;window.navLbl=g=>{const r=NL?NL(g):g;return({"Custos da obra":"Custos da Obra"})[r]||r}}catch(e){}
+const obraCod=()=>{try{return(OBRA&&OBRA.rec&&(OBRA.rec.codigo||OBRA.rec.cod))||""}catch(e){return""}};
+const novaDSC=()=>{try{fxSub()}catch(e){}FXD=null;fxOpen("dscf",{data:isoToday(),resp:nomeMe(),obra:obraCod(),obs:"",anexo:null,L:[{q:1,pu:"",obs:""}]})};
+const simula=att=>{const x=document.createElement("button");x.type="button";x.setAttribute(att,"1");x.style.display="none";document.body.appendChild(x);x.click();x.remove()};
+// os três «＋ Nova…» são ações: abrem logo o formulário, sem mudar de ecrã
+window.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-go]");if(!a)return;const g=a.dataset.go;if(!["prnrp","prndsc","prnmat"].includes(g))return;e.preventDefault();e.stopImmediatePropagation();
+  try{if(g==="prndsc")return novaDSC();if(g==="prnrp"){try{fxSub()}catch(er){}const r=rpNewMan("GERAL");fxOpen("rpf",r);return}if(g==="prnmat"){go("sreq");setTimeout(()=>{try{reqiNew("")}catch(er){}},120)}}catch(er){console.warn(er);toast("Não foi possível abrir. Tente de novo dentro de segundos.")}},true);
+NEWS.forEach(([id,,t])=>{V[id]=function(){return`<div class="vh"><div><div class="num">${id==="prnrp"?"R1":id==="prndsc"?"R2":"R3"}</div><h2>${t.replace("＋ ","")}</h2></div></div><p class="muted">Clique no menu «${esc(t)}» para abrir o formulário.</p>`}});
+// lista das despesas sem comprovante para a Produção: só o Registo de Despesas (da obra aberta, se houver)
+V.prdsc=function(){const F=FXF.fdsc2=FXF.fdsc2||{tab:"reg",f:"todas",q:""};F.tab="reg";const cod=obraCod(),keep=FX.dsc;let h="";
+  try{if(cod)FX.dsc=(keep||[]).filter(d=>String(d.obra||"").toUpperCase()===cod.toUpperCase()||(d.L||[]).some(l=>String(l.obra||"").toUpperCase()===cod.toUpperCase()));h=V.fdsc()}finally{FX.dsc=keep}
+  h=h.replace(/<div class="cctab">[\s\S]*?<\/div>/,"").replace(/<button[^>]*data-dsctab="lin"[^>]*>[\s\S]*?<\/button>/g,"");
+  if(cod)h=h.replace(/(<h2[^>]*>)([^<]*)/,(m,a,b)=>a+b+' <span class="small muted">· '+esc(cod)+"</span>");return h};
+// cliques dentro da lista da Produção usam o mesmo circuito da lista do Financeiro
+window.addEventListener("click",e=>{try{if(typeof VIEW==="undefined"||VIEW!=="prdsc")return;const t=e.target;if(t.closest&&t.closest('[data-dsctab="lin"]')){e.preventDefault();e.stopImmediatePropagation();return}
+  if(t.closest&&t.closest("[data-dscnew],[data-dscopen],[data-dscf],[data-dsctab],[data-dscq]")){VIEW="fdsc";setTimeout(()=>{if(VIEW==="fdsc")VIEW="prdsc";try{if(!FXD)render(true)}catch(er){}},0)}}catch(er){}},true);
+const RN=render;render=function(){try{if(typeof VIEW!=="undefined"&&VIEW==="fdsc"&&AREA==="obra"){VIEW="prdsc"}}catch(e){}return RN.apply(this,arguments)};
+})();
+</script>
+<script>
+/* ===================== v712: Despesas sem Comprovante — sem linhas repetidas (fundo de maneio); «DSC» na coluna FT quando o documento é DSC; na conciliação bancária «＋ Despesa sem Comprovante e Conciliar» (confirma primeiro que não há pedido); RH vê o comprovativo também dos IRT / INSS ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 712"}catch(e){}
+const R2=x=>Math.round(N(x)*100)/100,NF=v=>fmtN(v,2),nowI=()=>new Date().toISOString(),nomeMe=()=>{try{return meNome()}catch(e){return(LOGIN&&LOGIN.nome)||"Sistema"}};
+// ---------- 1. linhas: no fundo de maneio a compra aparece só uma vez (no pedido filho /n), não também no pedido mãe
+const DL=dscLinhas;dscLinhas=function(){const L=DL.apply(this,arguments);try{return L.filter(x=>{const it=x.it||{};if(!(x.r&&x.r.modo==="FM"&&it.fmRp))return true;const f=(FX.rp||[]).find(q=>q.id===it.fmRp);return !(f&&!(f.estado==="Rejeitado"&&f.fmAnul))})}catch(e){return L}};
+// ---------- 2. coluna FT: documento DSC
+const soDSC=r=>{const F=(r&&r.faturas||[]).filter(f=>f&&f.tipo);return F.length>0&&F.every(f=>f.tipo==="DSC")};
+const DC=docCell;docCell=function(r,k,lt){try{if(k==="fatura"&&!lt&&r&&soDSC(r)&&!(r.itens||[]).some(i=>i.dscId))return`<span class="fxdoc dsc" title="Despesa sem comprovante — não há documento fiscal">DSC</span>`}catch(e){}return DC.apply(this,arguments)};
+// ---------- 3. pedido pago com documento DSC → regista a despesa sem comprovante (uma só vez) e liga as linhas
+const LOCK=new Set();
+function proxNum(data){const y=String(data||isoToday()).slice(0,4);const n=(FX.dsc||[]).filter(d=>String(d.num||"").startsWith("DSC-"+y+"-")).reduce((m,d)=>Math.max(m,parseInt(String(d.num).slice(9))||0),0);return"DSC-"+y+"-"+String(n+1).padStart(4,"0")}
+const itT=(r,it)=>{try{return R2(rpTot(Object.assign({},r,{itens:[it]})).tot)}catch(e){return R2(N(it.q||1)*N(it.pu))}};
+function precisa(r){try{return r&&!r.id?false:r&&soDSC(r)&&r.modo!=="FM"&&!r.fmOrig&&!r.fmCompra&&r.estado!=="Rejeitado"&&isItT(r.tipo)&&(r.itens||[]).length&&!(r.itens||[]).some(i=>i.dscId)&&rpPago(r)>0.5&&!LOCK.has(r.id)&&(r.dscPedido||(FXD&&(FXD.id===r.id||(FXD.o&&FXD.o.id===r.id)||(FXD.fromMov&&FXD.o===r))))}catch(e){return false}}
+const P0=fxPut;fxPut=async function(k,o){let D=null;try{if(k==="rp"&&precisa(o)){LOCK.add(o.id);const id=DB?DB.collection("finDSC").doc().id:"dsc"+Date.now().toString(36),pg=(o.pagamentos||[]).filter(p=>N(p.valor)>0).map(p=>p.data).sort().pop()||o.data||isoToday(),num=proxNum(pg);
+   const L=(o.itens||[]).map((it,i)=>{const t=itT(o,it),q=N(it.q||1)||1;return{prodId:it.prodId||"",cod:it.cod||"",desc:it.desc||"",un:it.un||"UN",cat:it.cat||"",sub:it.sub||"",q,pu:R2(t/q),obs:"",rpId:o.id,itIdx:i,lig:""}});
+   (o.itens||[]).forEach((it,i)=>{const t=itT(o,it);it.docT="SC";it.dscId=id;it.dscNum=num;it.dscReal={v:t,q:N(it.q||1),pu:R2(t/(N(it.q||1)||1)),prev:t,dsc:num,por:nomeMe(),em:nowI()}});
+   o.dscConc={id,num};o.hist=(o.hist||[]).concat([{d:nowI(),por:nomeMe(),t:"Despesa sem comprovante "+num+" registada a partir deste pedido (documento DSC)"}]);
+   D={id,num,data:pg,resp:o.requerente||nomeMe(),obra:o.cc||"",obs:"Criada a partir do pedido "+(o.num||"")+(o.fromMov||(o.pagamentos||[]).some(p=>p.movLig||p.movId)?" (conciliação bancária)":""),anexo:null,L,total:R2(L.reduce((s,l)=>s+l.q*l.pu,0)),criado:nowI(),criadoPor:nomeMe(),criadoPorId:LOGIN&&LOGIN.id,rpOrig:{id:o.id,num:o.num||""},hist:[{d:nowI(),por:nomeMe(),t:"Registada a partir do pedido "+(o.num||"")+" — "+NF(L.reduce((s,l)=>s+l.q*l.pu,0))+" · "+L.length+" linha(s) ligadas"}]}}}catch(e){console.warn("v712 dsc",e)}
+  const r=await P0.apply(this,arguments);if(D){try{await P0.call(this,"dsc",D);toast("Despesa sem comprovante "+D.num+" registada a partir do pedido "+(o.num||"")+".")}catch(e){console.warn("v712 dsc put",e)}}return r};
+// ---------- 4. conciliação: «＋ Despesa sem Comprovante e Conciliar»
+const BTN='<button type="button" class="btn" data-dscconc="1" title="A saída foi uma despesa sem documento fiscal: cria o pedido já pago e conciliado e regista a despesa sem comprovante">＋ Despesa sem Comprovante e Conciliar</button>';
+const CD=FXDRAW.conc;FXDRAW.conc=function(){let h=CD.apply(this,arguments);try{if(h.indexOf("data-dscconc")<0)h=h.replace(/(<button type="button" class="btn pri" data-rpfmx="1">[^<]*<\/button>)/,"$1 "+BTN)}catch(e){}return h};
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-dscconc]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopPropagation();
+  const L=concMovs();if(!L.length)return;const ids=L.map(z=>z.id),v=R2(L.reduce((s,z)=>s+(typeof asRest==="function"?asRest(z):Math.abs(N(z.valor))),0));
+  // 1) confirmar que não há já um pedido para esta saída
+  let C=[];try{C=concCands(concVirt(L),"").filter(c=>c&&c.k==="rp").map(c=>(c.x&&c.x.r)||c.r).filter(Boolean)}catch(er){}
+  const near=C.filter(r=>Math.abs(Math.max(0,rpTot(r).tot-rpPago(r))-v)<0.5),lst=(near.length?near:C).slice(0,6);
+  if(lst.length&&!await uiConfirm("Antes de criar: há "+(near.length?near.length+" pedido(s) por pagar com o mesmo valor":lst.length+" pedido(s) por pagar que podem corresponder")+" a esta saída ("+NF(v)+"):\n\n"+lst.map(r=>"• "+(r.num||"")+" — "+(rpTerc(r)||"")+" — "+NF(rpTot(r).tot)).join("\n")+"\n\nSe for um destes, feche esta mensagem e escolha-o na lista.\n\nCriar mesmo assim um pedido novo como despesa sem comprovante?"))return;
+  FXD=null;rpfDeMovs(ids);
+  setTimeout(()=>{try{if(!FXD||FXD.k!=="rpf")return;const o=FXD.o,m0=L[L.length-1];(o.itens||[]).forEach(it=>it.docT="SC");o.faturas=[{tipo:"DSC",num:"",forn:o.forn||"",desc:"",data:m0.data||isoToday(),valor:v,a:null,movs:ids.slice()}];o.dscPedido=true;fxDraw();toast("Preencha o produto, o fornecedor e o centro de custo. Ao gravar, fica pago, conciliado e registado como despesa sem comprovante.")}catch(er){console.warn(er)}},60)},true);
+// ---------- 5. RH: comprovativo também nas linhas dos impostos (IRT, IRT-B, INSS…)
+const comps=r=>{const L=[],add=a=>{if(a&&a.url&&!L.some(x=>x.url===a.url))L.push(a)};(r.pagamentos||[]).forEach(p=>{add(p.comp);(p.comps||[]).forEach(add)});add((r.docs||{}).comprovativo);return L};
+const VH=V.frhp;V.frhp=function(){let h=VH.apply(this,arguments);try{if(typeof AREA==="undefined"||AREA!=="rh"||!/>Comprovativo<\/th>/.test(h))return h;
+  h=h.replace(/(<tr[^>]*data-fxo="fiscedit\|([^"]+)"[^>]*>)([\s\S]*?)(<\/tr>)/g,(m,a,id,body,c)=>{if(/class="rhcp"|data-rhcp/.test(body))return m;const f=(FX.fisc||[]).find(z=>z.id===id),r=f&&(FX.rp||[]).find(z=>z.id===f.rpId||(f.rpNum&&z.num===f.rpNum)),Lc=r?comps(r):[];if(f&&f.pago&&f.pago.comp)Lc.unshift(f.pago.comp);
+    const cell=Lc.length?`<td class="rhcp" data-rhcp="1"><span title="${esc(Lc[0].nome||"Comprovativo")}"><a href="${esc(Lc[0].url)}" target="_blank" rel="noopener" title="${esc(Lc[0].nome||"Comprovativo")}">📎 Comprovativo</a></span>${Lc.length>1?` <span class="small muted">+${Lc.length-1}</span>`:""}</td>`:`<td class="c" data-rhcp="1"><span class="muted small" title="${r?"Ainda sem comprovativo":"Ainda sem pedido de pagamento"}">—</span></td>`;
+    return a+body+cell+c})}catch(e){console.warn("v712 rh",e)}return h};
+})();
+</script>
+<script>try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 714"}catch(e){}</script><script>
+/* ===================== v716: todas as listas de escolha (terceiros, produtos, funcionários, centros de custo…) com lista própria — a lista do navegador não abre dentro do claude.ai; ao clicar abre a listagem com pesquisa (com ou sem acentos) e «+ Criar novo» em primeiro quando existe ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 716"}catch(e){}
+const SEL='input[list]:not([list=""]),input[data-dlpk]';const TERC=new Set(["fxForn","dl-forn"]);
+let BOX=null,INP=null;
+const fonte=()=>{try{const A=tpkSrc("all");if(A&&A.length)return A}catch(e){}return(COT.forn||[]).map(f=>({id:f.id,nome:f.nome,nif:f.nif,codigo:f.codigo,setor:f.setor||""}))};
+function fecha(){if(BOX){BOX.remove();BOX=null}INP=null}
+function opcoes(id){const d=document.getElementById(id);if(!d)return[];return[...d.querySelectorAll("option")].map(o=>({nome:o.value,info:(o.label&&o.label!==o.value?o.label:"")||(o.textContent&&o.textContent!==o.value?o.textContent:"")})).filter(x=>x.nome)}
+function lista(inp){if(inp.hasAttribute("list")){inp.dataset.dlpk=inp.getAttribute("list");inp.removeAttribute("list");inp.setAttribute("autocomplete","off")}
+  const id=inp.dataset.dlpk,terc=TERC.has(id);if(terc){try{if(!(COT.forn||[]).length&&typeof cotSub==="function")cotSub()}catch(e){}}
+  const A=terc?fonte().map(x=>({nome:x.nome,info:[x.codigo,x.nif?"NIF "+x.nif:"",x.setor].filter(Boolean).join(" · ")})):opcoes(id);
+  const par=inp.closest("label,td,div,span")||inp.parentElement,nb=(par&&par.querySelector('[data-fxo^="tercquick"],[data-fxo^="prodquick"]'))||(inp.closest("tr")&&inp.closest("tr").querySelector('[data-fxo^="tercquick"],[data-fxo^="prodquick"]'));
+  if(!terc&&!A.length&&!nb){fecha();return}
+  if(!BOX){BOX=document.createElement("div");BOX.className="tpk-l dlpk";document.body.appendChild(BOX)}INP=inp;
+  const r=inp.getBoundingClientRect(),q=String(inp.value||"").trim(),n=fxNorm(q),seen=new Set();
+  const L=A.filter(x=>{const k=fxNorm(x.nome||"");if(!k||seen.has(k))return false;seen.add(k);return!n||fxNorm(x.nome+" "+(x.info||"")).includes(n)});if(terc)L.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt"));
+  const novo=terc?"+ Criar novo terceiro":nb?(/tercquick/.test(nb.getAttribute("data-fxo"))?"+ Criar novo terceiro":"+ Criar novo produto"):"";
+  BOX.style.cssText=`position:fixed;z-index:100000;left:${Math.max(8,r.left)}px;top:${Math.min(innerHeight-60,r.bottom+4)}px;width:${Math.max(320,r.width)}px;max-height:${Math.max(160,Math.min(320,innerHeight-r.bottom-16))}px;overflow:auto`;
+  BOX.innerHTML=(novo?`<button type="button" class="tpk-i tpk-new" data-dlnew="1">${novo}${q?` “${esc(q.toUpperCase())}”`:""}</button>`:"")+(terc&&!A.length?`<div class="tpk-m">A carregar terceiros…</div>`:"")+L.slice(0,80).map((x,i)=>`<button type="button" class="tpk-i${i===0&&q?" on":""}" data-dlnome="${esc(x.nome)}">${esc(x.nome)}${x.info?`<span>${esc(x.info)}</span>`:""}</button>`).join("")+(L.length>80?`<div class="tpk-m">+${L.length-80} — escreva para filtrar</div>`:"")+(A.length&&!L.length?`<div class="tpk-m">Nada encontrado${q?" para “"+esc(q)+"”":""}.</div>`:"")}
+function escolhe(nome){const i=INP;if(!i)return;fecha();i.value=nome;i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));try{i.blur()}catch(e){}}
+document.addEventListener("focusin",e=>{const i=e.target;if(i&&i.matches&&i.matches(SEL))lista(i)});
+document.addEventListener("click",e=>{const i=e.target;if(i&&i.matches&&i.matches(SEL)&&(!BOX||INP!==i))lista(i)},true);
+document.addEventListener("input",e=>{const i=e.target;if(i&&i.matches&&i.matches(SEL)&&i===INP&&BOX)lista(i)});
+document.addEventListener("keydown",e=>{if(!BOX||e.target!==INP)return;const B=[...BOX.querySelectorAll(".tpk-i")];let k=B.findIndex(b=>b.classList.contains("on"));
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();B.forEach(b=>b.classList.remove("on"));k=e.key==="ArrowDown"?Math.min(B.length-1,k+1):Math.max(0,k-1);if(B[k]){B[k].classList.add("on");B[k].scrollIntoView({block:"nearest"})}}
+  else if(e.key==="Enter"&&k>=0){e.preventDefault();B[k].click()}else if(e.key==="Escape"||e.key==="Tab")fecha()},true);
+document.addEventListener("mousedown",e=>{if(!BOX)return;if(BOX.contains(e.target)){e.preventDefault();return}if(e.target!==INP)fecha()},true);
+document.addEventListener("click",e=>{if(!BOX||!BOX.contains(e.target))return;const b=e.target.closest(".tpk-i");if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.dlnome!=null)return escolhe(b.dataset.dlnome);
+  const i=INP;fecha();const par=i&&(i.closest("label,div,span,td")||i.parentElement),bt=par&&(par.querySelector('[data-fxo^="tercquick"],[data-fxo^="prodquick"]')||(i.closest("tr")&&i.closest("tr").querySelector('[data-fxo^="tercquick"],[data-fxo^="prodquick"]'))||(i.nextElementSibling&&/tercquick/.test(i.nextElementSibling.getAttribute("data-fxo")||"")?i.nextElementSibling:null));
+  if(bt)bt.click();else toast("Use o botão «+» ao lado do campo para criar.")},true);
+addEventListener("scroll",e=>{if(BOX&&!(e.target&&BOX.contains&&BOX.contains(e.target)))fecha()},true);addEventListener("resize",fecha);
+})();
+</script>
+<script>
+/* ===================== v717: pedido criado na conciliação (já pago) não pede o «Beneficiário da conta» do terceiro genérico; recuperação do que ficou por gravar sempre visível até se escolher ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 717"}catch(e){}
+const jaPago=r=>{try{return!!((FXD&&FXD.fromMov&&FXD.o===r)||r.fromMov||(r.pagamentos||[]).some(p=>p&&(p.movId||p.movLig))||(FXD&&FXD.fromMov&&FXD.o&&FXD.o.id&&FXD.o.id===r.id))}catch(e){return false}};
+rpCheck=(function(C0){return function(r){const E=C0.apply(this,arguments)||[];try{if(r&&jaPago(r))return E.filter(x=>!/benefici[aá]rio da conta/i.test(String(x)))}catch(e){}return E}})(rpCheck);
+// ---- recuperar o que ficou por gravar: o aviso fica até se escolher Recuperar ou Descartar
+const KEY="mbt_draft";
+setInterval(()=>{try{if(FXD||document.querySelector("[data-rasc717]"))return;if([...document.querySelectorAll("body > div")].some(x=>/Ficou por gravar/.test(x.textContent||"")&&x.querySelector("button")))return;
+  const d=JSON.parse(localStorage.getItem(KEY)||"null");if(!d||!d.k||!d.o||Date.now()-d.t>48*3600e3)return;if(window.__draftOk&&!window.__draftOk(d))return;if(typeof LOGIN!=="undefined"&&!LOGIN)return;if(document.getElementById("welcome")&&document.getElementById("welcome").offsetParent)return;
+  const nm={rpf:"pedido de pagamento",conc:"conciliação",fisc:"imposto",ppp:"plano de pagamento",imp:"processo de importação",terc:"terceiro",fte:"fatura",dscf:"despesa sem comprovante"}[d.k]||"formulário";
+  const b=document.createElement("div");b.setAttribute("data-rasc717","1");b.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99998;background:#14202b;color:#fff;padding:10px 14px;border-radius:10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:13px";
+  b.innerHTML=`<span>Ficou por gravar um(a) <b>${nm}</b> (${new Date(d.t).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}). Recuperar?</span><button type="button" class="btn sm pri">Recuperar</button><button type="button" class="btn sm">Descartar</button>`;document.body.appendChild(b);
+  const[ok,no]=b.querySelectorAll("button");ok.onclick=()=>{b.remove();try{if(d.v&&typeof go==="function"&&(typeof VIEW==="undefined"||VIEW!==d.v))go(d.v)}catch(e){}setTimeout(()=>{fxOpen(d.k,d.o,d.x||{});toast("Recuperado — confirme e grave.")},300)};
+  no.onclick=async()=>{if(typeof uiConfirm==="function"&&!await uiConfirm("Descartar o que ficou por gravar? Não se pode desfazer."))return;b.remove();try{localStorage.removeItem(KEY)}catch(e){}}}catch(e){}},3000);
+})();
+</script>
+<script>
+/* ===================== v718: importar extrato — o sistema lembra-se das colunas escolhidas para cada formato de ficheiro (por banco/conta) e aplica-as sozinho nas importações seguintes ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 718"}catch(e){}
+const LS="mbt_impmaps";
+const sigOf=r=>(r||[]).map(c=>fxNorm(String(c??""))).filter(Boolean).join("|").slice(0,400);
+const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){return{}}},lsSet=o=>{try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){}};
+// todos os formatos guardados: primeiro os da conta escolhida, depois os das outras contas, depois os deste computador
+function guardados(contaId){const L=[],c=(FX.banco||[]).find(b=>b.id===contaId);const add=(o,src)=>Object.entries(o||{}).forEach(([s,v])=>{if(v&&v.map)L.push({sig:s,map:v.map,src})});
+  if(c)add(c.impMaps,"conta");(FX.banco||[]).forEach(b=>{if(b!==c)add(b.impMaps,"outra")});add(lsGet(),"local");return L}
+function aplica(){const I=FXIMP;if(!I||!I.rows||I._v718)return;I._v718=1;const G=guardados(I.contaId);if(!G.length)return;
+  for(let i=0;i<Math.min(40,I.rows.length);i++){const s=sigOf(I.rows[i]);if(!s)continue;const g=G.find(x=>x.sig===s);if(g){I.hi=i;I.map=Object.assign({},g.map);I._mapSig=s;try{render(true)}catch(e){}toast("Colunas aplicadas como na última importação deste formato — confirme e importe.");return}}}
+fxReadFile=(function(F0){return async function(){const r=await F0.apply(this,arguments);try{aplica()}catch(e){console.warn("v718",e)}return r}})(fxReadFile);
+// guardar o mapa: quando se muda uma coluna e quando se importa
+let T;function guarda(){const I=FXIMP;if(!I||I.hi<0)return;const s=sigOf(I.rows[I.hi]);if(!s)return;const map=Object.assign({},I.map);
+  const o=lsGet();o[s]={map,em:new Date().toISOString()};lsSet(o);
+  clearTimeout(T);T=setTimeout(async()=>{try{const c=(FX.banco||[]).find(b=>b.id===I.contaId);if(!c)return;const cur=(c.impMaps||{})[s];if(cur&&JSON.stringify(cur.map)===JSON.stringify(map))return;
+    const M=Object.assign({},c.impMaps||{});M[s]={map,em:new Date().toISOString(),por:(typeof meNome==="function"?meNome():"")};const ks=Object.keys(M);if(ks.length>8)ks.sort((a,b)=>String(M[a].em).localeCompare(String(M[b].em))).slice(0,ks.length-8).forEach(k=>delete M[k]);
+    c.impMaps=M;await fxPut("banco",Object.assign({},c,{impMaps:M}))}catch(e){console.warn("v718 guarda",e)}},800)}
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.fxmap!=null&&FXIMP)setTimeout(guarda,50)},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(!b||!FXIMP)return;if(/importar/i.test(b.textContent||"")&&document.getElementById("impBox")&&document.getElementById("impBox").contains(b))guarda()},true);
+// ao mudar a conta no ecrã de importação, tenta outra vez os formatos dessa conta
+document.addEventListener("change",e=>{const t=e.target;if(t&&FXIMP&&t.closest&&t.closest("#impBox")&&t.tagName==="SELECT"&&!t.dataset.fxmap)setTimeout(()=>{if(FXIMP&&!FXIMP._mapSig){FXIMP._v718=0;aplica()}},100)},true);
+})();
+</script>
+<script>
+/* ===================== v719: Cartões de Crédito — conciliação igual à dos outros cartões: pagamentos do cartão ligam-se à saída da conta à ordem (transferência); cada gasto concilia-se com pedido / fatura / DSC ou como sócio, empréstimo a empresa do grupo ou encargo bancário; os pedidos ficam marcados «Pago com Cartão de Crédito» para a contabilidade ===================== */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 719"}catch(e){}
+const R2=x=>Math.round(N(x)*100)/100,NF=v=>fmtN(v,2),cc=id=>FX.banco.find(b=>b.id===id),dd=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5);
+const isCC=m=>!!m&&isCartaoCr(cc(m.contaId));
+// ---------- candidatos: saída de outra conta com o mesmo valor (±7 dias), de preferência da conta de onde se paga o cartão
+function pagCands(m){const c=cc(m.contaId),v=R2(m.valor);return FX.mov.filter(z=>z.id!==m.id&&z.contaId!==m.contaId&&!z.lig&&N(z.valor)<0&&Math.abs(R2(-N(z.valor))-v)<0.01&&dd(z.data,m.data)<=7&&!isCartaoCr(cc(z.contaId))).sort((a,b)=>((b.contaId===(c&&c.contaPag))-(a.contaId===(c&&c.contaPag)))||dd(a.data,m.data)-dd(b.data,m.data))}
+async function liga(m,p){const cm=contaCod(cc(m.contaId)),cp=contaCod(cc(p.contaId)),hoje=isoToday(),por=meNome();
+  m.lig={k:"trf",id:p.id,valor:Math.abs(N(m.valor)),t:"Pagamento do cartão ↔ "+cp,por,em:hoje};p.lig={k:"trf",id:m.id,valor:Math.abs(N(p.valor)),t:"Pagamento do cartão "+cm,por,em:hoje};
+  m.tipo=m.tipo||"TRF INT";p.tipo="TRF INT";m.origem=m.origem||cp;p.destino=p.destino||cm;await fxPut("mov",m);await fxPut("mov",p)}
+// ---------- ecrã de conciliação
+const DEST=[["SOC_A","Despesa do Sócio (adiantamento / conta corrente)"],["SOC_L","Sócio · por conta de lucros"],["GRP","Empréstimo a Empresa do Grupo"],["ENC","Encargo Bancário (comissão, IVA, juros, selo, anuidade)"]];
+const CD=FXDRAW.conc;FXDRAW.conc=function(){let h=CD.apply(this,arguments);try{const L=concMovs();if(L.length!==1||!isCC(L[0])||L[0].lig)return h;const m=L[0],o=FXD.o||{},c=cc(m.contaId);
+  if(N(m.valor)>0){const P=pagCands(m),cp=cc(c.contaPag);
+    const sec=`<section class="fxsec" style="border-color:#1fa36b;background:#f2faf6"><h3>Pagamento do Cartão de Crédito</h3><p class="small muted" style="margin:0 0 8px">Este valor entrou no cartão para pagar a dívida. Concilia-se com a saída da conta à ordem${cp?" ("+esc(contaCod(cp))+")":""} — fica como transferência entre contas, não é custo.</p>`+
+      (P.length?`<div class="tw"><table class="g"><thead><tr><th>Conta</th><th>Data</th><th>Descrição</th><th class="r">Valor</th><th></th></tr></thead><tbody>${P.slice(0,6).map(z=>`<tr><td>${esc(contaCod(cc(z.contaId)))}</td><td>${fmtD(z.data)}</td><td class="fxel">${esc(z.desc||"")}</td><td class="r">${NF(Math.abs(N(z.valor)))}</td><td><button type="button" class="btn sm pri" data-ccpag="${z.id}">Ligar</button></td></tr>`).join("")}</tbody></table></div>`
+       :`<p class="small" style="color:var(--warn,#b45309)">Não encontrei a saída de ${NF(m.valor)} nas outras contas entre ${fmtD(addDays(m.data,-7))} e ${fmtD(addDays(m.data,7))}. Importe primeiro o extrato da conta de onde saiu o pagamento.</p>`)+`</section>`;
+    // num cartão de crédito não há faturas a clientes nem empréstimos obtidos: fica só o pagamento e «Sem Pedido de Pagamento» (estornos, anulações)
+    const parts=h.split(/(?=<section)/);h=parts.filter(p=>!/A Fatura Ainda N[aã]o Est[aá] no Sistema|Escolha a Fatura Emitida|É um Empréstimo\?/i.test(p.slice(0,400))).join("");
+    const k=h.indexOf('<section');return k<0?h+sec:h.slice(0,k)+sec+h.slice(k)}
+  // saída: os outros destinos possíveis de um gasto do cartão
+  const S=socList(),G=ccGrupo(),d=o.ccD||(ccEncTipo(m.desc)?"ENC":""),det=o.ccDet!=null?o.ccDet:(d==="ENC"?ccEncTipo(m.desc):"");
+  const detSel=d==="SOC_A"||d==="SOC_L"?`<select class="in" data-ccdt="1"><option value="">— sócio —</option>${S.map(s=>`<option value="${esc(s.id)}"${det===s.id?" selected":""}>${esc(s.nome)}</option>`).join("")}</select>`:d==="GRP"?`<select class="in" data-ccdt="1"><option value="">— empresa do grupo —</option>${G.map(s=>`<option value="${esc(s.id)}"${det===s.id?" selected":""}>${esc(s.nome)}</option>`).join("")}</select>`:d==="ENC"?`<select class="in" data-ccdt="1">${[["COM","Comissão"],["IVA","IVA s/ comissões"],["JUROS","Juros / imposto do selo"],["DESP","Despesas (anuidade…)"]].map(([k,l])=>`<option value="${k}"${det===k?" selected":""}>${l}</option>`).join("")}</select>`:"";
+  const sec=`<section class="fxsec"><h3>Não É de Fornecedor? — Outros Destinos do Gasto</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="in" data-ccdd="1" style="min-width:330px"><option value="">— escolher —</option>${DEST.map(([k,l])=>`<option value="${k}"${d===k?" selected":""}>${l}</option>`).join("")}</select>${detSel}<button type="button" class="btn${d?" pri":""}" data-ccok="1"${d?"":" disabled"}>Conciliar</button></div><p class="small muted" style="margin:6px 0 0">Gasto com fatura → «Registar o Pagamento e Conciliar» (ou escolha o pedido). Sem documento → «Despesa sem Comprovante e Conciliar».</p></section>`;
+  const k=h.lastIndexOf('</section>');return k<0?h+sec:h.slice(0,k+10)+sec+h.slice(k+10)}catch(e){console.warn("v719 conc",e)}return h};
+document.addEventListener("change",e=>{const t=e.target;if(!FXD||FXD.k!=="conc"||!t.dataset)return;if(t.dataset.ccdd!=null){FXD.o.ccD=t.value;FXD.o.ccDet=t.value==="ENC"?(ccEncTipo((concMovs()[0]||{}).desc)||"DESP"):"";fxDraw()}else if(t.dataset.ccdt!=null){FXD.o.ccDet=t.value}},true);
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-ccpag],[data-ccok]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopPropagation();const m=concMovs()[0];if(!m)return;
+  b.disabled=true;FX.busy=true;try{if(b.dataset.ccpag){const p=FX.mov.find(z=>z.id===b.dataset.ccpag);if(!p)return toast("Movimento não encontrado.");await liga(m,p);toast("Pagamento do cartão ligado a "+contaCod(cc(p.contaId))+".")}
+    else{const o=FXD.o;if((o.ccD==="SOC_A"||o.ccD==="SOC_L"||o.ccD==="GRP")&&!o.ccDet){b.disabled=false;return toast(o.ccD==="GRP"?"Escolha a empresa do grupo.":"Escolha o sócio.")}await ccAplicar(m,{d:o.ccD,det:o.ccDet});toast("Gasto do cartão conciliado.")}
+    FXD=null;fxClose()}catch(x){toast("Não foi possível: "+(x.message||x));b.disabled=false}finally{FX.busy=false;render(true)}},true);
+// ---------- extrato do cartão: sem os ciclos/classificação antigos; dois botões de lote
+const VE=V.fext;V.fext=function(){let h=VE.apply(this,arguments);try{const F=FXF.fext||{},c=cc(F.conta);if(!isCartaoCr(c))return h;
+  h=h.replace(/<details class="blk"[^>]*>\s*<summary><b>Ciclos do Cartão<\/b>[\s\S]*?<\/details>/,"").replace(/<button type="button" class="btn sm(?: pri)?" data-ccls="[^"]*">[^<]*<\/button>/,"");
+  const M=FX.mov.filter(m=>m.contaId===c.id&&!m.lig),nP=M.filter(m=>N(m.valor)>0&&pagCands(m).length).length,nE=M.filter(m=>N(m.valor)<0&&ccEncTipo(m.desc)).length,nG=M.filter(m=>N(m.valor)<0&&!ccEncTipo(m.desc)).length,div=Math.max(0,-contaSaldo(c));
+  const bar=`<div class="acts" style="margin:6px 0 10px;gap:8px;flex-wrap:wrap;align-items:center"><span class="pill bad">Cartão de Crédito</span><span class="small">Dívida atual <b>${NF(div)}</b> · por conciliar: <b>${nG}</b> gasto(s), <b>${nE}</b> encargo(s), <b>${M.filter(m=>N(m.valor)>0).length}</b> pagamento(s)</span>${nP?`<button type="button" class="btn sm pri" data-cclote="pag">Ligar ${nP} Pagamento(s) ao Banco</button>`:""}${nE?`<button type="button" class="btn sm" data-cclote="enc">Conciliar ${nE} Encargo(s) Bancário(s)</button>`:""}</div>`;
+  const k=h.search(/<div class="tw"[^>]*><table class="g fxext|<div class="tw"/);return k<0?h+bar:h.slice(0,k)+bar+h.slice(k)}catch(e){console.warn("v719 fext",e)}return h};
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cclote]");if(!b)return;e.preventDefault();e.stopPropagation();const c=cc((FXF.fext||{}).conta);if(!c)return;const k=b.dataset.cclote;
+  const L=FX.mov.filter(m=>m.contaId===c.id&&!m.lig&&(k==="pag"?N(m.valor)>0&&pagCands(m).length:N(m.valor)<0&&ccEncTipo(m.desc)));if(!L.length)return;
+  if(!await uiConfirm(k==="pag"?`Ligar ${L.length} pagamento(s) do cartão à saída da conta à ordem com o mesmo valor (até 7 dias de diferença)?`:`Conciliar ${L.length} comissão(ões), IVA, juros e selo do cartão como encargos bancários?`))return;
+  b.disabled=true;FX.busy=true;let n=0;const err=[];try{for(const m of L){try{if(k==="pag"){const p=pagCands(m)[0];if(p){await liga(m,p);n++}}else{await ccAplicar(m,{d:"ENC",det:ccEncTipo(m.desc)});n++}b.textContent=n+"/"+L.length}catch(x){err.push((m.desc||"")+": "+(x.message||x))}}}finally{FX.busy=false;render(true)}
+  if(err.length)uiAlert(n+" conciliado(s). Falharam "+err.length+":\n\n"+err.slice(0,8).join("\n"));else toast(n+" conciliado(s).")},true);
+// ---------- pedidos pagos pelo cartão de crédito: ficam marcados (para a contabilidade)
+const P0=fxPut;fxPut=function(k,o){try{if(k==="rp"&&o&&!o.pagoCC){const ids=[...(o.pagamentos||[]).map(p=>p&&p.movId),...((FXD&&FXD.fromMov)||[])].filter(Boolean);const m=ids.map(id=>FX.mov.find(z=>z.id===id)).find(isCC);
+   if(m){const c=cc(m.contaId);o.pagoCC={contaId:c.id,cod:contaCod(c)};o.hist=(o.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Pago com Cartão de Crédito "+contaCod(c)}])}}}catch(e){}return P0.apply(this,arguments)};
+const pill=r=>r&&r.pagoCC?`<span class="pill bad" title="Pago com o cartão de crédito ${esc(r.pagoCC.cod)} — na contabilidade a saída é da conta do cartão">💳 Cartão de Crédito · ${esc(r.pagoCC.cod)}</span>`:"";
+try{const RD=FXDRAW.rpd;FXDRAW.rpd=function(){let h=RD.apply(this,arguments);try{const r=FXD&&FXD.o;if(r&&r.pagoCC)h=h.replace(/(<\/h2>)/,` ${pill(r)}$1`)}catch(e){}return h}}catch(e){}
+})();
+</script>
+<script>
+/* v720: cartão de crédito — sem comprovativo de pagamento (o comprovativo é o extrato do cartão); quando o documento é pró-forma (ou não há documento), exige-se a FATURA. Despesas sem comprovante dispensam. */
+(function(){
+const ccOf=id=>(FX.banco||[]).find(b=>b.id===id);
+const isCC=m=>{try{return!!m&&N(m.valor)<0&&isCartaoCr(ccOf(m.contaId))}catch(e){return false}};
+window.ccMovIsCC=isCC;
+try{movCpIsento=(function(I0){return function(m){return isCC(m)||I0.apply(this,arguments)}})(movCpIsento)}catch(e){}
+movSemCP=(function(S0){return function(m){return isCC(m)||S0.apply(this,arguments)}})(movSemCP);
+movTemCP=(function(T0){return function(m){return isCC(m)||T0.apply(this,arguments)}})(movTemCP);
+const semFT=r=>!!r&&(r.semFatura||r.dscPedido||(r.faturas||[]).some(f=>f&&(f.tipo==="DSC"||f.tipo==="AF"))||((r.itens||[]).length&&(r.itens||[]).every(it=>it&&it.docT==="SC"))||!isItT(r.tipo));
+const temFT=r=>rpFats(r).some(f=>!/^(PF|PRO)/i.test(String(f.tipo||"")));
+const MSG="Fatura (obrigatória no cartão de crédito — o comprovativo de pagamento é o extrato do cartão; a pró-forma não basta)";
+window.ccPrecisaFT=(r,add)=>!semFT(r)&&!temFT(r)&&!(add||[]).some(f=>f&&f.a&&f.a.url&&!/^(PF|PRO)/i.test(String(f.tipo||"")));
+rpCheck=(function(C0){return function(r){const E=C0.apply(this,arguments)||[];try{if(FXD&&FXD.k==="rpf"&&FXD.fromMov&&r===FXD.o){const L=FXD.fromMov.map(id=>FX.mov.find(z=>z.id===id)).filter(Boolean);if(L.length&&L.every(isCC)){for(let i=E.length-1;i>=0;i--)if(/comprovativo de pagamento/i.test(E[i]))E.splice(i,1);if(ccPrecisaFT(r)&&!E.some(x=>/fatura/i.test(x)))E.push(MSG.charAt(0).toLowerCase()+MSG.slice(1))}}}catch(e){}return E}})(rpCheck);
+concOk=(function(K0){return async function(){try{const L=concMovs(),o=FXD&&FXD.o||{};if(L.length&&L.every(isCC)){const C=concCands(concVirt(L),o.q),x=C[o.pick];if(x&&x.k==="rp"&&x.x&&x.x.r){const add=(o.nf||[]).filter(f=>f&&(f.tipo||String(f.num||"").trim()||(f.a&&f.a.url)));if(ccPrecisaFT(x.x.r,add)){const st=document.getElementById("fxst"),t="Anexe a fatura de "+x.x.r.num+" — no cartão de crédito não se pede comprovativo, mas a pró-forma não basta.";if(st)st.textContent=t;toast(t);return}}}}catch(e){console.warn("v720",e)}return K0.apply(this,arguments)}})(concOk);
+FXDRAW.conc=(function(D0){return function(){let h=D0.apply(this,arguments);try{const L=concMovs();if(L.length&&L.every(isCC)){h=h.replace(/só o comprovativo é obrigatório/g,"no cartão de crédito a fatura é obrigatória; o comprovativo é o extrato do cartão").replace(/ainda sem fatura \(opcional — só o comprovativo é obrigatório\)/g,"ainda sem fatura (obrigatória no cartão de crédito)").replace(/Anexe o comprovativo de pagamento[^<]{0,80}obrigat[^<]*/g,"Comprovativo: não é preciso (extrato do cartão de crédito)")}}catch(e){}return h}})(FXDRAW.conc);
+})();
+</script>
+<script>
+/* v721: (1) conciliação — caixa «Pagamento Já Registado no Centro de Pagamentos» (pedido, fatura, data, comprovativo) com conciliação num clique, sem anexar de novo;
+   (2) n.º da requisição (RP26-0312) na descrição do banco → o pedido vai para o topo;
+   (3) conta corrente do fornecedor: clicar num pagamento abre só o comprovativo dessa transação */
+(function(){
+const RPRX=/RP\s*-?\s*(\d{2})\s*[-\/ ]?\s*(\d{3,4})/ig;
+const rpNums=m=>{const out=[];String(m&&m.desc||"").replace(RPRX,(x,a,b)=>{out.push("RP"+a+"-"+String(b).padStart(4,"0"));return x});return out};
+window.movRpNums=rpNums;
+const CC0=concCands;concCands=function(m,q){let R=CC0.apply(this,arguments);try{if(!m||(m.ids&&m.ids.length>1))return R;const L=rpNums(m);if(!L.length)return R;const S=new Set(L);let ch=false;R.forEach(c=>{if(c.k==="rp"&&c.x&&c.x.r&&S.has(c.x.r.num)){c.sc+=300;c.rpDesc=true;ch=true}});
+  if(!R.some(c=>c.rpDesc)&&(!q||!String(q).trim())){try{fcpRows().forEach(x=>{if(x.k!=null||!x.r||!S.has(x.r.num)||x.r.estado==="Rejeitado")return;const lig=rpMovs(x.r.id).reduce((s,z)=>s+(N(z.lig.valor)||Math.abs(N(z.valor))),0);const M=window.concRegMatch?concRegMatch(x.r,m):[];R.push({k:"rp",id:x.r.id,kk:null,x,lig,sc:300,fm:false,rpDesc:true,reg:M.length?M:undefined});ch=true})}catch(e){}}
+  if(ch)R.sort((a,b)=>b.sc-a.sc)}catch(e){console.warn("v721 cands",e)}return R};
+const cpOf=p=>[p.comp,...(p.comps||[])].filter(a=>a&&a.url);
+const dd=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5)||0;
+const fats=r=>(r.faturas||[]).filter(f=>f&&f.num).map(f=>(f.tipo||"FT")+" "+f.num).join(", ");
+window.__regBox=[];
+FXDRAW.conc=(function(D0){return function(){let h=D0.apply(this,arguments);try{const o=FXD.o||{};if(o.pick!=null)return h;const L=concMovs();if(L.length!==1)return h;const m=concVirt(L);if(!(N(m.valor)<0))return h;
+  const C=concCands(m,o.q),rows=[];C.forEach((c,i)=>{if(c.k!=="rp"||!c.x||!c.x.r)return;if(c.reg&&c.reg.length)c.reg.forEach(({p})=>rows.push({i,c,p,dd:dd(p.data,m.data)}));else if(c.rpDesc)rows.push({i,c,p:null,dd:0})});
+  rows.sort((a,b)=>(b.c.rpDesc?1:0)-(a.c.rpDesc?1:0)||a.dd-b.dd);const R=rows.slice(0,4);window.__regBox=R;if(!R.length)return h;
+  const tr=R.map((x,k)=>{const r=x.c.x.r,cp=x.p?cpOf(x.p):[];return`<tr${k===0?' class="hl"':""}><td><b>${esc(r.num)}</b>${x.c.rpDesc?' <span class="pill ok" title="O n.º da requisição está na descrição do banco">n.º na descrição</span>':""}</td><td class="small">${esc(fats(r)||"—")}</td><td>${x.p?fmtD(x.p.data):"—"}</td><td class="r"><b>${x.p?fmtN(N(x.p.valor),2):"—"}</b></td><td>${cp.length?`<button type="button" class="lnk" data-rgcp="${k}">📎 ${esc((cp[0].nome||"Comprovativo").slice(0,38))}</button>`:'<span class="small muted">sem comprovativo</span>'}</td><td style="text-align:right;white-space:nowrap">${x.p?`<button type="button" class="btn sm pri" data-rgok="${k}">✓ Conciliar</button>`:`<button type="button" class="btn sm" data-fxo="concpick|${x.i}">Selecionar</button>`}</td></tr>`}).join("");
+  const box=`<section class="fxsec" style="border-color:#1fa36b;background:#f2faf6"><h3>Pagamento Já Registado no Centro de Pagamentos</h3><div class="fxtw" style="border:1px solid var(--line,#dde3df);border-radius:8px;overflow:hidden;background:#fff"><table class="g fxcp"><thead><tr><th>Requisição</th><th>Fatura(s)</th><th>Data Pag.</th><th class="r">Valor Pago</th><th>Comprovativo</th><th></th></tr></thead><tbody>${tr}</tbody></table></div><p class="small muted" style="margin:6px 0 0">O comprovativo já está no pedido: ao conciliar fica só ligado ao banco — não se anexa de novo nem se duplica o pagamento.</p></section>`;
+  const e=h.search(/<h3>Escolha o [Pp]edido do [Cc]entro de [Pp]agamentos<\/h3>/);if(e<0)return h;const s=h.lastIndexOf("<section",e);if(s<0)return h;h=h.slice(0,s)+box+h.slice(s)}catch(e){console.warn("v721 box",e)}return h}})(FXDRAW.conc);
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-rgok],[data-rgcp]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopPropagation();const x=window.__regBox[+(b.dataset.rgok??b.dataset.rgcp)];if(!x)return;
+  if(b.dataset.rgcp!=null){const a=cpOf(x.p)[0];if(a)anxVer(a.url,a.nome||"Comprovativo");return}
+  FXD.o.pick=x.i;fxDraw();await new Promise(r=>setTimeout(r,150));const ok=document.querySelector('#fxdw [data-alok],[data-alok]');if(ok)ok.click()},true);
+// conta corrente: pagamento → só o comprovativo dessa transação
+const pd=t=>{const M=String(t||"").match(/(\d{2})\/(\d{2})\/(\d{4})/);return M?M[3]+"-"+M[2]+"-"+M[1]:""};
+const nv=t=>N(String(t||"").replace(/\s/g,"").replace(/\./g,"").replace(",","."));
+function cpLinha(nome,data,v){const R=(FX.rp||[]).filter(r=>(rpBenef(r)||"—")===nome),P=[];R.forEach(r=>(r.pagamentos||[]).forEach(p=>{if(p.data===data)P.push(p)}));
+  const ex=P.find(p=>Math.abs(N(p.valor)-v)<0.5&&cpOf(p).length);if(ex)return cpOf(ex)[0];
+  const G={};P.forEach(p=>{const a=cpOf(p)[0];if(!a)return;(G[a.url]=G[a.url]||{a,s:0}).s+=N(p.valor)});const g=Object.values(G).find(z=>Math.abs(z.s-v)<0.5);if(g)return g.a;
+  const mv=(FX.mov||[]).find(m=>m.data===data&&Math.abs(Math.abs(N(m.valor))-v)<0.5&&(m.comps||[]).some(a=>a&&a.url));if(mv)return mv.comps.find(a=>a&&a.url);
+  const vs=Object.values(G);return vs.length===1?vs[0].a:null}
+window.__cpLinha=cpLinha;let CXP=null;
+window.addEventListener("mousedown",e=>{CXP=null;const t=e.target.closest&&e.target.closest('tr[data-ccxo^="rp|"]');if(!t||e.target.closest("button,a,.ccxdt,[data-ccxd]"))return;const F=FXF.fccx||{};if(F.t!=="f"||!F.nome)return;const sp=t.querySelector(".ccx-p");if(!sp||!/^(PG|EC)$/.test(sp.textContent.trim()))return;
+  const td=[...t.children],data=pd(td[0]&&td[0].textContent);let v=0;for(let i=td.length-3;i>=0;i--){const n=nv(td[i].textContent);if(n>0&&/\d,\d{2}/.test(td[i].textContent)){v=n;break}}const a=cpLinha(F.nome,data,v);if(a)CXP={a,t:Date.now()}},true);
+fxOpen=(function(O0){return function(k){if(k==="rpd"&&CXP&&Date.now()-CXP.t<2000){const a=CXP.a;CXP=null;FXD=null;return anxVer(a.url,a.nome||"Comprovativo")}return O0.apply(this,arguments)}})(fxOpen);
+})();
+</script>
+<script>
+/* v722: conciliação de pagamentos já registados mais segura (escolha pelo pedido, não pela posição; aviso quando se escolhe um pedido que não tem esse pagamento);
+   recebimentos já registados no Centro de Recebimentos; pesquisa imediata nas listas (sem Enter); aviso «Ficou por gravar» só depois de uma atualização do sistema */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 722"}catch(e){}
+const cpOf=p=>[p&&p.comp,...((p&&p.comps)||[])].filter(a=>a&&a.url);
+const fats=r=>(r.faturas||[]).filter(f=>f&&f.num).map(f=>(f.tipo||"FT")+" "+f.num).join(", ");
+const ddif=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5)||0;
+// 1) «✓ Conciliar» da caixa: procura o pedido pelo id no momento do clique
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-rgok]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopImmediatePropagation();
+  const x=(window.__regBox||[])[+b.dataset.rgok];if(!x||!x.c||!x.c.x)return;const rid=x.c.x.r.id,L=concMovs(),C=concCands(concVirt(L),FXD.o.q),i=C.findIndex(c=>c.k==="rp"&&c.x&&c.x.r&&c.x.r.id===rid&&c.kk==null);
+  if(i<0){toast("Não encontrei o pedido "+x.c.x.r.num+" na lista — procure-o pelo n.º.");return}FXD.o.pick=i;fxDraw();await new Promise(r=>setTimeout(r,150));const ok=document.querySelector("[data-alok]");if(ok)ok.click()},true);
+// 2) escolher um pedido que não tem este pagamento, quando outro tem → avisar e propor o certo
+const goReg=async(i)=>{FXD.o.pick=i;fxDraw();await new Promise(r=>setTimeout(r,150));const ok=document.querySelector("[data-alok]");if(ok)ok.click()};
+concOk=(function(K0){return async function(){try{const L=concMovs(),o=FXD&&FXD.o||{};if(L.length===1&&N(L[0].valor)<0){const m=concVirt(L),C=concCands(m,o.q),x=C[o.pick];
+  if(x&&x.k==="rp"&&x.x&&x.x.r&&!(x.reg&&x.reg.length)){const r=x.x.r,v=Math.abs(N(m.valor)),yi=C.findIndex(c=>c!==x&&c.k==="rp"&&c.reg&&c.reg.length&&c.kk==null);
+    if(yi>=0){const y=C[yi],p=y.reg[0].p;if(await uiConfirm("O pagamento de "+fmtN(v,2)+" de "+fmtD(p.data)+" está registado no "+y.x.r.num+(fats(y.x.r)?" ("+fats(y.x.r)+")":"")+", com comprovativo — não no "+r.num+".\n\nConciliar com o "+y.x.r.num+" (recomendado)?"))return goReg(yi);}
+    else{const tot=rpTot(r).tot,pg=rpPago(r),lig=rpMovs(r.id).filter(z=>!L.some(q=>q.id===z.id)).reduce((s,z)=>s+(N(z.lig&&z.lig.valor)||Math.abs(N(z.valor))),0);
+      if(pg>=tot-0.5&&lig+v>tot+0.5&&!await uiConfirm(r.num+" já está todo pago ("+fmtN(pg,2)+") e nenhum dos seus pagamentos é de "+fmtN(v,2)+" por ligar ao banco.\n\nSe conciliar, este movimento fica a mais neste pedido. Continuar mesmo assim?"))return}}}}catch(e){console.warn("v722 guard",e)}return K0.apply(this,arguments)}})(concOk);
+// 3) entradas: recebimento já registado no Centro de Recebimentos
+const freeRecs=(z,m)=>{const v=Math.abs(N(m.valor)),R=(z.recs||[]).map((p,i)=>({p,i})),used=new Set();(FX.mov||[]).filter(q=>q.id!==m.id&&q.lig&&q.lig.k==="rec"&&q.lig.id===z.id).forEach(q=>{const w=N(q.lig.valor)||Math.abs(N(q.valor));const k=R.find(x=>!used.has(x.i)&&Math.abs(N(x.p.valor)-w)<0.5);if(k)used.add(k.i)});return R.filter(x=>!used.has(x.i)&&Math.abs(N(x.p.valor)-v)<0.5)};
+window.__recBox=[];
+FXDRAW.conc=(function(D0){return function(){let h=D0.apply(this,arguments);try{const o=FXD.o||{};if(o.pick!=null)return h;const L=concMovs();if(L.length!==1)return h;const m=concVirt(L);if(!(N(m.valor)>0))return h;
+  const C=concCands(m,o.q),rows=[];C.forEach((c,i)=>{if(c.k!=="rec"||!c.z)return;freeRecs(c.z,m).forEach(({p})=>rows.push({i,id:c.z.id,z:c.z,p,dd:ddif(p.data,m.data)}))});rows.sort((a,b)=>a.dd-b.dd);const R=rows.slice(0,4);window.__recBox=R;if(!R.length)return h;
+  const tr=R.map((x,k)=>{const cp=cpOf(x.p);return`<tr${k===0?' class="hl"':""}><td><b>${esc(x.z.fatura||"—")}</b></td><td class="small">${esc(x.z.cliente||x.z.obraCod||"")}</td><td>${fmtD(x.p.data)}</td><td class="r"><b>${fmtN(N(x.p.valor),2)}</b></td><td>${cp.length?`<button type="button" class="lnk" data-rccp="${k}">📎 ${esc((cp[0].nome||"Comprovativo").slice(0,38))}</button>`:'<span class="small muted">—</span>'}</td><td style="text-align:right"><button type="button" class="btn sm pri" data-rcok="${k}">✓ Conciliar</button></td></tr>`}).join("");
+  const box=`<section class="fxsec" style="border-color:#1fa36b;background:#f2faf6"><h3>Recebimento Já Registado no Centro de Recebimentos</h3><div style="border:1px solid var(--line,#dde3df);border-radius:8px;overflow:hidden;background:#fff"><table class="g fxcp"><thead><tr><th>Fatura</th><th>Cliente</th><th>Data Rec.</th><th class="r">Valor Recebido</th><th>Comprovativo</th><th></th></tr></thead><tbody>${tr}</tbody></table></div><p class="small muted" style="margin:6px 0 0">O recebimento já está registado: ao conciliar fica só ligado ao banco — não se regista de novo.</p></section>`;
+  const s=h.indexOf('<section',h.indexOf('</section>')+1);if(s<0)return h;h=h.slice(0,s)+box+h.slice(s)}catch(e){console.warn("v722 rec",e)}return h}})(FXDRAW.conc);
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-rcok],[data-rccp]");if(!b||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopImmediatePropagation();const x=window.__recBox[+(b.dataset.rcok??b.dataset.rccp)];if(!x)return;
+  if(b.dataset.rccp!=null){const a=cpOf(x.p)[0];if(a)anxVer(a.url,a.nome||"Comprovativo");return}
+  const L=concMovs(),C=concCands(concVirt(L),FXD.o.q),i=C.findIndex(c=>c.k==="rec"&&c.z&&c.z.id===x.id);if(i<0)return;FXD.o.pick=i;FXD.o.pagar=false;b.disabled=true;await concOk()},true);
+// 4) pesquisa imediata nos campos de pesquisa das listas (sem Enter)
+let lfT;document.addEventListener("input",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.lf||t.tagName!=="INPUT"||!/^(text|search|)$/.test(t.type||"text"))return;if(t.closest("#drawerHost"))return;clearTimeout(lfT);const key=t.dataset.lf,val=t.value;
+  lfT=setTimeout(()=>{const[k,f]=key.split("|");FXF[k]=Object.assign({},FXF[k]||{},{[f]:val});const pos=t.selectionStart;render(true);setTimeout(()=>{const n=document.querySelector('input[data-lf="'+key.replace(/"/g,'\\"')+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},0)},300)},true);
+// 5) «Ficou por gravar»: só depois de uma atualização do sistema (no uso normal, o rascunho é limpo quando o formulário fecha)
+const KEY="mbt_draft",VK="mbt_appver",T0=Date.now();let ver="";try{const S=document.scripts;ver=S.length+":"+(S[S.length-1]&&S[S.length-1].text.length)}catch(e){}
+let upd=false;try{const prev=localStorage.getItem(VK);upd=!!prev&&prev!==ver||!prev;localStorage.setItem(VK,ver);const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d&&!upd)localStorage.removeItem(KEY)}catch(e){}
+window.__draftOk=d=>!!(upd&&d&&d.t<T0);
+setInterval(()=>{try{if(FXD)return;const d=JSON.parse(localStorage.getItem(KEY)||"null");if(!d)return;if(upd&&d.t<T0)return;const dh=document.getElementById("drawerHost");if(dh&&dh.innerHTML.trim())return;localStorage.removeItem(KEY);document.querySelectorAll("[data-rasc717]").forEach(x=>x.remove())}catch(e){}},2000);
+})();
+</script>
+<script>
+/* v723: (1) anular uma conciliação retira sempre o pagamento certo do pedido (mesmo que o valor tenha sido acertado depois);
+   (2) o acerto automático do pagamento (v646) nunca põe um pagamento acima da saída do banco nem marca como «Parcial» uma saída toda conciliada;
+   (3) aviso quando se regista uma fatura de fornecedor que já está noutro pedido */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 723"}catch(e){}
+try{desPagIdx=(function(D0){return function(r,m,val){let i=D0.apply(this,arguments);if(i>=0)return i;const P=(r&&r.pagamentos)||[];i=P.findIndex(p=>p&&(p.movLig===m.id||p.movId===m.id));if(i>=0)return i;
+  const C=P.map((p,k)=>({p,k})).filter(x=>x.p&&!x.p.compensacao&&x.p.data===m.data&&(!x.p.contaId||x.p.contaId===m.contaId)&&(x.p.ref==="débito no extrato"||Math.abs(N(x.p.valor)-val)<=Math.max(1,val*0.01)));return C.length===1?C[0].k:-1}})(desPagIdx)}catch(e){console.warn("v723 dpi",e)}
+try{desExec=(function(E0){return async function(P){try{(P&&P.movs||[]).forEach(z=>{if(N(z.assocVal))z.assocVal=0})}catch(e){}return E0.apply(this,arguments)}})(desExec)}catch(e){console.warn("v723 dex",e)}
+let dupOk="";const nk=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+rpSave=(function(S0){return async function(btn){try{if(FXD&&FXD.k==="rpf"&&FXD.o){const r=FXD.o,b=fxNorm(rpBenef(r)||"");const F=(r.faturas||[]).filter(f=>f&&String(f.num||"").trim()&&!["DSC","AF"].includes(f.tipo));
+  if(b&&F.length){const hit=[];F.forEach(f=>{const k=nk(f.num);(FX.rp||[]).forEach(q=>{if(!q||q.id===r.id||["Rejeitado","Anulado","Anulada"].includes(q.estado)||fxNorm(rpBenef(q)||"")!==b)return;if((q.faturas||[]).some(g=>g&&nk(g.num)===k))hit.push(f.num+" → "+q.num+" ("+(q.estado||"")+(rpPago(q)>0?", pago "+fmtN(rpPago(q),2):"")+")")})});
+   const key=hit.join("|");if(hit.length&&dupOk!==r.id+"#"+key){if(!await uiConfirm("Atenção: esta(s) fatura(s) já está(ão) registada(s) noutro pedido do mesmo fornecedor:\n\n• "+[...new Set(hit)].join("\n• ")+"\n\nRegistar a mesma fatura duas vezes duplica o custo e o pagamento na conta corrente. Gravar mesmo assim?"))return;dupOk=r.id+"#"+key}}}}catch(e){console.warn("v723 dup",e)}return S0.apply(this,arguments)}})(rpSave);
+})();
+</script>
+<style>
+table.xst td{padding:1px 6px!important;line-height:1.25;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+table.xst{table-layout:fixed;width:100%}
+table.xst th{padding:4px 6px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.xst td.fxw2{white-space:nowrap!important}
+table.xst td:last-child{overflow:visible;max-width:none}table.xst td:last-child .xsno{margin-left:4px}
+table.xst th:nth-child(1){width:28px}table.xst th:nth-child(2){width:92px}table.xst th:nth-child(3){width:106px}table.xst th:nth-child(4){width:150px}table.xst th:nth-child(5){width:170px}table.xst th:nth-child(7){width:120px}table.xst th:nth-child(8){width:72px}table.xst th:nth-child(9){width:130px}table.xst th:nth-child(10){width:96px}table.xst th:nth-child(11){width:190px}
+table.xst td:nth-child(3) .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
+table.xst td .btn.sm{padding:0 8px;min-height:22px;line-height:20px;font-size:11.5px}
+table.xst td .pill{padding:0 6px;font-size:10.5px;line-height:16px}
+table.xst td input[type=checkbox]{margin:0}
+table.xst td.xsds{color:var(--muted,#5b6b63)}
+table.xst td.xsds b{color:var(--ink,#1d2a24);font-weight:600}
+.exst{font-size:11.5px;white-space:nowrap}.exst.ok{color:#0b7a46;font-weight:600}.exst.wa{color:#9a5b00}
+table.rpdoc td{padding:2px 6px;font-size:12.5px;vertical-align:middle}table.rpdoc td.r{text-align:right}
+</style>
+<script>
+/* v724: Gestão Documental — linhas finas, descrição, envio individual visível, pesquisa por n.º/valor; despesas sem comprovante fora do X-Soft;
+   estado do extrato do mês nas transferências internas e encargos (filtro por mês); documentos do pedido com o pagamento a que pertencem;
+   anti-duplicação: o mesmo ficheiro não se anexa duas vezes sem aviso; pedido novo a partir do banco quando já há um pedido pago igual sem banco */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 724"}catch(e){}
+const sp=s=>String(s||"").replace(/[\s  ]+/g," ").trim();
+const isDscRp=r=>{if(!r)return false;const F=r.faturas||[],I=r.itens||[];return!!(r.semFatura||r.dscPedido||(F.length&&F.every(f=>f&&f.tipo==="DSC"))||(I.length&&I.every(it=>it&&it.docT==="SC")))};
+window.isDscRp=isDscRp;
+// ---------------- A) lista do X-Soft: sem DSC, com descrição, pesquisa melhor
+const numQ=q=>{const s=String(q||"").replace(/[\s  ]/g,"").replace(/^-/,"");if(!/^[\d.,]+$/.test(s))return null;let n=s;if(/,\d{1,2}$/.test(n))n=n.replace(/\./g,"").replace(",",".");else if(/\.\d{1,2}$/.test(n)&&!/\.\d{3}/.test(n))n=n.replace(/,/g,"");else n=n.replace(/[.,]/g,"");const x=parseFloat(n);return isNaN(x)?null:{x,dig:s.replace(/[.,]/g,"")}};
+const hayOf=d=>fxNorm(sp([d.ref,d.terc,d.tipo,d.tt,d.a&&d.a.nome,d.desc,fmtN(N(d.valor),2),String(Math.round(N(d.valor)*100)/100),d.data,d.data&&fmtD(d.data),d.conta&&contaCod((FX.banco||[]).find(b=>b.id===d.conta)),d.xs&&d.xs.motivo].join(" ")));
+const matchQ=(d,q)=>{const nq=numQ(q);if(nq){const v=Math.abs(N(d.valor));if(Math.round(nq.x*100)===Math.round(v*100)||Math.floor(nq.x)===Math.floor(v)&&!/[.,]\d{1,2}$/.test(q.trim()))return true;if(fxNorm(String(d.ref||"")).replace(/\D/g,"").includes(nq.dig)&&nq.dig.length>=3)return true}
+  const H=hayOf(d);return fxNorm(sp(q)).split(" ").filter(Boolean).every(t=>H.includes(t))};
+const enrich=L=>{const out=[];const dscMov=new Set();(FX.mov||[]).forEach(m=>{if(m.lig&&m.lig.k==="dsc")(m.comps||[]).forEach(a=>a&&a.url&&dscMov.add(a.url))});
+  (L||[]).forEach(d=>{try{if(!d||!d.a)return;const r=d.rp?(FX.rp||[]).find(q=>q.id===d.rp):null;
+    if(d.tipo!=="Autofaturação"){if(r&&isDscRp(r))return;if(dscMov.has(d.a.url))return;if(/ · DSC\b/.test(String(d.ref||"")))return}
+    if(d.desc==null){let t="";if(r){try{t=rpDesc(r)||""}catch(e){}const F=(r.faturas||[]).filter(f=>f&&f.num).map(f=>(f.tipo||"FT")+" "+f.num);if(F.length&&d.tipo!=="Fatura")t+=(t?" · ":"")+F.join(", ")}d.desc=sp(t);if(/Comprovativo/i.test(d.tipo||"")&&/\(\d+\)$/.test(String(d.ref||""))||(/Comprovativo/i.test(d.tipo||"")&&r&&(r.pagamentos||[]).some(p=>(p.comps||[]).length&&p.comp&&p.comp.url===d.a.url))){const fn=String(d.a.nome||"").replace(/\.[a-z0-9]{2,5}$/i,"");if(fn)d.desc=fn+(d.desc?" · "+d.desc:"")}}out.push(d)}catch(e){out.push(d)}});return out};
+window.__xsEnrich=enrich;
+xsList=(function(X0){return function(){const q=sp(XSF.q||"");if(!q)return enrich(X0.apply(this,arguments));XSF.q="";let L;try{L=X0.apply(this,arguments)}finally{XSF.q=q}return enrich(L).filter(d=>matchQ(d,q))}})(xsList);
+// ---------------- B) tabela fina com Descrição
+V.fxs=(function(V0){return function(){let h=V0.apply(this,arguments);try{if(FXF.fxsTab==="falta")return h;const k=h.indexOf('data-xsck=');if(k<0)return h;const t0=h.lastIndexOf('<table class="g fxcp"',k);if(t0<0)return h;
+  h=h.slice(0,t0)+'<table class="g fxcp xst"'+h.slice(t0+'<table class="g fxcp"'.length);
+  const M=new Map();try{xsList().forEach(d=>d&&d.a&&M.set(d.a.url,d))}catch(e){}
+  h=h.replace(/(<table class="g fxcp xst"[\s\S]*?<th>Terceiro<\/th>)/,'$1<th>Descrição</th>');
+  h=h.replace(/<tr>(<td style="width:28px"><input type="checkbox" data-xsck="([^"]*)">[\s\S]*?)<\/tr>/g,(s0,body,url)=>{const d=M.get(url.replace(/&amp;/g,"&"));const ds=d?String(d.desc||""):"";const fn=d&&d.a&&d.a.nome?d.a.nome:"";
+    body=body.replace('>Comprovativo de Pagamento</span>','>Comprovativo</span>').replace(/>✕ não enviar</g,'>✕<');const cell=`<td class="xsds" title="${esc(ds+(fn?" — "+fn:""))}">${esc(ds||fn||"—")}</td>`;return"<tr>"+body.replace(/(<td class="fxw2"[^>]*>[\s\S]*?<\/td>)/,(c)=>c.replace(/^<td class="fxw2"/,'<td class="fxw2" title="'+esc(d?d.terc||"":"")+'"')+cell)+"</tr>"});
+  h=h.replace(/placeholder="Pesquisar: requisição, terceiro, valor, ficheiro…"/,'placeholder="Pesquisar: n.º da requisição, valor, terceiro, descrição, ficheiro…"')}catch(e){console.warn("v724 xs",e)}return h}})(V.fxs);
+// ---------------- C) estado do extrato do mês
+const lastOf=()=>{const L={};(FX.mov||[]).forEach(m=>{if(m.contaId&&m.data&&(!L[m.contaId]||m.data>L[m.contaId]))L[m.contaId]=m.data});return L};
+const eom=mes=>{const[y,m]=String(mes).split("-").map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)};
+const minus=(d,n)=>new Date(new Date(d+"T00:00:00Z").getTime()-n*864e5).toISOString().slice(0,10);
+const cOk=(LD,cid,mes)=>{const l=LD[cid]||"",e=eom(mes);return l>e||l>=minus(e,3)};
+const ctC=id=>{try{return contaCod((FX.banco||[]).find(b=>b.id===id))}catch(e){return"?"}};
+const stHtml=(falta,LD,extra)=>falta.length?`<span class="exst wa" title="${esc(falta.map(c=>ctC(c)+" — extrato até "+(LD[c]?fmtD(LD[c]):"—")).join("\n"))}">⚠ Falta extrato: ${esc(falta.slice(0,3).map(c=>ctC(c)+" (até "+(LD[c]?fmtD(LD[c]).slice(0,5):"—")+")").join(", "))}${falta.length>3?" +"+(falta.length-3):""}</span>`:extra?`<span class="exst wa">⚠ ${esc(extra)}</span>`:`<span class="exst ok">✓ Extrato completo — pode enviar</span>`;
+const cutTd=(row,n,ins)=>{let i=0,p=0;while(i<n){const k=row.indexOf("</td>",p);if(k<0)return row;p=k+5;i++}return row.slice(0,p)+ins+row.slice(p)};
+V.fdti=(function(V0){return function(){let h=V0.apply(this,arguments);try{const LD=lastOf();h=h.replace(/(<th[^>]*>Total<\/th>)/,'$1<th>Extrato do Mês</th>');
+  h=h.replace(/<tr><td><a href="#" data-dtimes="(\d{4}-\d{2})">[\s\S]*?<\/tr>/g,(row,mes)=>{const C=new Set();(FX.mov||[]).forEach(m=>{if((m.data||"").slice(0,7)===mes&&m.contaId){const c=(FX.banco||[]).find(b=>b.id===m.contaId);if(!(c&&typeof isCartaoCr==="function"&&isCartaoCr(c)))C.add(m.contaId)}});
+    const falta=[...C].filter(c=>!cOk(LD,c,mes));let semC=0;try{const t=row.split("</td>")[2]||"";semC=N((t.replace(/<[^>]+>/g,"").match(/\d+/)||[0])[0])}catch(e){}
+    return cutTd(row,4,`<td>${stHtml(falta,LD,!falta.length&&semC?semC+" transferência(s) sem conta identificada":"")}</td>`)});
+  }catch(e){console.warn("v724 trf",e)}return h}})(V.fdti);
+V.fdenc=(function(V0){return function(){let h=V0.apply(this,arguments);try{const LD=lastOf(),F=FXF.fdenc||{};const meses=[...new Set([...h.matchAll(/data-denv="[^"|]*\|(\d{4}-\d{2})"/g)].map(x=>x[1]))].sort().reverse();
+  const sel=`<select class="in" data-lf="fdenc|mes" style="width:150px"><option value="">Todos os meses</option>${meses.map(m=>`<option value="${m}"${F.mes===m?" selected":""}>${esc(typeof mesLbl==="function"?mesLbl(m):m)}</option>`).join("")}</select>`;
+  h=h.replace(/(<select class="in" data-lf="fdenc\|conta"[\s\S]*?<\/select>)/,"$1 "+sel);
+  h=h.replace(/(<th[^>]*>Total<\/th>)/,'$1<th>Extrato do Mês</th>');
+  const kept=[];h=h.replace(/<tr><td><a href="#" data-denv="([^"|]*)\|(\d{4}-\d{2})">[\s\S]*?<\/tr>/g,(row,cid,mes)=>{if(F.mes&&F.mes!==mes)return"";kept.push(row);const ok=cOk(LD,cid,mes);return cutTd(row,8,`<td>${ok?`<span class="exst ok">✓ Completo</span>`:`<span class="exst wa" title="Último movimento importado: ${LD[cid]?fmtD(LD[cid]):"—"}">⚠ Até ${LD[cid]?fmtD(LD[cid]):"—"}</span>`}</td>`)});
+  if(F.mes){h=h.replace(/<tr[^>]*>\s*<td[^>]*>\s*<b>Total<\/b>[\s\S]*?<\/tr>/,()=>{const S=[0,0,0,0,0,0];kept.forEach(r=>{const T=r.split("</td>");for(let j=0;j<6;j++){const t=(T[2+j]||"").replace(/<[^>]+>/g,"").replace(/[\s  ]/g,"").replace(/—/g,"");S[j]+=N(t.replace(/\./g,"").replace(",","."))||0}});return`<tr><td colspan="2"><b>Total ${esc(typeof mesLbl==="function"?mesLbl(F.mes):F.mes)}</b></td>${S.map(v=>`<td class="r"><b>${fmtN(v,2)}</b></td>`).join("")}<td></td><td></td><td></td><td></td></tr>`})}
+  else h=h.replace(/(<tr[^>]*>\s*<td[^>]*>\s*<b>Total<\/b>[\s\S]*?)(<\/tr>)/,(s0,a,b)=>cutTd(a,8,"<td></td>")+b);
+  }catch(e){console.warn("v724 enc",e)}return h}})(V.fdenc);
+// ---------------- D) documentos do pedido com o pagamento a que pertencem
+const cpOf=p=>[p&&p.comp,...((p&&p.comps)||[])].filter(a=>a&&a.url);
+const lnk=a=>{try{return anexoLink(a)}catch(e){return`<a href="${esc(a.url)}" target="_blank" rel="noopener">📄 ${esc(a.nome||"documento")}</a>`}};
+const movDe=(r,p)=>(FX.mov||[]).find(m=>m.lig&&m.lig.k==="rp"&&[m.lig.id,...(m.lig.rps||[]),...(m.lig.multi||[]),...Object.keys(m.lig.aloc||{})].includes(r.id)&&(p.movId===m.id||p.movLig===m.id||(m.data===p.data&&(!p.contaId||m.contaId===p.contaId))));
+FXDRAW.rpd=(function(D0){return function(){let h=D0.apply(this,arguments);try{const r=(FX.rp||[]).find(q=>q.id===(FXD&&FXD.id))||(FXD&&FXD.o);if(!r)return h;const R=[],seen=new Set();const add=(t,a,x)=>{if(!a||!a.url||seen.has(a.url))return;seen.add(a.url);R.push(Object.assign({t,a},x||{}))};
+  const d=r.docs||{};add("Proforma",d.proforma);(d.outros||[]).forEach(a=>add(a&&a.t==="P"?"Proforma":"Outro documento",a));
+  (r.faturas||[]).forEach(f=>add(/^AF/.test(f.tipo||"")?"Autofaturação":f.tipo==="DSC"?"Despesa sem comprovante":"Fatura",f.a,{info:[(f.tipo||"FT")+" "+(f.num||"s/ n.º"),f.data?fmtD(f.data):""].filter(Boolean).join(" · "),v:N(f.valor)}));
+  (r.pagamentos||[]).forEach(p=>{const m=movDe(r,p),C=cpOf(p);const bk=m?`<span class="pill good">✓ ${esc(ctC(m.contaId))} ${fmtD(m.data).slice(0,5)}</span>`:`<span class="pill warn">sem movimento</span>`;
+    if(!C.length)R.push({t:"Pagamento",a:null,info:fmtD(p.data)+(p.contaId?" · "+ctC(p.contaId):""),v:N(p.valor),bk,falta:true});C.forEach((a,j)=>add("Comprovativo de pagamento",a,{info:j?"(mesmo pagamento)":fmtD(p.data)+(p.contaId?" · "+ctC(p.contaId):""),v:j?null:N(p.valor),bk:j?"":bk}))});
+  add("Comprovativo de pagamento",d.comprovativo,{info:"do pedido"});(d.comps||[]).forEach(a=>add("Comprovativo de pagamento",a,{info:"do pedido"}));add("Nota",d.nota);
+  if(!R.length)return h;const nC=R.filter(x=>x.a&&/Comprovativo/.test(x.t)).length;
+  const sec=`<section class="fxsec" data-rpdoc724="1"><h3 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Documentos do Pedido (${R.filter(x=>x.a).length})${nC>1?`<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="btn sm pri" data-rpall="pdf|${esc(r.id)}">⤓ Os ${nC} Comprovativos num só PDF</button><button type="button" class="btn sm" data-rpall="zip|${esc(r.id)}">⤓ ZIP</button></span>`:""}</h3><div class="tw"><table class="g rpdoc" style="width:100%"><thead><tr><th>Tipo</th><th>Documento</th><th>Referência / Data</th><th class="r">Valor</th><th>Banco</th></tr></thead><tbody>${R.map(x=>`<tr><td class="small"><b>${esc(x.t)}</b></td><td>${x.a?lnk(x.a):'<span class="pill bad">falta o comprovativo</span>'}</td><td class="small">${esc(x.info||"")}</td><td class="r">${x.v!=null&&x.v!==""?fmtN(x.v,2):""}</td><td>${x.bk||""}</td></tr>`).join("")}</tbody></table></div></section>`;
+  const k=h.indexOf('Documentos do Pedido (');if(k>=0){const s=h.lastIndexOf("<section",k),e=h.indexOf("</section>",k);if(s>=0&&e>0){h=h.slice(0,s)+sec+h.slice(e+10);return h}}const i=h.indexOf("<section");h=i>=0?h.slice(0,i)+sec+h.slice(i):h+sec}catch(e){console.warn("v724 rpd",e)}return h}})(FXDRAW.rpd);
+// ---------------- E) o mesmo ficheiro não se anexa duas vezes sem aviso
+const hashOf=async f=>{try{const b=await f.arrayBuffer();const d=await crypto.subtle.digest("SHA-256",b);return[...new Uint8Array(d)].slice(0,16).map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return""}};
+function onde(h,nome){const out=[];const chk=(a,t)=>{if(!a||!a.url)return;if((h&&a.h===h)||(nome&&nome.length>12&&a.nome===nome))out.push(t)};
+  (FX.rp||[]).forEach(r=>{if(["Rejeitado","Anulado"].includes(r.estado))return;(r.pagamentos||[]).forEach(p=>cpOf(p).forEach(a=>chk(a,r.num+" · comprovativo do pagamento de "+fmtD(p.data)+" ("+fmtN(N(p.valor),2)+")")));(r.faturas||[]).forEach(f=>chk(f.a,r.num+" · fatura "+(f.num||"")));const d=r.docs||{};chk(d.comprovativo,r.num+" · comprovativo");chk(d.proforma,r.num+" · proforma")});
+  (FX.mov||[]).forEach(m=>(m.comps||[]).forEach(a=>chk(a,"banco "+ctC(m.contaId)+" · "+fmtD(m.data)+" ("+fmtN(Math.abs(N(m.valor)),2)+")")));return[...new Set(out)]}
+storeFile=(function(S0){return async function(file){if(!file)return S0.apply(this,arguments);let h="";try{h=await hashOf(file)}catch(e){}
+  try{const W=onde(h,file.name||"");if(W.length&&!await uiConfirm("Este ficheiro («"+(file.name||"")+"») já está anexado em:\n\n• "+W.slice(0,6).join("\n• ")+(W.length>6?"\n• …":"")+"\n\nAnexar o mesmo documento outra vez pode duplicar pagamentos ou faturas. Anexar mesmo assim?"))return null}catch(e){}
+  const r=await S0.apply(this,arguments);if(r&&h)r.h=h;return r}})(storeFile);
+// ---------------- F) pedido novo a partir do banco quando já há um pedido pago igual, sem banco
+rpSave=(function(S0){return async function(btn){try{if(FXD&&FXD.k==="rpf"&&FXD.fromMov&&FXD.o&&!FXD.o.id){const L=FXD.fromMov.map(id=>FX.mov.find(z=>z.id===id)).filter(Boolean),hit=[];
+  L.forEach(m=>{const v=Math.abs(N(m.valor));(FX.rp||[]).forEach(q=>{if(["Rejeitado","Anulado"].includes(q.estado))return;(q.pagamentos||[]).forEach(p=>{if(p.data===m.data&&(!p.contaId||p.contaId===m.contaId)&&Math.abs(N(p.valor)-v)<=Math.max(1,v*0.01)&&!movDe(q,p))hit.push(q.num+" — pago "+fmtN(N(p.valor),2)+" em "+fmtD(p.data)+", sem movimento do banco")})})});
+  if(hit.length&&!await uiConfirm("Já existe um pedido com este pagamento registado e ainda sem ligação ao banco:\n\n• "+[...new Set(hit)].join("\n• ")+"\n\nProvavelmente é esse — concilie com ele em vez de criar um pedido novo (senão o pagamento fica duplicado). Criar outro pedido mesmo assim?"))return}}catch(e){console.warn("v724 orf",e)}return S0.apply(this,arguments)}})(rpSave);
+// ---------------- F2) gravar o pedido só uma vez (duplo clique criava dois pedidos iguais)
+let rpBusy=false;rpSave=(function(S0){return async function(){if(rpBusy){toast("A gravar… aguarde.");return}rpBusy=true;try{return await S0.apply(this,arguments)}finally{setTimeout(()=>{rpBusy=false},600)}}})(rpSave);
+// ---------------- G) Documentos em Falta: o comprovativo arrastado fica também no pagamento do pedido
+try{docFaltaPut=(function(P0){return async function(kind,id,file){const n0=((FX.mov.find(q=>q.id===id)||{}).comps||[]).length;const res=await P0.apply(this,arguments);try{if(kind==="cp"){const m=FX.mov.find(q=>q.id===id);if(m&&(m.comps||[]).length>n0&&m.lig&&m.lig.k==="rp"){const a=m.comps[m.comps.length-1],r=FX.rp.find(q=>q.id===m.lig.id);if(r){const i=desPagIdx(r,m,N(m.lig.valor)||Math.abs(N(m.valor)));if(i>=0&&!cpOf(r.pagamentos[i]).length){r.pagamentos[i].comp=a;r.pagamentos[i].movId=r.pagamentos[i].movId||m.id;r.hist=(r.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Comprovativo anexado em Documentos em Falta (o mesmo do banco)"}]);await fxPut("rp",r)}}}}}catch(e){console.warn("v724 df",e)}return res}})(docFaltaPut)}catch(e){}
+})();
+</script>
+<script>
+/* v725: Alocação de Cartões — estado do cartão (bom / estragado) editável em qualquer alocação já devolvida; histórico numa secção fechada, com pesquisa e filtro por datas */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 725"}catch(e){}
+// ---------- estado do cartão ao editar uma alocação devolvida
+FXDRAW.aloc=(function(D0){return function(){let h=D0.apply(this,arguments);try{const o=FXD.o||{};if(!o.id||!o.fim)return h;if(o.estCart==null)o.estCart="Bom";
+  const sec=`<section class="fxsec"><h3>Estado do Cartão na Devolução (${fmtD(o.fim)})</h3><span class="empseg">${[["Bom","Em bom estado"],["Estragado","Estragado / danificado"]].map(([k,l])=>`<button type="button" data-al725="${k}"${o.estCart===k?' class="on"':""}>${l}</button>`).join("")}</span>${o.estCart==="Estragado"?`<div class="fxg" style="margin-top:8px">${fxIn("estragPor","Estragado por",{req:1,list:"fxFunc"})}${fxIn("estragObs","O que aconteceu",{w:2,ph:"ex.: cartão partido, chip danificado"})}</div>`:""}${o.estragReg?`<div class="small muted" style="margin-top:6px">Registado por ${esc(o.estragReg)}${o.estragEm?" em "+fmtD(String(o.estragEm).slice(0,10)):""}</div>`:""}</section>`;
+  const j=h.lastIndexOf('<div class="nvft"');h=j>=0?h.slice(0,j)+sec+h.slice(j):h+sec}catch(e){console.warn("v725 aloc",e)}return h}})(FXDRAW.aloc);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-al725]");if(!b||!FXD||FXD.k!=="aloc")return;e.preventDefault();e.stopPropagation();FXD.o.estCart=b.dataset.al725;if(FXD.o.estCart==="Estragado"&&!FXD.o.estragPor)FXD.o.estragPor=FXD.o.resp||"";fxDraw()},true);
+window.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-fxo="alocsave"]');if(!b||!FXD||FXD.k!=="aloc")return;const o=FXD.o||{};if(o.fim&&o.estCart==="Estragado"&&!String(o.estragPor||"").trim()){e.preventDefault();e.stopImmediatePropagation();FXD.err=["indique quem estragou o cartão"];fxDraw()}},true);
+const FP=fxPut;fxPut=async function(k,o){try{if(k==="aloc"&&o&&o.id&&FXD&&FXD.k==="aloc"&&FXD.o&&FXD.o.id===o.id&&o.fim){const old=(FX.aloc||[]).find(q=>q.id===o.id)||{},was=old.estCart||"Bom",now=o.estCart||"Bom";
+  if(now==="Estragado"){o.estragPor=String(o.estragPor||"").trim();o.estragObs=String(o.estragObs||"").trim();if(was!=="Estragado"||!o.estragEm){o.estragEm=o.estragEm||new Date().toISOString();o.estragReg=meNome()}}else{["estragPor","estragObs","estragEm","estragReg"].forEach(x=>delete o[x])}
+  if(was!==now||(now==="Estragado"&&(old.estragPor!==o.estragPor||old.estragObs!==o.estragObs))){o.hist=(o.hist||old.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Estado do cartão na devolução: "+(now==="Estragado"?"estragado"+(o.estragPor?" por "+o.estragPor:"")+(o.estragObs?" — "+o.estragObs:""):"em bom estado")+(was!==now?" (antes: "+(was==="Estragado"?"estragado":"bom")+")":"")}]);
+   const b=(FX.banco||[]).find(x=>x.id===o.contaId),later=(FX.aloc||[]).some(a=>a.id!==o.id&&a.contaId===o.contaId&&String(a.ini||"")>=String(o.fim||""));
+   if(b&&!later){const nb=Object.assign({},b);if(now==="Estragado"){nb.cartaoEstado="Estragado";nb.cartaoEstragPor=o.estragPor;nb.cartaoEstragEm=o.estragEm}else if(b.cartaoEstado==="Estragado"){nb.cartaoEstado="";delete nb.cartaoEstragPor;delete nb.cartaoEstragEm}
+    nb.hist=(b.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:now==="Estragado"?"Cartão registado como estragado (devolução de "+fmtD(o.fim)+") por "+o.estragPor+(o.estragObs?" — "+o.estragObs:""):"Estado do cartão corrigido para «em bom estado» (devolução de "+fmtD(o.fim)+")"}]);setTimeout(()=>{FP("banco",nb).catch(()=>{})},60)}}}}catch(e){console.warn("v725 put",e)}return FP.apply(this,arguments)};
+// ---------- histórico: secção fechada, pesquisa e datas
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset||d.dataset.al725h==null)return;FXF.fal2=Object.assign({},FXF.fal2||{},{open:d.open})},true);
+V.faloc=(function(V0){return function(){let h=V0.apply(this,arguments);try{const F=FXF.fal2||{},k=h.indexOf('<h3 style="margin:0">Histórico de Alocações</h3>');if(k<0)return h;const s=h.lastIndexOf('<section class="blk" style="padding:0">',k),e=h.indexOf("</section>",k);if(s<0||e<0)return h;let sec=h.slice(s,e+10);
+  let n=0,tot=0;sec=sec.replace(/<tr class="frc-r"[^>]*data-fxo="alocedit\|([^"]+)"[\s\S]*?<\/tr>/g,(row,id)=>{tot++;const a=(FX.aloc||[]).find(q=>q.id===id);if(a&&(F.de||F.ate)){const ini=String(a.ini||""),fim=String(a.fim||"9999");if(F.de&&fim<F.de)return"";if(F.ate&&ini>F.ate)return""}n++;return a&&a.fim&&a.estCart!=="Estragado"&&!/pill bad/.test(row)?row.replace(/(<td class="c">[^<]*<\/td>)(<td class="c">)/,"$1$2"):row});
+  const flt=`<label class="small">De <input class="in" type="date" data-lf="fal2|de" value="${esc(F.de||"")}" style="width:140px"></label><label class="small">Até <input class="in" type="date" data-lf="fal2|ate" value="${esc(F.ate||"")}" style="width:140px"></label>${F.q||F.de||F.ate||F.hc?`<button type="button" class="lnk small" data-al725clr="1">limpar</button>`:""}`;
+  sec=sec.replace('<h3 style="margin:0">Histórico de Alocações</h3>','').replace(/(<span style="flex:1"><\/span>)/,flt+"$1");
+  const open=F.open||F.q||F.de||F.ate||F.hc;
+  const det=`<details class="blk" data-al725h="1" style="padding:0"${open?" open":""}><summary style="cursor:pointer;padding:10px 14px;font-weight:700">Histórico de Alocações <span class="small muted" style="font-weight:400">(${n}${n!==tot?" de "+tot:""})</span></summary>${sec.replace(/^<section class="blk" style="padding:0">/,"<div>").replace(/<\/section>$/,"</div>")}</details>`;
+  h=h.slice(0,s)+det+h.slice(e+10)}catch(e){console.warn("v725 hist",e)}return h}})(V.faloc);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-al725clr]");if(!b)return;e.preventDefault();e.stopPropagation();FXF.fal2={open:true};render(true)},true);
+})();
+</script>
+<style>table.xst th:nth-child(4){width:230px!important}table.xst td:nth-child(4){white-space:normal!important;line-height:1.2}</style>
+<script>
+/* v726: «estragado» passa para a coluna Estado (alocação de cartões); Gestão Documental — valor individual de cada comprovativo nos pedidos de pessoal/subcontratados com vários comprovativos; coluna Requisição mais larga */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 726"}catch(e){}
+V.faloc=(function(V0){return function(){let h=V0.apply(this,arguments);try{h=h.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g,row=>{const P=[];row=row.replace(/\s*<span class="pill bad" title="Estragado por[^"]*">estragado<\/span>/g,m=>{P.push(m.trim());return""});if(!P.length)return row;const pill=" "+P[0].replace(">estragado<",">Estragado<");
+  const nT=(row.match(/<\/td>/g)||[]).length;const at=/data-fxo="aloc(dev|newc)\|/.test(row)?nT-1:5;let i=0;return row.replace(/<\/td>/g,m=>(++i===at?pill+m:m))})}catch(e){console.warn("v726 aloc",e)}return h}})(V.faloc);
+// ---------- valor individual por comprovativo (pessoal / subcontratados)
+const tok=s=>fxNorm(String(s||"")).replace(/[^a-z ]/g," ").split(/\s+/).filter(w=>w.length>=4&&!["subcontratado","subcontratados","cunene","pagamento","salario"].includes(w));
+function mapa(r,p){const L=(r.pes&&r.pes.linhas)||[],C=[p.comp,...(p.comps||[])].filter(a=>a&&a.url);const out=new Map();if(L.length<2||C.length<2)return out;const used=new Set();
+  const sc=(a,l)=>{const F=tok(String(a.nome||"").replace(/\.[a-z0-9]{2,5}$/i,""));let s=0;tok(l.nome).forEach(w=>{const pf=w.slice(0,5);if(F.some(f=>f===w||(pf.length>=5&&f.slice(0,5)===pf)))s++});return s};
+  const pairs=[];C.forEach((a,ci)=>L.forEach((l,li)=>{const s=sc(a,l);if(s>0)pairs.push({ci,li,s})}));pairs.sort((x,y)=>y.s-x.s);const uc=new Set();pairs.forEach(x=>{if(uc.has(x.ci)||used.has(x.li))return;uc.add(x.ci);used.add(x.li);out.set(C[x.ci].url,L[x.li])});return out}
+const XL=xsList;xsList=function(){const L=XL.apply(this,arguments);try{const cache=new Map();L.forEach(d=>{if(!d||!d.rp||!/Comprovativo/i.test(d.tipo||""))return;const r=(FX.rp||[]).find(q=>q.id===d.rp);if(!r||!r.pes)return;
+  const p=(r.pagamentos||[]).find(q=>[q.comp,...(q.comps||[])].some(a=>a&&a.url===d.a.url));if(!p)return;const k=r.id+"|"+(r.pagamentos||[]).indexOf(p);if(!cache.has(k))cache.set(k,mapa(r,p));const l=cache.get(k).get(d.a.url);if(l){d.valor=N(l.valor);d.desc=l.nome+(l.cat?" · "+l.cat:"")}})}catch(e){console.warn("v726 xs",e)}return L};
+})();
+</script>
+<script>
+/* v727: cartão estragado e disponível → só «Estragado»; comprovativo de um pagamento substituível no próprio pedido (passa para o banco e para os pedidos da mesma transferência); a conciliação bancária mantém a conta escolhida ao voltar */
+(function(){
+try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 727"}catch(e){}
+V.faloc=(function(V0){return function(){let h=V0.apply(this,arguments);try{h=h.replace(/<span class="pill good">Disponível<\/span>(\s*<span class="pill bad"[^>]*>Estragado<\/span>)/g,(m,p)=>p.trim())}catch(e){}return h}})(V.faloc);
+// ---------- substituir o comprovativo de um pagamento
+const cpOf=p=>[p&&p.comp,...((p&&p.comps)||[])].filter(a=>a&&a.url);
+FXDRAW.rpd=(function(D0){return function(){let h=D0.apply(this,arguments);try{const r=(FX.rp||[]).find(q=>q.id===(FXD&&FXD.id))||(FXD&&FXD.o);if(!r||!r.id||typeof finPode==="function"&&!finPode())return h;const k=h.indexOf('data-rpdoc724="1"');if(k<0)return h;const e=h.indexOf("</section>",k);let sec=h.slice(k,e);
+  const U=new Map();(r.pagamentos||[]).forEach((p,pi)=>{const C=cpOf(p);if(!C.length)U.set("__falta"+pi,{pi,ci:-1});C.forEach((a,ci)=>{if(!U.has(a.url))U.set(a.url,{pi,ci})})});
+  sec=sec.replace(/<th>Banco<\/th>/,"<th>Banco</th><th></th>");
+  let fk=0;sec=sec.replace(/<tr><td class="small"><b>([^<]*)<\/b><\/td><td>([\s\S]*?)<\/td>([\s\S]*?)<\/tr>/g,(row,t,doc,rest)=>{let btn="";if(/Comprovativo de pagamento/.test(t)){const m=doc.match(/href="([^"]+)"/);const u=m?m[1].replace(/&amp;/g,"&"):"";const x=U.get(u);if(x)btn=`<button type="button" class="btn sm" data-rpcpsub="${esc(r.id)}|${x.pi}|${x.ci}" title="Substituir este comprovativo por outro ficheiro">⟳ Substituir</button>`}
+    else if(t==="Pagamento"){const L=[...U.values()].filter(v=>v.ci<0);const x=L[fk++];if(x)btn=`<button type="button" class="btn sm pri" data-rpcpsub="${esc(r.id)}|${x.pi}|-1">+ Anexar</button>`}
+    return`<tr><td class="small"><b>${t}</b></td><td>${doc}</td>${rest}<td style="white-space:nowrap">${btn}</td></tr>`});
+  h=h.slice(0,k)+sec+h.slice(e)}catch(e){console.warn("v727 rpd",e)}return h}})(FXDRAW.rpd);
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-rpcpsub]");if(!b)return;e.preventDefault();e.stopPropagation();const[rid,pis,cis]=b.dataset.rpcpsub.split("|"),pi=+pis,ci=+cis;const r=(FX.rp||[]).find(q=>q.id===rid);if(!r)return;const p=(r.pagamentos||[])[pi];if(!p)return;
+  const inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,image/*";inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;const old=ci>=0?cpOf(p)[ci]:null;
+   const onde=[];if(old){(FX.rp||[]).forEach(q=>(q.pagamentos||[]).forEach(pp=>{if(cpOf(pp).some(a=>a.url===old.url))onde.push(q.num+" · pagamento de "+fmtD(pp.data)+" ("+fmtN(N(pp.valor),2)+")")}));(FX.mov||[]).forEach(m=>{if((m.comps||[]).some(a=>a&&a.url===old.url))onde.push("banco "+contaCod((FX.banco||[]).find(c=>c.id===m.contaId))+" · "+fmtD(m.data)+" ("+fmtN(Math.abs(N(m.valor)),2)+")")})}
+   if(!await uiConfirm((old?"Substituir «"+(old.nome||"comprovativo")+"» por «"+f.name+"»":"Anexar «"+f.name+"» como comprovativo")+" do pagamento de "+fmtN(N(p.valor),2)+" de "+fmtD(p.data)+".\n\n"+(onde.length?"O mesmo documento fica trocado em:\n• "+[...new Set(onde)].join("\n• "):"")))return;
+   toast("A guardar o documento…");const a=await storeFile(f);if(!a)return;const now=new Date().toISOString(),txt=(old?"Comprovativo substituído: «"+(old.nome||"")+"» → «"+(a.nome||"")+"»":"Comprovativo anexado: «"+(a.nome||"")+"»")+" (pagamento de "+fmtN(N(p.valor),2)+" de "+fmtD(p.data)+")";
+   try{if(old){for(const q of (FX.rp||[])){let ch=false;(q.pagamentos||[]).forEach(pp=>{if(pp.comp&&pp.comp.url===old.url){pp.comp=a;ch=true}if((pp.comps||[]).some(x=>x&&x.url===old.url)){pp.comps=pp.comps.map(x=>x&&x.url===old.url?a:x);ch=true}});const d=q.docs||{};if(d.comprovativo&&d.comprovativo.url===old.url){d.comprovativo=a;ch=true}if((d.comps||[]).some(x=>x&&x.url===old.url)){d.comps=d.comps.map(x=>x&&x.url===old.url?a:x);ch=true}if(ch){q.hist=(q.hist||[]).concat([{d:now,por:meNome(),t:txt}]);await fxPut("rp",q)}}
+     for(const m of (FX.mov||[])){if((m.comps||[]).some(x=>x&&x.url===old.url)){m.comps=m.comps.map(x=>x&&x.url===old.url?a:x);await fxPut("mov",m)}}}
+    else{p.comp=a;const m=(FX.mov||[]).find(z=>z.id===p.movId||z.id===p.movLig);if(m&&!(m.comps||[]).some(x=>x&&x.url)){m.comps=[a];await fxPut("mov",m)}r.hist=(r.hist||[]).concat([{d:now,por:meNome(),t:txt}]);await fxPut("rp",r)}
+    toast(old?"Comprovativo substituído.":"Comprovativo anexado.");fxDraw()}catch(err){toast("Não foi possível gravar: "+(err&&err.message||err))}};inp.click()},true);
 })();
 </script>
 </body></html>

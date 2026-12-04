@@ -3804,6 +3804,10 @@ financeRoutes.patch(
         inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
         notas: z.string().max(500).nullable().optional(),
+        // Protótipo v725: estado do cartão na devolução, editável numa alocação já devolvida.
+        estado: z.enum(["BOM", "ESTRAGADO"]).optional(),
+        estragadoPor: z.string().trim().max(120).nullable().optional(),
+        estadoObs: z.string().trim().max(360).nullable().optional(),
       })
       .parse(req.body);
     const a = await prisma.cardAllocation.findUnique({ where: { id: String(req.params.id) } });
@@ -3812,6 +3816,21 @@ financeRoutes.patch(
     const ini = b.inicio ?? a.startDate.toISOString().slice(0, 10);
     const fim = b.fim !== undefined ? b.fim : a.endDate ? a.endDate.toISOString().slice(0, 10) : null;
     if (fim && fim < ini) return res.status(400).json({ error: "DATA", errors: ["A devolução não pode ser antes da entrega."] });
+
+    // Sem «estado» no pedido, tudo fica como estava (returnState e returnNotes).
+    let returnState = fim ? a.returnState || "BOM" : null;
+    let returnNotes = a.returnNotes;
+    if (fim && b.estado) {
+      returnState = b.estado;
+      if (b.estado === "ESTRAGADO") {
+        const por = String(b.estragadoPor || "").trim();
+        if (por.length < 2) return res.status(400).json({ error: "ESTRAGADO_POR", errors: ["Indique quem estragou o cartão."] });
+        const obs = String(b.estadoObs || "").trim();
+        returnNotes = `Estragado por ${por}${obs ? ` — ${obs}` : ""}`;
+      } else {
+        returnNotes = null;
+      }
+    }
 
     const cardId = b.cardId ?? a.cardId;
     const projectId = b.obraId !== undefined ? b.obraId || null : a.projectId;
@@ -3833,7 +3852,8 @@ financeRoutes.patch(
           location: projectId ? null : b.local !== undefined ? b.local || null : a.location,
           startDate: new Date(`${ini}T00:00:00Z`),
           endDate: fim ? new Date(`${fim}T00:00:00Z`) : null,
-          returnState: fim ? a.returnState || "BOM" : null,
+          returnState,
+          returnNotes,
           notes: b.notas !== undefined ? b.notas || null : a.notes,
         },
       });

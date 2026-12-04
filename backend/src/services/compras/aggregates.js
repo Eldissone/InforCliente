@@ -489,9 +489,12 @@ function supplierStatement({ payables = [], payments = [], suppliers = [], order
       });
     }
     // Pagamentos registados nas prestações do pedido
-    (o.installments || [])
-      .filter((i) => i.status === "PAGO" && num(i.amount) > 0)
-      .forEach((i) => {
+    const pagos = (o.installments || []).filter((i) => i.status === "PAGO" && num(i.amount) > 0);
+    // Protótipo v721(3): o comprovativo da transação. Os comprovativos não estão ligados a cada
+    // pagamento; só quando há um pagamento e um comprovativo se sabe qual é — senão fica sem.
+    const comps = (o.requisition?.attachments || []).filter((a) => a?.url && /comprovativo/i.test(a.fileName || ""));
+    const compUnico = pagos.length === 1 && comps.length === 1 ? { url: comps[0].url, nome: comps[0].fileName } : null;
+    pagos.forEach((i) => {
         movs.push({
           id: `pg:${i.id}`,
           orderId: o.id,
@@ -505,6 +508,7 @@ function supplierStatement({ payables = [], payments = [], suppliers = [], order
           venc: "",
           deb: round2(i.amount),
           cred: 0,
+          comp: compUnico,
         });
       });
   });

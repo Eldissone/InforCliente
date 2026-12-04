@@ -577,6 +577,11 @@ function renderBulkBar(visiveis) {
 
 function docSlotHtml(r, kind, d) {
   if (!r.isOrder) return '<span class="fx2-mut">—</span>';
+  // Protótipo v700: num pedido de Impostos, a nota de liquidação vê-se na coluna do documento.
+  const nl = kind === "ft" && r.requestType === "IMPOSTOS" ? S.nl?.get(r.rowId) : null;
+  if (nl?.path && !(d.present && d.files?.length)) {
+    return `<a class="fcp-doc ok" href="${esc(getAssetUrl(nl.path))}" target="_blank" rel="noopener" title="Nota de liquidação · ${esc(nl.nome || "")}" data-stop data-file-view data-file-name="${esc(nl.nome || "")}" data-file-category="Nota de liquidação">NL</a>`;
+  }
   if (kind === "ft" && d.exc?.all) {
     return `<span class="fcp-docpill" title="Dispensado de fatura (${d.exc.dsc ? "DSC" : "AF"})">${d.exc.dsc ? "DSC" : "AF"}</span>`;
   }
@@ -931,6 +936,25 @@ function openUploadDocModal(orderId, kind, { onDone } = {}) {
       if (!file) return toast("Escolha o ficheiro.", { type: "error" });
       const docNum = panel.querySelector("#upDocNum")?.value?.trim();
       if (kind === "ft" && !docNum) return toast("Indique o número da fatura.", { type: "error" });
+      // Protótipo v723: avisar se a mesma fatura do fornecedor já está noutro pedido (não bloqueia).
+      if (kind === "ft") {
+        try {
+          const chk = await apiRequest(`/purchase-orders/${encodeURIComponent(orderId)}/invoice-check?num=${encodeURIComponent(docNum)}`);
+          const dup = chk?.items || [];
+          if (
+            dup.length &&
+            !window.confirm(
+              `A fatura ${docNum} deste fornecedor já está ${dup.length > 1 ? "nos pedidos" : "no pedido"} ${dup
+                .slice(0, 5)
+                .map((d) => d.number)
+                .join(", ")}.\n\nAnexar mesmo assim?`
+            )
+          )
+            return;
+        } catch {
+          /* sem verificação, segue como antes */
+        }
+      }
       setButtonLoading(btn, true);
       try {
         const fd = new FormData();
@@ -1432,10 +1456,25 @@ function bindEvents() {
   });
 }
 
+/** Notas de liquidação dos impostos (G1), por pedido — só se houver pedidos de Impostos. */
+async function carregarNotasLiquidacao() {
+  if (!allRows().some((r) => r.isOrder && r.requestType === "IMPOSTOS")) return;
+  try {
+    const d = await apiRequest("/finance/taxes");
+    const M = new Map();
+    for (const l of d.linhas || []) if (l.pedido?.id && l.nota?.path) M.set(l.pedido.id, l.nota);
+    S.nl = M;
+    if (M.size) refreshAll();
+  } catch {
+    /* sem acesso aos impostos: fica como estava */
+  }
+}
+
 async function load() {
   try {
     S.data = await apiRequest("/finance/payment-center");
     refreshAll();
+    carregarNotasLiquidacao();
     import("../appNav.js").then((m) => m.refreshPaymentRequestAlert({ force: true })).catch(() => {});
   } catch (err) {
     const wrap = document.getElementById("cpTable");

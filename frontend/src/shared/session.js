@@ -151,6 +151,11 @@ export function wireUsersNav() {
   wireNavLinks(role);
   processUrlMessages();
 
+  // Protótipo v700: cada estado com a sua cor (só visual).
+  import("./statusPills.js")
+    .then(({ initStatusPills }) => initStatusPills())
+    .catch(() => { });
+
   if (isEmbeddedView()) return;
 
   import("./chatFab.js")

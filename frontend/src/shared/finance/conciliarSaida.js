@@ -1,6 +1,7 @@
 import { apiRequest, apiUpload } from "../../services/api.js";
 import { openModal, toast } from "../ui.js";
 import { escapeFinanceHtml as esc } from "../financePage.js";
+import { lerRascunho, guardarRascunho, apagarRascunho, limparAntigos } from "./rascunhoConciliacao.js";
 
 /**
  * «Conciliar» uma saída do extrato — alinhado com FXDRAW.conc do protótipo (v624–v638d).
@@ -44,6 +45,50 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     fats: [],
     tempo: null,
     _foco: false,
+    _pronto: false, // só se grava o rascunho depois de tentar recuperá-lo
+  };
+
+  // ── Protótipo v708: rascunho por movimento ──
+  let tRasc = null;
+  const temAlgo = () => Boolean(st.pick || st.comps.length || st.fats.length);
+  const agendarRascunho = () => {
+    if (!st._pronto) return;
+    clearTimeout(tRasc);
+    tRasc = setTimeout(() => {
+      if (!temAlgo()) return apagarRascunho(m.id);
+      guardarRascunho(m.id, {
+        q: st.q,
+        todos: st.todos,
+        pickId: st.pick?.id || null,
+        multiIds: st.multi.map((x) => x.id),
+        aloc: { ...st.aloc },
+        registar: st.registar,
+        alOn: st.alOn,
+        comps: [...st.comps],
+        fats: [...st.fats],
+      });
+    }, 400);
+  };
+  const restaurar = (d) => {
+    const porId = (id) => (st.itens || []).find((x) => x.id === id) || null;
+    const pick = d.pickId ? porId(d.pickId) : null;
+    const comps = (d.comps || []).filter((f) => f instanceof Blob);
+    const fats = (d.fats || []).filter((f) => f instanceof Blob);
+    if (!pick && !comps.length && !fats.length) return false;
+    st.pick = pick;
+    st.multi = pick ? (d.multiIds || []).map(porId).filter(Boolean) : [];
+    st.aloc = pick ? { ...(d.aloc || {}) } : {};
+    st.registar = d.registar !== false;
+    st.alOn = Boolean(d.alOn) || contParc;
+    st.comps = comps;
+    st.fats = fats;
+    const hora = new Date(d.t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+    const n = comps.length + fats.length;
+    toast(
+      `Recuperado o que estava preenchido às ${hora}${pick ? ` (pedido ${pick.number})` : ""}${n ? ` · ${n} ficheiro(s)` : ""} — confirme e grave.`,
+      { type: "info" }
+    );
+    return true;
   };
   let corpo = null;
   let fechar = null;
@@ -82,12 +127,36 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     return `<div class="fx2-tw"><table class="fx2-t cs-t"><thead><tr><th>Requisição</th><th>Venc.</th><th>Terceiro</th><th>Descrição</th><th class="r">Valor</th><th class="r">Já conciliado</th><th>Estado</th><th></th></tr></thead><tbody>
       ${st.itens
         .map(
-          (o, i) => `<tr class="${o.proximo ? "cs-prox" : ""}"><td><b>${esc(o.number)}</b></td><td>${fmtD(o.dueDate)}</td><td>${esc(o.terceiro || "—")}</td><td>${esc(o.descricao)}</td>
+          (o, i) => `<tr class="${o.proximo || o.naDescricao ? "cs-prox" : ""}"><td><b>${esc(o.number)}</b>${o.naDescricao ? ' <span class="fcal-pill fcal-pill--good" title="O número deste pedido está na descrição do movimento bancário">n.º no banco</span>' : ""}</td><td>${fmtD(o.dueDate)}</td><td>${esc(o.terceiro || "—")}</td><td>${esc(o.descricao)}</td>
         <td class="r">${fmt(o.total)}</td><td class="r">${o.conciliado ? fmt(o.conciliado) : "—"}</td>
         <td><span class="t2-pill${o.estado === "Pago" ? " t2-ok" : ""}">${esc(o.estado)}</span></td>
         <td><button type="button" class="finance-btn finance-btn--sm" data-cspick="${i}">Selecionar</button></td></tr>`
         )
         .join("")}</tbody></table></div>`;
+  };
+
+  // Protótipo v721/v722: «Pagamento Já Registado no Centro de Pagamentos» — pedidos com um
+  // pagamento registado (sem banco) do mesmo valor desta saída. Concilia-se num clique, sem
+  // anexar de novo; o pedido é escolhido pelo id (não pela posição na lista).
+  const jaRegistados = () =>
+    (st.itens || []).filter((o) => r2(o.regTotal || 0) > 0.005 && Math.abs(r2(o.regTotal) - st.disp) <= 0.5);
+  const caixaJaRegistado = () => {
+    const L = jaRegistados();
+    if (!L.length) return "";
+    return `<section class="cs-box" style="border-color:#16a34a;background:#f0fdf4">
+      <h4 style="margin:0 0 6px">Pagamento Já Registado no Centro de Pagamentos</h4>
+      <p class="fx2-mut t3-small" style="margin:0 0 6px">Estes pedidos já têm um pagamento de <b>${fmt(st.disp)}</b> registado sem banco. Basta ligar ao movimento — não regista outro pagamento.</p>
+      <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Pedido</th><th>Terceiro</th><th>Data do pagamento</th><th class="r">Valor</th><th>Comprovativo</th><th></th></tr></thead><tbody>
+      ${L.slice(0, 6)
+        .map(
+          (o) => `<tr><td><b>${esc(o.number)}</b></td><td>${esc(o.terceiro || "—")}</td>
+          <td>${esc((o.regSemBanco || []).map((z) => fmtD(z.paidAt)).join(", ") || "—")}</td>
+          <td class="r">${fmt(o.regTotal)}</td>
+          <td>${o.temComprovativo ? '<span class="fcal-pill fcal-pill--good">✓ anexado</span>' : '<span class="fx2-mut">—</span>'}</td>
+          <td class="r"><button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-csjareg="${esc(o.id)}">✓ Conciliar</button></td></tr>`
+        )
+        .join("")}</tbody></table></div>
+    </section>`;
   };
 
   const anexos = (L, tipo) =>
@@ -203,13 +272,14 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       ${
         st.pick
           ? confirmar()
-          : `<section class="cs-box"><h4>Escolha o Pedido do Centro de Pagamentos</h4>
+          : `${caixaJaRegistado()}<section class="cs-box"><h4>Escolha o Pedido do Centro de Pagamentos</h4>
         <div class="t3-acts"><input type="search" class="finance-input cs-q" data-csq placeholder="Procurar por n.º, fornecedor, produto, data, valor…" value="${esc(st.q)}">
           <span class="t3-small">${st.todos ? "Todos os tipos de pedido" : "Só pedidos <b>PF — Pagamento a Fornecedor</b> por conciliar"} · <button type="button" class="t3-lnk cs-lnk" data-cstodos>${st.todos ? "só PF" : "mostrar todos os tipos"}</button></span></div>
         ${tabela()}
         <p class="fx2-mut t3-small">Um movimento pode ser repartido por vários pedidos («Repartir Valores») ou um pedido pago por vários movimentos.</p></section>`
       }
       ${onCusto && !contParc ? `<p class="fx2-mut t3-small">Sem pedido de pagamento? <button type="button" class="t3-lnk cs-lnk" data-cscusto>Associar o custo da obra diretamente</button></p>` : ""}`;
+    agendarRascunho();
     const q = corpo.querySelector("[data-csq]");
     if (q && document.activeElement?.dataset?.csq === undefined && st._foco) {
       q.focus();
@@ -255,6 +325,8 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
         st.fats.forEach((f) => fd.append("fatura", f));
         await apiUpload(`/purchase-orders/${encodeURIComponent(o.id)}/bank-link`, fd);
         toast(`Conciliado com ${o.number}.`, { type: "success" });
+        clearTimeout(tRasc);
+        apagarRascunho(m.id);
         fechar?.();
         onSaved?.();
       } catch (e) {
@@ -302,6 +374,8 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       st.fats.forEach((f) => fd.append("fatura", f));
       const res = await apiUpload("/purchase-orders/bank-reconcile", fd);
       toast(res.partial ? `Conciliação parcial registada (falta ${fmt(res.remaining)}).` : "Conciliação registada.", { type: "success" });
+      clearTimeout(tRasc);
+      apagarRascunho(m.id);
       fechar?.();
       onSaved?.();
     } catch (e) {
@@ -346,6 +420,17 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
           return procurar();
         }
         if (t.closest("[data-csok]")) return gravar(t.closest("[data-csok]"));
+        const jr = t.closest("[data-csjareg]");
+        if (jr) {
+          const o = (st.itens || []).find((x) => x.id === jr.dataset.csjareg);
+          if (!o) return toast("Este pedido já não está na lista. Procure de novo.", { type: "error" });
+          st.pick = o;
+          st.multi = [];
+          st.aloc = {};
+          st.registar = false;
+          // Se cancelar a confirmação, fica no ecrã de confirmação deste pedido.
+          return gravar(jr).then(() => desenhar());
+        }
         if (t.closest("[data-cscusto]")) {
           close();
           return onCusto?.();
@@ -392,7 +477,18 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
         clearTimeout(st.tempo);
         st.tempo = setTimeout(procurar, 300);
       });
-      procurar();
+      (async () => {
+        limparAntigos();
+        const d = await lerRascunho(m.id);
+        if (d) {
+          st.q = d.q || "";
+          st.todos = Boolean(d.todos);
+        }
+        await procurar();
+        if (d) restaurar(d);
+        st._pronto = true;
+        desenhar();
+      })();
     },
   });
 }

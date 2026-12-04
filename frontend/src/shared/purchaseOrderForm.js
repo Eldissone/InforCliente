@@ -1150,11 +1150,13 @@ async function buildPedidoPayload() {
       }
       if (GEN_RE.test(supplierName || "")) {
         const benef = val("rqBenefNome").toUpperCase();
-        if (!benef) {
+        // Protótipo v717: o pedido criado a partir do movimento bancário já está pago — o
+        // titular da conta já não é preciso para pagar (pode indicar-se, mas não é obrigatório).
+        if (!benef && !movimentoDoPedido()) {
           notify("No terceiro genérico, indique o Beneficiário da conta (titular do IBAN).", "error");
           return null;
         }
-        typeData.benefNome = benef;
+        if (benef) typeData.benefNome = benef;
       }
     } else if (!supplierId) {
       supplierName = null; // com cotação, as Compras escolhem o fornecedor

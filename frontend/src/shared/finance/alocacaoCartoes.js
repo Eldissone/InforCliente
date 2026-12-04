@@ -7,6 +7,9 @@
  *  · Histórico de Alocações (todas, atuais e anteriores) com Dias, Carregado e
  *    Gasto, e filtro por cartão;
  *  · o painel lateral «Alocação de Cartão / Conta» para criar e editar.
+ *  · v725–v727: estado do cartão (bom / estragado) editável numa alocação já
+ *    devolvida; cartão disponível que voltou estragado aparece «Estragado»;
+ *    histórico numa secção fechada, com filtro por datas.
  */
 
 import { apiRequest } from "../../services/api.js";
@@ -15,7 +18,7 @@ import { can } from "../permissions.js";
 import { esc, fmtData, codigoNoCabecalho, seg, vazio, erro } from "./f2Ui.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { al: null, cards: null, obras: [], pessoas: [], erro: null, t: "", est: "", obra: "", hc: "", q: "" };
+const S = { al: null, cards: null, obras: [], pessoas: [], erro: null, t: "", est: "", obra: "", hc: "", q: "", hDe: "", hAte: "", hOpen: false };
 const norm = (v) =>
   String(v ?? "")
     .normalize("NFD")
@@ -35,6 +38,20 @@ function alocAtual(cardId) {
   return (S.al || [])
     .filter((a) => a.cardId === cardId && (!a.endDate || iso(a.endDate) >= hoje) && iso(a.startDate) <= hoje)
     .sort((a, b) => iso(b.startDate).localeCompare(iso(a.startDate)))[0] || null;
+}
+
+/** Última alocação já devolvida de um cartão (para saber se voltou estragado — protótipo v726/v727). */
+function ultimaDevolvida(cardId) {
+  return (S.al || [])
+    .filter((a) => a.cardId === cardId && a.endDate)
+    .sort((a, b) => iso(b.endDate).localeCompare(iso(a.endDate)) || iso(b.startDate).localeCompare(iso(a.startDate)))[0] || null;
+}
+
+/** «Estragado por X — obs» (como o servidor grava) → { por, obs }. */
+function lerEstrago(notas) {
+  const t = String(notas || "");
+  const m = t.match(/^Estragado por (.+?)(?: — ([\s\S]*))?$/);
+  return m ? { por: m[1], obs: m[2] || "" } : { por: "", obs: t };
 }
 
 const localDe = (a) => (a?.project ? nomeObra(a.project) : a?.location || "");
@@ -65,7 +82,10 @@ function desenhar() {
   const linhas = CT.map((c) => {
     const a = alocAtual(c.id);
     const val = c.validade || (c.expiresAt ? String(c.expiresAt).slice(0, 7) : "");
-    return { c, a, val, venc: Boolean(val && val < hoje.slice(0, 7)), est: a ? "Alocado" : "Disponível" };
+    // v727: cartão disponível que voltou estragado → só «Estragado».
+    const ud = a ? null : ultimaDevolvida(c.id);
+    const estrago = ud && ud.returnState === "ESTRAGADO" ? ud : null;
+    return { c, a, val, venc: Boolean(val && val < hoje.slice(0, 7)), est: a ? "Alocado" : estrago ? "Estragado" : "Disponível", estrago };
   }).filter(
     (x) =>
       (!S.est || x.est === S.est) &&
@@ -73,15 +93,19 @@ function desenhar() {
       (!q || norm([nomeCartao(x.c), x.c.lastDigits, x.a?.responsible, localDe(x.a), x.a?.notes].join(" ")).includes(q))
   );
   const nAloc = CT.filter((c) => alocAtual(c.id)).length;
+  const nEstr = CT.filter((c) => !alocAtual(c.id) && ultimaDevolvida(c.id)?.returnState === "ESTRAGADO").length;
   const obrasComAloc = (S.obras || []).filter((o) => (S.al || []).some((a) => a.projectId === o.id));
 
   // ── Histórico ──
   const cardsComHist = [...new Map((S.al || []).filter((a) => a.card).map((a) => [a.cardId, a.card])).values()].sort((a, b) =>
     nomeCartao(a).localeCompare(nomeCartao(b), "pt", { numeric: true })
   );
-  const H = (S.al || [])
-    .filter((a) => (!S.hc || a.cardId === S.hc) && (!q || norm([nomeCartao(a.card), a.responsible, localDe(a), a.notes].join(" ")).includes(q)))
-    .sort((a, b) => iso(b.startDate).localeCompare(iso(a.startDate)));
+  const H0 = (S.al || []).filter((a) => (!S.hc || a.cardId === S.hc) && (!q || norm([nomeCartao(a.card), a.responsible, localDe(a), a.notes, a.returnNotes].join(" ")).includes(q)));
+  // v725: filtro por datas — alocações que tocam o intervalo De … Até.
+  const H = H0.filter((a) => (!S.hDe || (iso(a.endDate) || "9999") >= S.hDe) && (!S.hAte || iso(a.startDate) <= S.hAte)).sort((a, b) =>
+    iso(b.startDate).localeCompare(iso(a.startDate))
+  );
+  const hAberto = S.hOpen || Boolean(S.hc || S.hDe || S.hAte);
 
   el.innerHTML = `
     <div class="t6-tabs">${seg("t6", "t", S.t, [["", "Todos os cartões"], ["PREPAGO", "Fundo de Maneio"], ["CREDITO", "Cartão de Crédito"]])}</div>
@@ -91,6 +115,7 @@ function desenhar() {
         <option value=""${!S.est ? " selected" : ""}>Todos (${CT.length})</option>
         <option value="Alocado"${S.est === "Alocado" ? " selected" : ""}>Alocado</option>
         <option value="Disponível"${S.est === "Disponível" ? " selected" : ""}>Disponível</option>
+        <option value="Estragado"${S.est === "Estragado" ? " selected" : ""}>Estragado</option>
       </select></label>
       <label>Obra<select class="finance-input" data-t6sel="obra">
         <option value="">Todas</option>
@@ -98,7 +123,7 @@ function desenhar() {
         ${obrasComAloc.map((o) => `<option value="${esc(o.id)}"${S.obra === o.id ? " selected" : ""}>${esc(nomeObra(o))}</option>`).join("")}
       </select></label>
       ${S.q || S.est || S.obra ? `<button type="button" class="finance-btn finance-btn--sm" data-t6clear>✕ Limpar filtros</button>` : ""}
-      <span class="fx2-mut t6-cnt">${nAloc} alocado(s) · ${CT.length - nAloc} disponível(eis)</span>
+      <span class="fx2-mut t6-cnt">${nAloc} alocado(s) · ${CT.length - nAloc - nEstr} disponível(eis)${nEstr ? ` · ${nEstr} estragado(s)` : ""}</span>
     </div>
 
     <section class="fx2-blk t6-blk">
@@ -108,7 +133,7 @@ function desenhar() {
         <colgroup><col style="width:14%"><col style="width:9%"><col style="width:22%"><col><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup>
         <thead><tr><th>Cartão</th><th>Validade</th><th>Responsável</th><th>Obra / Localização</th><th>Desde</th><th>Estado</th><th></th></tr></thead>
         <tbody>${linhas
-          .map(({ c, a, val, venc, est }) => {
+          .map(({ c, a, val, venc, est, estrago }) => {
             const tp = a ? tipoPessoa(a.responsible) : "";
             return `<tr${a && podeEditar() ? ` class="t6-r" data-t6edit="${esc(a.id)}" title="Clique para editar"` : ""}>
               <td><b>${esc(nomeCartao(c))}</b>${c.lastDigits ? ` <span class="fx2-mut">•••• ${esc(c.lastDigits)}</span>` : ""}</td>
@@ -116,7 +141,7 @@ function desenhar() {
               <td style="white-space:normal">${a ? `<b>${esc(a.responsible)}</b>${tp === "externo" ? `<div class="t6-ext">não é funcionário</div>` : ""}` : '<span class="fx2-mut">—</span>'}</td>
               <td style="white-space:normal">${a ? `${esc(localDe(a) || "N/A")}${a.notes ? `<div class="fx2-mut">${esc(a.notes)}</div>` : ""}` : '<span class="fx2-mut">Área Financeira</span>'}</td>
               <td>${a ? fmtData(a.startDate) : "—"}</td>
-              <td><span class="fcal-pill ${a ? "fcal-pill--warn" : "fcal-pill--good"}">${est}</span></td>
+              <td><span class="fcal-pill ${a ? "fcal-pill--warn" : estrago ? "fcal-pill--bad" : "fcal-pill--good"}"${estrago ? ` title="${esc(`Devolvido estragado em ${fmtData(estrago.endDate)}${estrago.returnNotes ? ` · ${estrago.returnNotes}` : ""}`)}"` : ""}>${est}</span></td>
               <td class="r">${
                 podeEditar()
                   ? a
@@ -131,15 +156,18 @@ function desenhar() {
       }
     </section>
 
-    <section class="fx2-blk t6-blk">
+    <details class="fx2-blk t6-blk t6-hist" data-t6hist${hAberto ? " open" : ""}>
+      <summary class="t6-hsum"><b>Histórico de Alocações</b> <span class="fx2-mut">(${H.length}${H.length !== (S.al || []).length ? ` de ${(S.al || []).length}` : ""})</span></summary>
       <div class="t6-hh">
-        <h3>Histórico de Alocações</h3>
         <span class="fx2-mut">cada entrega e devolução fica registada; o carregado e o gasto são os movimentos do cartão nesse período</span>
         <span class="t6-sp"></span>
         <label>Cartão <select class="finance-input" data-t6sel="hc">
           <option value="">Todos</option>
           ${cardsComHist.map((c) => `<option value="${esc(c.id)}"${S.hc === c.id ? " selected" : ""}>${esc(nomeCartao(c))}</option>`).join("")}
         </select></label>
+        <label>De <input type="date" class="finance-input" data-t6sel="hDe" value="${esc(S.hDe)}"></label>
+        <label>Até <input type="date" class="finance-input" data-t6sel="hAte" value="${esc(S.hAte)}"></label>
+        ${S.hc || S.hDe || S.hAte ? `<button type="button" class="finance-btn finance-btn--sm" data-t6hclear>limpar</button>` : ""}
       </div>
       ${
         H.length
@@ -150,7 +178,7 @@ function desenhar() {
           const atual = !a.endDate || iso(a.endDate) >= hoje;
           const dias = a.dias ?? Math.max(0, Math.round((new Date(iso(a.endDate) || hoje) - new Date(iso(a.startDate))) / 86400000));
           return `<tr${podeEditar() ? ` class="t6-r" data-t6edit="${esc(a.id)}"` : ""}${a.notes ? ` title="${esc(a.notes)}"` : ""}>
-            <td><b>${esc(nomeCartao(a.card))}</b>${a.returnState === "ESTRAGADO" ? ' <span class="fcal-pill fcal-pill--bad">estragado</span>' : ""}</td>
+            <td><b>${esc(nomeCartao(a.card))}</b>${a.returnState === "ESTRAGADO" ? ` <span class="fcal-pill fcal-pill--bad"${a.returnNotes ? ` title="${esc(a.returnNotes)}"` : ""}>estragado</span>` : ""}</td>
             <td>${esc(a.responsible)}</td>
             <td>${esc(localDe(a) || "N/A")}</td>
             <td class="c">${fmtData(a.startDate)}</td>
@@ -160,9 +188,9 @@ function desenhar() {
             <td class="r">${a.gasto > 0 ? fmt(a.gasto) : "—"}</td>
           </tr>`;
         }).join("")}</tbody></table></div>`
-          : `<p class="fx2-mut t6-vazio">Sem alocações.</p>`
+          : `<p class="fx2-mut t6-vazio">${(S.al || []).length ? "Nenhuma alocação com estes filtros." : "Sem alocações."}</p>`
       }
-    </section>`;
+    </details>`;
 }
 
 async function carregar() {
@@ -217,6 +245,12 @@ function abrirPainel(a = null, pre = {}) {
     local: a?.location || "",
     resp: a?.responsible || "",
     obs: a?.notes || "",
+    // v725: estado do cartão na devolução (só numa alocação que já existe).
+    estado: a?.returnState === "ESTRAGADO" ? "ESTRAGADO" : "BOM",
+    ...(() => {
+      const e = a?.returnState === "ESTRAGADO" ? lerEstrago(a.returnNotes) : { por: "", obs: "" };
+      return { estrPor: e.por, estrObs: e.obs };
+    })(),
   };
   const cartoes = (S.cards || []).filter((c) => c.active !== false || c.id === o.cardId);
   const emUso = new Map((S.al || []).filter((x) => !x.endDate && x.id !== a?.id).map((x) => [x.cardId, x]));
@@ -257,6 +291,21 @@ function abrirPainel(a = null, pre = {}) {
         <label class="w2"><span>Observações</span><input class="finance-input" data-f="obs" value="${esc(o.obs)}"></label>
       </div>
     </section>
+    ${
+      a
+        ? `<section class="fxsec t6d-sec" data-t6d-estsec${o.fim ? "" : " hidden"}>
+      <h3 class="t6d-sub">Estado do Cartão na Devolução</h3>
+      <div class="t6d-seg" role="group">
+        <button type="button" data-t6d-est="BOM"${o.estado === "BOM" ? ' class="on"' : ""}>Em bom estado</button>
+        <button type="button" data-t6d-est="ESTRAGADO"${o.estado === "ESTRAGADO" ? ' class="on"' : ""}>Estragado / danificado</button>
+      </div>
+      <div class="fxg" data-t6d-estr${o.estado === "ESTRAGADO" ? "" : " hidden"} style="margin-top:8px">
+        <label><span>Estragado por <b class="t6d-rq">*</b></span><input class="finance-input" data-f="estrPor" list="t6dResp" value="${esc(o.estrPor || o.resp)}"></label>
+        <label class="w2"><span>O que aconteceu</span><input class="finance-input" data-f="estrObs" value="${esc(o.estrObs)}" placeholder="ex.: cartão partido, chip danificado"></label>
+      </div>
+    </section>`
+        : ""
+    }
     <div class="t6d-ft">
       <span class="t6d-st" data-t6d-st></span>
       ${a ? `<button type="button" class="finance-btn t6d-del" data-t6d="del">Apagar</button>` : ""}
@@ -284,8 +333,19 @@ function abrirPainel(a = null, pre = {}) {
   f("obraId").addEventListener("change", () => {
     p.querySelector("[data-t6d-local]").hidden = Boolean(f("obraId").value);
   });
+  // A secção do estado do cartão só aparece quando há data de devolução.
+  const estSec = p.querySelector("[data-t6d-estsec]");
+  if (estSec) f("fim").addEventListener("input", () => (estSec.hidden = !f("fim").value));
 
   p.addEventListener("click", async (e) => {
+    const eb = e.target.closest("[data-t6d-est]");
+    if (eb) {
+      o.estado = eb.dataset.t6dEst;
+      p.querySelectorAll("[data-t6d-est]").forEach((x) => x.classList.toggle("on", x === eb));
+      p.querySelector("[data-t6d-estr]").hidden = o.estado !== "ESTRAGADO";
+      if (o.estado === "ESTRAGADO" && !f("estrPor").value.trim()) f("estrPor").value = f("resp").value;
+      return;
+    }
     const b = e.target.closest("[data-t6d]");
     if (!b) return;
     const acao = b.dataset.t6d;
@@ -320,11 +380,22 @@ function abrirPainel(a = null, pre = {}) {
     if (!v.ini) falta.push("data de entrega");
     if (v.resp.length < 2) falta.push("responsável");
     if (v.fim && v.ini && v.fim < v.ini) falta.push("a devolução é anterior à entrega");
+    const comEstado = Boolean(a && v.fim);
+    if (comEstado && o.estado === "ESTRAGADO" && f("estrPor").value.trim().length < 2) falta.push("quem estragou o cartão");
     if (falta.length) {
       st.textContent = `Falta preencher: ${falta.join(", ")}.`;
       return;
     }
     const body = { cardId: v.cardId, responsavel: v.resp, obraId: v.obraId || null, local: v.obraId ? null : v.local || null, inicio: v.ini, fim: v.fim || null, notas: v.obs || null };
+    if (comEstado) {
+      // Só se envia quando mudou — sem mudança o servidor deixa tudo como estava.
+      const antes = a.returnState === "ESTRAGADO" ? { e: "ESTRAGADO", ...lerEstrago(a.returnNotes) } : { e: "BOM", por: "", obs: "" };
+      const agora = o.estado === "ESTRAGADO" ? { e: "ESTRAGADO", por: f("estrPor").value.trim(), obs: f("estrObs").value.trim() } : { e: "BOM", por: "", obs: "" };
+      if (agora.e !== antes.e || agora.por !== antes.por || agora.obs !== antes.obs) {
+        body.estado = agora.e;
+        if (agora.e === "ESTRAGADO") Object.assign(body, { estragadoPor: agora.por, estadoObs: agora.obs || null });
+      }
+    }
     b.disabled = true;
     try {
       if (a) await apiRequest(`/finance/card-allocations/${a.id}`, { method: "PATCH", body });
@@ -372,6 +443,11 @@ export async function render() {
       S.q = S.est = S.obra = "";
       return desenhar();
     }
+    if (t.closest("[data-t6hclear]")) {
+      S.hc = S.hDe = S.hAte = "";
+      S.hOpen = true;
+      return desenhar();
+    }
     const alBtn = t.closest("[data-t6aloc]");
     if (alBtn) return abrirPainel(null, { cardId: alBtn.dataset.t6aloc });
     const dv = t.closest("[data-t6dev]");
@@ -385,6 +461,14 @@ export async function render() {
     S[sel.dataset.t6sel] = sel.value;
     desenhar();
   });
+  // Lembrar se o histórico está aberto ou fechado entre redesenhos.
+  el.addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target?.matches?.("[data-t6hist]")) S.hOpen = e.target.open;
+    },
+    true
+  );
   el.addEventListener("input", (e) => {
     if (e.target.dataset.t6q === undefined) return;
     S.q = e.target.value;

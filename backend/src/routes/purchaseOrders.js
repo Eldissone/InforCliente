@@ -357,6 +357,14 @@ purchaseRouter.get(
     const valorRestanteMov = Math.max(0, Math.round((Number(mov.amount) - movAlready) * 100) / 100);
     const valor = valorRestanteMov > 0.005 ? valorRestanteMov : Number(mov.amount);
     const movDay = mov.movementDate ? new Date(mov.movementDate) : null;
+    // Protótipo v721: o n.º do pedido escrito na descrição do banco (ex.: «TRF RP26-0312»)
+    // põe esse pedido no topo da lista. Compara-se sem espaços, traços nem barras.
+    const soAlnum = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const movTexto = soAlnum(`${mov.description || ""} ${mov.docNumber || ""}`);
+    const numNoBanco = (num) => {
+      const n = soAlnum(num);
+      return n.length >= 5 && /\d/.test(n) && movTexto.includes(n);
+    };
 
     const items = orders
       .map((o) => {
@@ -402,6 +410,7 @@ purchaseRouter.get(
           temComprovativo,
           estado: pago >= total - 0.5 ? "Pago" : pago > 0 ? "Pago em parte" : "Em aberto",
           proximo: Math.abs(faltaConc - valor) <= 0.5 || (regTotal > 0 && Math.abs(regTotal - valor) <= 0.5),
+          naDescricao: numNoBanco(o.number),
           dias: o.dueDate ? Math.abs(new Date(o.dueDate) - new Date(mov.movementDate)) / 86400000 : 999,
         };
       })
@@ -417,7 +426,7 @@ purchaseRouter.get(
         }
         return true;
       })
-      .sort((a, b) => Number(b.proximo) - Number(a.proximo) || a.dias - b.dias)
+      .sort((a, b) => Number(b.naDescricao) - Number(a.naDescricao) || Number(b.proximo) - Number(a.proximo) || a.dias - b.dias)
       .slice(0, 40);
     return res.json({ items, movementRemaining: valor });
   })
@@ -2138,6 +2147,41 @@ purchaseRouter.post(
       });
     }
     res.json({ ok: true, count: orders.length, url });
+  })
+);
+
+// ─── GET /purchase-orders/:id/invoice-check?num= — protótipo v723(3)
+// Só avisa: a mesma fatura do mesmo fornecedor já está anexada noutro pedido?
+// Compara o número sem espaços, barras nem traços («FT 2026/104» = «FT2026-104»).
+purchaseRouter.get(
+  "/:id/invoice-check",
+  requirePurchaseView,
+  asyncHandler(async (req, res) => {
+    const soAlnum = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const num = soAlnum(req.query.num);
+    if (num.length < 2) return res.json({ items: [] });
+    const order = await prisma.purchaseOrder.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, supplierId: true, supplierName: true },
+    });
+    if (!order) return res.status(404).json({ error: "NOT_FOUND" });
+    const forn = [];
+    if (order.supplierId) forn.push({ supplierId: order.supplierId });
+    if (order.supplierName) forn.push({ supplierName: { equals: order.supplierName, mode: "insensitive" } });
+    if (!forn.length) return res.json({ items: [] });
+    const outros = await prisma.purchaseOrder.findMany({
+      where: { deletedAt: null, id: { not: order.id }, OR: forn },
+      select: { id: true, number: true, status: true, supplierName: true, typeData: true },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+    });
+    const items = [];
+    for (const o of outros) {
+      const fats = Array.isArray(o.typeData?.faturas) ? o.typeData.faturas : [];
+      const f = fats.find((x) => soAlnum(x?.num) === num);
+      if (f) items.push({ id: o.id, number: o.number, status: o.status, num: f.num, tipo: f.tipo || "FT", data: f.data || null });
+    }
+    res.json({ items });
   })
 );
 

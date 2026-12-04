@@ -205,8 +205,13 @@ function setSubmitLabel(text, { busy = false } = {}) {
     else btn.innerHTML = `<span class="material-symbols-outlined">save</span><span class="pf-btn-label">${text}</span>`;
 }
 
+// Protótipo v724: gravar o pedido só uma vez (um duplo clique criava dois pedidos iguais).
+let aGravar = false;
+let concluido = false;
+
 async function onSubmit(e) {
     e.preventDefault();
+    if (aGravar || concluido) return;
     const isEdit = Boolean(
         document.getElementById("ccPedidoEditId")?.value ||
         document.getElementById("ccPedidoExtraId")?.value
@@ -217,10 +222,13 @@ async function onSubmit(e) {
         return;
     }
     setSubmitLabel("A salvar...", { busy: true });
+    aGravar = true;
 
     try {
         const result = await savePedido();
         if (!result) return;
+        // O pedido já existe: daqui em diante o botão fica bloqueado até sair da página.
+        concluido = true;
 
         // «Registar o Pagamento e Conciliar»: o pedido fica pago e ligado ao movimento.
         if (mov && result.saved?.id) {
@@ -261,8 +269,12 @@ async function onSubmit(e) {
         window.location.href = returnToUrl();
     } catch (err) {
         showToast(apiError(err), "error");
+        // O pedido já foi gravado: não se deixa gravar outra vez, volta-se à lista.
+        if (concluido) setTimeout(() => { window.location.href = returnToUrl(); }, 2500);
     } finally {
-        setSubmitLabel(isEdit ? "Guardar alterações" : "Submeter para aprovação");
+        aGravar = false;
+        if (concluido) setSubmitLabel("A abrir…", { busy: true });
+        else setSubmitLabel(isEdit ? "Guardar alterações" : "Submeter para aprovação");
     }
 }
 

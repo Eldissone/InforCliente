@@ -879,6 +879,9 @@ function renderWarehouseTable() {
     // Atalho para o armazém de uma obra, quando se chega por lá
     const wh = new URLSearchParams(window.location.search).get("armazem");
     if (wh) openWarehouse(wh);
+    // Protótipo v711: «＋ Nova Requisição de Material ao Armazém» da página inicial.
+    // Usa o botão da própria página — só abre para quem o vê.
+    if (new URLSearchParams(window.location.search).get("novo") === "1") document.getElementById("rqNew")?.click();
 
     // Lista de armazéns, para quem gere o stock
     if (can("stock", "view")) {

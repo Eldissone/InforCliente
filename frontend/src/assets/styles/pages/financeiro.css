@@ -7471,3 +7471,49 @@ a.fx2-k:hover {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* T6 · protótipo v725–v727: estado do cartão na devolução e histórico numa secção fechada */
+.t6d-sec[hidden],
+.t6d-sec .fxg[hidden] {
+  display: none;
+}
+
+.t6d-sub {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.t6d-seg {
+  display: inline-flex;
+  border: 1px solid var(--pt-line, #d7dee6);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.t6d-seg button {
+  padding: 6px 12px;
+  font-size: 13px;
+  background: #fff;
+  border: 0;
+  cursor: pointer;
+}
+
+.t6d-seg button + button {
+  border-left: 1px solid var(--pt-line, #d7dee6);
+}
+
+.t6d-seg button.on {
+  background: var(--pt-accent, #1f5fd1);
+  color: #fff;
+  font-weight: 600;
+}
+
+.t6-hist > .t6-hsum {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.t6-hist[open] > .t6-hsum {
+  border-bottom: 1px solid var(--pt-line, #e5e9ee);
+}

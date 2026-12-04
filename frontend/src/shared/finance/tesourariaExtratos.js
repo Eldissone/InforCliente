@@ -204,6 +204,68 @@ function tipoDe(m) {
   return regraPara(m.desc, m.valor < 0, S.regras)?.tipo || "OUTRO";
 }
 
+// ── Protótipo v718: lembrar as colunas escolhidas para cada formato de ficheiro ──
+// A «assinatura» de um formato é a linha de cabeçalho normalizada. Fica guardada
+// neste computador (por conta e geral) e aplica-se sozinha na importação seguinte.
+const MAPAS_LS = "infogestor.extrato.mapas";
+const assinatura = (linha) =>
+  (linha || [])
+    .map((c) =>
+      String(c ?? "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim()
+    )
+    .filter(Boolean)
+    .join("|")
+    .slice(0, 400);
+function mapasLer() {
+  try {
+    return JSON.parse(localStorage.getItem(MAPAS_LS) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+function mapaGuardar() {
+  const I = S.imp;
+  if (!I || I.hi < 0) return;
+  const sig = assinatura(I.tabela[I.hi]);
+  if (!sig) return;
+  const todos = mapasLer();
+  const reg = { map: { ...I.map }, em: new Date().toISOString() };
+  todos[`*|${sig}`] = reg;
+  if (I.contaId) todos[`${I.contaId}|${sig}`] = reg;
+  // Só os 30 mais recentes.
+  const ks = Object.keys(todos).sort((a, b) => String(todos[b].em).localeCompare(String(todos[a].em)));
+  ks.slice(30).forEach((k) => delete todos[k]);
+  try {
+    localStorage.setItem(MAPAS_LS, JSON.stringify(todos));
+  } catch {
+    /* sem espaço — segue sem lembrar */
+  }
+}
+/** Procura nas primeiras linhas um cabeçalho já conhecido; devolve true se aplicou. */
+function mapaAplicar() {
+  const I = S.imp;
+  if (!I) return false;
+  const todos = mapasLer();
+  if (!Object.keys(todos).length) return false;
+  for (let i = 0; i < Math.min(40, I.tabela.length); i++) {
+    const sig = assinatura(I.tabela[i]);
+    if (!sig) continue;
+    const g = (I.contaId && todos[`${I.contaId}|${sig}`]) || todos[`*|${sig}`];
+    if (g?.map) {
+      I.hi = i;
+      I.map = { ...I.map, ...g.map };
+      I.mapaLembrado = true;
+      return true;
+    }
+  }
+  return false;
+}
+
 function recalcular() {
   const I = S.imp;
   I.rows = movimentosDaTabela(I.tabela, I.map, I.hi);
@@ -236,6 +298,7 @@ async function lerFicheiro(file) {
   const hi = linhaCabecalho(tabela);
   const det = contaDoFicheiro(tabela, hi, S.cards);
   S.imp = { nome, tabela, hi, map: mapaAuto(tabela, hi), det, contaId: S.conta || det.conta?.id || "", usarSI: true };
+  if (mapaAplicar()) toast("Colunas aplicadas como na última importação deste formato de extrato.", { type: "info" });
   recalcular();
   if (!S.imp.saldoAnt) S.imp.usarSI = false;
   desenhar();
@@ -251,6 +314,7 @@ async function importar(btn) {
   const D = I.det || {};
   if (D.conta && D.conta.id !== I.contaId && !window.confirm(`O ficheiro é da conta ${contaCod(D.conta)}. Importar mesmo assim para ${contaCod(S.cards.find((c) => c.id === I.contaId))}?`)) return;
   const datas = novos.map((m) => m.data).sort();
+  mapaGuardar();
   btn.disabled = true;
   try {
     await apiRequest("/finance/bank-statements", {
@@ -375,6 +439,7 @@ function ligar() {
       const k = t.dataset.impmap;
       if (k === "hi") S.imp.hi = Math.max(-1, Number(t.value) - 1);
       else S.imp.map[k] = Number(t.value);
+      mapaGuardar();
       recalcular();
       desenhar();
       const d = root().querySelector(".t3-cols");

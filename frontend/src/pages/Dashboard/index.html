@@ -21,6 +21,12 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 
     <link href="/assets/styles/pages/dashboard.css" rel="stylesheet" />
+    <style>
+        .home-quick{display:flex;flex-wrap:wrap;gap:8px}
+        .home-quick-btn{background:#1fa36a;color:#fff;border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap;text-decoration:none}
+        .home-quick-btn:hover{background:#178a58;color:#fff}
+        .home-quick-btn.hidden{display:none}
+    </style>
 </head>
 
 <body class="bg-surface font-body text-slate-800 antialiased min-h-screen" data-shell="figma">
@@ -47,6 +53,14 @@
                 </button>
             </div>
         </header>
+
+        <!-- Protótipo v711: ações rápidas, todas iguais (mesma cor, tamanho e espaçamento).
+             Cada botão só aparece para quem tem a permissão (data-perm, camada de permissões). -->
+        <nav class="home-quick -mt-8 mb-10" aria-label="Ações rápidas">
+            <a class="home-quick-btn hidden" data-perm="comercial:tab_orcamentos" href="/comercial/orcamentos?novo=1">＋ Novo Orçamento</a>
+            <a class="home-quick-btn hidden" data-perm="pedidosExtras:create" href="/Financeiro/novoPedido?returnTo=%2FDashboard">＋ Nova Requisição de Pagamento</a>
+            <a class="home-quick-btn hidden" data-perm="obras:view|stock:view" href="/requisicoes?novo=1">＋ Nova Requisição de Material ao Armazém</a>
+        </nav>
 
         <!-- KPI Grid with Integrated Dynamic Charts -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">

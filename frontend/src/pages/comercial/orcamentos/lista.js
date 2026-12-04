@@ -476,6 +476,8 @@ initComercialPage({
       await load();
       wire();
       render();
+      // Protótipo v711: «＋ Novo Orçamento» da página inicial (só para quem pode criar).
+      if (new URLSearchParams(window.location.search).get("novo") === "1") document.getElementById("oqNew")?.click();
     } catch (err) {
       el("cmContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar os orçamentos: ${esc(
         err?.message || err
