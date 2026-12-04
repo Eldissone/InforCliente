@@ -202,6 +202,9 @@ const terceiroSchema = z.object({
   clientId: z.string().trim().min(1).max(60).optional().nullable(),
 });
 
+/** v729: o terceiro «GENÉRICO» nunca guarda IBAN nem banco (vão em cada pedido, com o beneficiário). */
+const eTerceiroGenerico = (nome) => /^\s*(T\d+\s*-\s*)?GEN[EÉ]RICO\b/i.test(String(nome || ""));
+
 /** Regime de IVA → % (o que o resto da app lê em `vatPercent`). */
 const ivaDoRegime = (r) => (/geral/i.test(r || "") ? 14 : /simplificado/i.test(r || "") ? 7 : /exclus|isento|sujeito/i.test(r || "") ? 0 : null);
 
@@ -254,7 +257,7 @@ supplierRoutes.post(
     if (await prisma.supplier.findFirst({ where: { code }, select: { id: true } })) {
       return res.status(409).json({ error: `O código ${code} já está em uso.` });
     }
-    const contas = (body.contas || []).map((c, i) => ({
+    const contas = (eTerceiroGenerico(body.name) ? [] : body.contas || []).map((c, i) => ({
       iban: c.iban ? c.iban.replace(/\s+/g, "").toUpperCase() : null,
       accountNumber: c.accountNumber || null,
       bankName: c.bankName || "—",
@@ -345,7 +348,7 @@ supplierRoutes.put(
     if (await prisma.supplier.findFirst({ where: { code, id: { not: id } }, select: { id: true } })) {
       return res.status(409).json({ error: `O código ${code} já está em uso.` });
     }
-    const contas = (body.contas || []).map((c, i) => ({
+    const contas = (eTerceiroGenerico(body.name) ? [] : body.contas || []).map((c, i) => ({
       iban: c.iban ? c.iban.replace(/\s+/g, "").toUpperCase() : null,
       accountNumber: c.accountNumber || null,
       bankName: c.bankName || "—",
@@ -698,6 +701,8 @@ supplierRoutes.patch(
       }
     }
 
+    const generico = eTerceiroGenerico(supplierData.name || (await prisma.supplier.findUnique({ where: { id }, select: { name: true } }))?.name);
+    if (generico && "iban" in supplierData) supplierData.iban = null;
     if (Object.keys(supplierData).length) {
       await prisma.supplier.update({
         where: { id },
@@ -706,7 +711,7 @@ supplierRoutes.patch(
     }
 
   if (bankAccounts !== undefined) {
-      await syncSupplierBankAccounts(id, bankAccounts);
+      await syncSupplierBankAccounts(id, generico ? [] : bankAccounts);
     }
 
     const full = await prisma.supplier.findUnique({

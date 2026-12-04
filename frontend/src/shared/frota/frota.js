@@ -887,7 +887,9 @@ function grupoV(v) {
 
 function vistaViaturas() {
   const A = S.d.viaturas.filter((v) => (S.so === "inativas" ? !ativa(v) : ativa(v)));
-  const Lx = A.filter((v) => (!S.g || grupoV(v) === S.g) && filtroQ([v.code, v.plate, v.brand, v.model, v.kind, v.assignedTo, mById(v.driverId)?.name].join(" "))).sort((a, b) =>
+  // RG5 do protótipo: «Manutenção: todas / em atraso / a vencer / em dia».
+  const manut = (v) => (v._planos?.k === "bad" ? "atr" : v._planos?.k === "warn" ? "vence" : "dia");
+  const Lx = A.filter((v) => (!S.g || grupoV(v) === S.g) && (!S.man || manut(v) === S.man) && filtroQ([v.code, v.plate, v.brand, v.model, v.kind, v.assignedTo, mById(v.driverId)?.name].join(" "))).sort((a, b) =>
     a.plate.localeCompare(b.plate)
   );
   const n = (k) => A.filter((v) => grupoV(v) === k).length;
@@ -914,7 +916,8 @@ function vistaViaturas() {
       <span class="finance-seg"><button type="button" class="${!S.g ? "active" : ""}" data-frg="">Todos (${A.length})</button>${GRUPOS_V.filter(([k]) => n(k))
         .map(([k, l]) => `<button type="button" class="${S.g === k ? "active" : ""}" data-frg="${k}">${esc(l)} (${n(k)})</button>`)
         .join("")}</span>
-      <label class="fx2-mut" style="display:inline-flex;gap:.35rem;align-items:center"><input type="checkbox" data-frina${S.so === "inativas" ? " checked" : ""}> Inativas</label></div>
+      ${select("man", S.man || "", [["atr", "Manutenção em atraso"], ["vence", "Manutenção a vencer"], ["dia", "Manutenção em dia"]], "Manutenção: todas")}
+      <span class="finance-seg"><button type="button" class="${S.so !== "inativas" ? "active" : ""}" data-frativas="">Ativas</button><button type="button" class="${S.so === "inativas" ? "active" : ""}" data-frativas="inativas">Vendidas / abatidas</button></span></div>
     ${Lx.length ? `<div class="fr-grid">${Lx.map(cartao).join("")}</div>` : vazio(S.d.viaturas.length ? "Nenhuma viatura encontrada." : "Ainda não há viaturas. Registe a primeira em «+ Nova Viatura / Equipamento».")}`;
 }
 
@@ -1174,9 +1177,12 @@ function vistaCustos() {
   const C = S.custos;
   if (!C) return vazio("A carregar…");
   const cats = C.categorias;
-  const per = [["Tudo", "", ""], ["Este ano", `${S.d.hoje.slice(0, 4)}-01-01`, S.d.hoje], ["Este mês", `${S.d.hoje.slice(0, 7)}-01`, S.d.hoje]];
+  const anoAnt = String(Number(S.d.hoje.slice(0, 4)) - 1);
+  const per = [["Tudo", "", ""], ["Este mês", `${S.d.hoje.slice(0, 7)}-01`, S.d.hoje], ["Este ano", `${S.d.hoje.slice(0, 4)}-01-01`, S.d.hoje], ["Ano anterior", `${anoAnt}-01-01`, `${anoAnt}-12-31`]];
   const perHtml = `<span class="finance-seg">${per.map(([l, a, b]) => `<button type="button" class="${S.de === a && S.ate === b ? "active" : ""}" data-frper="${a}|${b}">${esc(l)}</button>`).join("")}</span>`;
-  const filtros = `<div class="fcal-filtros">${filtroViatura()}${perHtml}${filtroDatas()}</div>`;
+  const filtros = `<div class="fcal-filtros">${filtroViatura()}${perHtml}${filtroDatas()}${
+    C.viatura ? "" : `<label class="cp-venc"><input type="checkbox" data-frsocustos${S.soCustos ? " checked" : ""}> Só com custos</label>`
+  }</div>`;
   if (C.viatura) {
     const V = C.viatura;
     const ORIG = { abastecimento: "Abastecimento", intervencao: "Intervenção", ocorrencia: "Ocorrência", documento: "Documento" };
@@ -1192,14 +1198,14 @@ function vistaCustos() {
         "Sem custos registados para esta viatura no período.",
         V.linhas.length ? `<tfoot><tr><td colspan="5">Total (${V.linhas.length})</td><td class="r">${fmt(V.total)}</td></tr></tfoot>` : "")}`;
   }
-  const R = C.resumo.filter((r) => r.total > 0 || r.ativa);
+  const R = C.resumo.filter((r) => r.total > 0 || (!S.soCustos && r.ativa));
   const tot = R.reduce((s, r) => s + r.total, 0);
   const porCat = Object.fromEntries(cats.map((c) => [c, R.reduce((s, r) => s + (r.cat[c] || 0), 0)]));
   return `${filtros}
     ${kpis([{ tom: "blue", titulo: "Custo da Frota", valor: fmt(tot), nota: `${R.filter((r) => r.total > 0).length} viatura(s) com custos` }, ...cats.filter((c) => porCat[c] > 0).map((c) => ({ tom: "neu", titulo: c, valor: fmt(porCat[c]), nota: tot ? `${((porCat[c] / tot) * 100).toFixed(0)}%` : "" }))])}
     ${tabela(["Viatura", ...cats.map((c) => [c, "r"]), ["Total", "r"]],
       R.map((r) => `<tr data-frcus="${esc(r.vid)}" style="cursor:pointer" title="Ver o detalhe"><td><b>${esc(r.matricula)}</b> <span class="fx2-mut">${esc(r.nome)}</span></td>${cats.map((c) => `<td class="r">${r.cat[c] ? fmt(r.cat[c]) : "—"}</td>`).join("")}<td class="r"><b>${fmt(r.total)}</b></td></tr>`),
-      "Ainda não há viaturas registadas.",
+      S.soCustos ? "Sem custos no período." : "Ainda não há viaturas registadas.",
       R.length ? `<tfoot><tr><td>Total</td>${cats.map((c) => `<td class="r">${fmt(porCat[c])}</td>`).join("")}<td class="r">${fmt(tot)}</td></tr></tfoot>` : "")}
     <p class="fcal-nota">Os custos saem dos registos da frota: abastecimentos, intervenções (mão de obra + peças + outros), custo real das ocorrências e custo dos documentos. Clique numa viatura para ver as linhas.</p>`;
 }
@@ -1717,7 +1723,24 @@ export async function render(meta) {
 
   const acts = document.getElementById("financePageActions");
   const novo = NOVO[S.vista];
-  if (acts && novo && pode("create")) {
+  if (acts && S.vista === "custos") {
+    // V13 do protótipo: atalhos para registar custos da frota a partir daqui.
+    const b = [];
+    if (can("pedidosExtras", "create") || can("financeiro", "create")) b.push(`<a class="finance-btn finance-btn--primary" href="/Financeiro/novoPedido?type=FROTA">+ Pedido de Pagamento de Frota</a>`);
+    if (pode("create")) {
+      b.push(`<button type="button" class="finance-btn" data-frcusnovo="abast">+ Pedido de Abastecimento</button>`);
+      b.push(`<button type="button" class="finance-btn" data-frcusnovo="man">+ Manutenção</button>`);
+      b.push(`<button type="button" class="finance-btn" data-frcusnovo="oco">+ Ocorrência</button>`);
+    }
+    acts.innerHTML = b.join(" ");
+    acts.addEventListener("click", (e) => {
+      const k = e.target.closest("[data-frcusnovo]")?.dataset.frcusnovo;
+      if (!k || !S.d) return;
+      if (k === "abast") formAbastecimento();
+      else if (k === "man") formIntervencao();
+      else formOcorrencia();
+    });
+  } else if (acts && novo && pode("create")) {
     acts.innerHTML = `<button type="button" class="finance-btn finance-btn--primary" id="frNovo">${esc(novo[0])}</button>`;
     document.getElementById("frNovo").onclick = () => S.d && novo[1]();
   }
@@ -1784,6 +1807,15 @@ export async function render(meta) {
     if (pg) {
       S.per = pg.dataset.frpg;
       return recarregarPainel();
+    }
+    const atv = t.closest("[data-frativas]");
+    if (atv) {
+      S.so = atv.dataset.frativas;
+      return desenhar();
+    }
+    if (t.matches("[data-frsocustos]")) {
+      S.soCustos = t.checked;
+      return desenhar();
     }
     if (t.matches("[data-frina]")) {
       S.so = t.checked ? "inativas" : "";

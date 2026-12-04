@@ -18,7 +18,16 @@ import { addDays, weekOf } from "./calendarioCore.js";
 
 const root = () => document.getElementById("financeRoot");
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const S = { d: null, erro: null, lado: "P", F: null, abertos: new Set() };
+const S = { d: null, erro: null, lado: "P", F: null, abertos: new Set(), col: null };
+
+/** v7xx: tipo de obrigação do protótipo (Impostos / Fornecedores / Pessoal), lido da origem da conta. */
+function tipoObrig(x) {
+  const g = `${x.grupo || ""} ${x.doc || ""}`;
+  if (/imposto|\biva\b|\birt\b|\binss\b|\bppp\b|reten[cç][aã]o|\bselo\b|\bagt\b/i.test(g)) return "imp";
+  if (/sal[aá]rio|pessoal|\brh\b|subs[ií]dio|ajudas? de custo|funcion[aá]rio/i.test(g)) return "pes";
+  return "forn";
+}
+const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const ESTADOS_P = [
   ["atr", "Atrasado"],
@@ -61,6 +70,9 @@ function desenhar() {
   if (!S.d) return (el.innerHTML = vazio("A carregar…"));
   const F = S.F;
   const { hoje, itens } = S.d;
+  const q = norm(F.q).trim();
+  const passaFiltros = (x) =>
+    (S.lado !== "P" || !F.tipo || tipoObrig(x) === F.tipo) && (!q || norm([x.entidade, x.doc, x.grupo, x.sub].join(" ")).includes(q));
   const moedas = [...new Set(itens.filter((x) => x.lado === S.lado).map((x) => String(x.moeda || "AOA").toUpperCase()))].sort((a, b) =>
     a === "AOA" ? -1 : b === "AOA" ? 1 : a.localeCompare(b)
   );
@@ -75,6 +87,7 @@ function desenhar() {
   for (const x of itens) {
     if (x.lado !== S.lado || String(x.moeda || "AOA").toUpperCase() !== F.moeda || !F.est.includes(x.estado) || !x.data) continue;
     if (S.lado === "P" && /s[óo]cio/i.test(x.grupo || "")) continue; // v611: Mapa de Obrigações sem sócios
+    if (!passaFiltros(x)) continue;
     let k = chaveDe(F, x.data);
     if (!K.includes(k)) {
       if (F.per === "M" && F.inc && x.data < `${K[0]}-01`) k = "ant";
@@ -120,13 +133,43 @@ function desenhar() {
   const anos = [String(Number(hoje.slice(0, 4)) - 1), hoje.slice(0, 4), String(Number(hoje.slice(0, 4)) + 1)];
   const titulo = S.lado === "R" ? "Cliente / Obra" : F.by === "forn" ? "Fornecedor / Documento" : "Tipo de Obrigação";
   const corpo = linhas(T, "r", 1);
-  const atr = itens.filter((x) => x.lado === S.lado && String(x.moeda || "AOA").toUpperCase() === F.moeda && x.estado === "atr").reduce((s, x) => s + x.valor, 0);
-  const tot = itens.filter((x) => x.lado === S.lado && String(x.moeda || "AOA").toUpperCase() === F.moeda && x.estado !== "prev" && x.estado !== "comp").reduce((s, x) => s + x.valor, 0);
+  // Cartões do protótipo: Em Dívida · Atrasado · Vence Ainda Este Mês · Próximos 30 Dias (na moeda escolhida, com o tipo e a pesquisa).
+  const divida = itens.filter((x) => x.lado === S.lado && String(x.moeda || "AOA").toUpperCase() === F.moeda && x.estado !== "prev" && x.estado !== "comp" && passaFiltros(x));
+  const soma = (L) => L.reduce((s, x) => s + (Number(x.valor) || 0), 0);
+  const fimMes = `${hoje.slice(0, 7)}-31`;
+  const d30 = addDays(hoje, 30);
+  const atr = soma(divida.filter((x) => x.estado === "atr"));
+  const tot = soma(divida);
+  const esteMes = soma(divida.filter((x) => x.estado !== "atr" && x.data && x.data >= hoje && x.data <= fimMes));
+  const prox30 = soma(divida.filter((x) => x.estado !== "atr" && x.data && x.data >= hoje && x.data <= d30));
+  // Gráfico: uma barra por coluna; clicar mostra os documentos dessa coluna.
+  const maxCol = Math.max(1, ...cols.map((k) => T.v[k] || 0));
+  const docsCol =
+    S.col && cols.includes(S.col)
+      ? itens
+          .filter((x) => {
+            if (x.lado !== S.lado || String(x.moeda || "AOA").toUpperCase() !== F.moeda || !F.est.includes(x.estado) || !x.data || !passaFiltros(x)) return false;
+            if (S.lado === "P" && /s[óo]cio/i.test(x.grupo || "")) return false;
+            const k = chaveDe(F, x.data);
+            return S.col === "ant" ? F.per === "M" && F.inc && x.data < `${K[0]}-01` : k === S.col;
+          })
+          .sort((a, b) => (a.data < b.data ? -1 : 1))
+      : [];
 
+  const periodo = F.per === "S" ? "S" : F.sem ? F.sem : "";
   el.innerHTML = `
-    <div class="fx2-chips">
-      <span class="fx2-chip"><span>${S.lado === "R" ? "Por Receber" : "Em Dívida"}</span> <b>${fmt(tot)}</b></span>
-      <span class="fx2-chip"><span>Atrasado</span> <b class="f0-neg">${fmt(atr)}</b></span>
+    <div class="p4-kpis">
+      <div class="p4-kpi"><span>${S.lado === "R" ? "Por Receber" : "Em Dívida"}</span><b>${fmt(tot)}</b></div>
+      <div class="p4-kpi p4-kpi--bad"><span>Atrasado</span><b>${fmt(atr)}</b></div>
+      <div class="p4-kpi"><span>Vence Ainda Este Mês</span><b>${fmt(esteMes)}</b></div>
+      <div class="p4-kpi"><span>Próximos 30 Dias</span><b>${fmt(prox30)}</b></div>
+    </div>
+    <div class="cp-filtros">
+      ${S.lado === "P" ? seg("p4", "tipo", F.tipo, [["", "Todas as obrigações"], ["imp", "Impostos"], ["forn", "Fornecedores"], ["pes", "Pessoal"]]) : ""}
+      ${seg("p4", "ano", F.ano, anos.map((a) => [a, a]))}
+      ${seg("p4", "periodo", periodo, [["", "Ano completo"], ["1", "1.º Semestre"], ["2", "2.º Semestre"], ["S", "Próximas semanas"]])}
+      ${seg("p4", "rapido", F.est.join(","), S.lado === "R" ? [["atr,abe,pp,prev", "Por receber"], ["atr", "Só atrasado"], ["atr,abe,pp", "Sem previstos"]] : [["atr,abe,pp", "Por pagar"], ["atr", "Só atrasado"], ["atr,abe,pp,comp", "Todos"]])}
+      <input type="search" class="finance-input p4-q" data-p4q placeholder="Procurar…" value="${esc(F.q || "")}">
     </div>
     <div class="cp-filtros">
       <span class="fx2-mut">Estado</span>
@@ -136,15 +179,25 @@ function desenhar() {
       ${moedas.length > 1 ? seg("p4", "moeda", F.moeda, moedas.map((m) => [m, m])) : ""}
     </div>
     <div class="cp-filtros">
-      ${seg("p4", "per", F.per, [["M", "Mensal"], ["S", "Semanal"]])}
-      ${
-        F.per === "M"
-          ? `${seg("p4", "ano", F.ano, anos.map((a) => [a, a]))} ${seg("p4", "sem", F.sem, [["", "Ano"], ["1", "1.º Sem."], ["2", "2.º Sem."]])}
-             <label class="cp-venc"><input type="checkbox" data-p4inc${F.inc ? " checked" : ""}> incluir anteriores</label>`
-          : ""
-      }
+      ${F.per === "M" ? `<label class="cp-venc"><input type="checkbox" data-p4inc${F.inc ? " checked" : ""}> incluir anteriores</label>` : ""}
       <button type="button" class="finance-btn finance-btn--sm" data-p4tudo>${S.abertos.size ? "Fechar tudo" : "Expandir"}</button>
     </div>
+    <section class="fx2-blk p4-graf" aria-label="Valores por ${F.per === "S" ? "semana" : "mês"}">
+      ${cols
+        .map((k) => {
+          const v = T.v[k] || 0;
+          return `<button type="button" class="p4-bar${S.col === k ? " on" : ""}${k === atual ? " now" : ""}" data-p4col="${esc(k)}" title="${esc(rot(k))}: ${fmt(v)} — clique para ver os documentos">
+            <span class="p4-bar-v" style="height:${v ? Math.max(3, Math.round((v / maxCol) * 100)) : 0}%"></span><span class="p4-bar-l">${esc(rot(k))}</span></button>`;
+        })
+        .join("")}
+    </section>
+    ${
+      S.col && cols.includes(S.col)
+        ? `<section class="fx2-blk"><h3 class="f0-h3">${esc(rot(S.col))} · ${docsCol.length} documento(s) · ${fmt(soma(docsCol))} <button type="button" class="finance-btn finance-btn--sm" data-p4col="${esc(S.col)}">Fechar</button></h3>
+            <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Vencimento</th><th>${S.lado === "R" ? "Cliente" : "Fornecedor / Entidade"}</th><th>Documento</th><th>Tipo</th><th class="r">Em dívida</th></tr></thead>
+            <tbody>${docsCol.map((x) => `<tr><td>${esc(x.data.split("-").reverse().join("/"))}</td><td>${esc(x.entidade || "—")}</td><td class="fx2-mut">${esc(x.doc || "—")}</td><td class="fx2-mut">${esc(x.grupo || "")}</td><td class="r">${fmt(x.valor)}</td></tr>`).join("") || `<tr><td colspan="5" class="fx2-mut">Sem documentos.</td></tr>`}</tbody></table></div></section>`
+        : ""
+    }
     <section class="fx2-blk"><div class="fx2-tw"><table class="fx2-t p4-t">
       <thead><tr><th>${titulo}</th>${cols.map((k) => `<th class="r${k === atual ? " p4-now" : ""}">${rot(k)}</th>`).join("")}<th class="r">Total</th></tr></thead>
       <tbody>${corpo || `<tr><td colspan="${cols.length + 2}" class="fx2-mut">Sem valores com estes filtros.</td></tr>`}</tbody>
@@ -180,6 +233,8 @@ export async function render(meta) {
     mo: "div",
     moeda: "AOA",
     est: S.lado === "R" ? ["atr", "abe", "pp", "prev"] : ["atr", "abe", "pp"],
+    tipo: "",
+    q: "",
   };
   const el = root();
   el.addEventListener("click", (e) => {
@@ -191,11 +246,22 @@ export async function render(meta) {
       S.F.est = S.F.est.includes(k) ? S.F.est.filter((x) => x !== k) : [...S.F.est, k];
       return desenhar();
     }
+    const col = t.closest("[data-p4col]");
+    if (col) {
+      S.col = S.col === col.dataset.p4col ? null : col.dataset.p4col;
+      return desenhar();
+    }
     const b = t.closest("[data-p4]");
     if (b) {
       const [k, v] = b.dataset.p4.split("|");
-      S.F[k] = v;
+      if (k === "periodo") {
+        // Ano completo / 1.º / 2.º Semestre (mensal) ou Próximas semanas (semanal).
+        S.F.per = v === "S" ? "S" : "M";
+        S.F.sem = v === "S" ? S.F.sem : v;
+      } else if (k === "rapido") S.F.est = v.split(",");
+      else S.F[k] = v;
       S.abertos.clear();
+      S.col = null;
       return desenhar();
     }
     const ab = t.closest("[data-p4ab]");
@@ -217,6 +283,21 @@ export async function render(meta) {
       }
       desenhar();
     }
+  });
+  let tq = null;
+  el.addEventListener("input", (e) => {
+    if (e.target.dataset.p4q === undefined) return;
+    S.F.q = e.target.value;
+    clearTimeout(tq);
+    tq = setTimeout(() => {
+      const pos = e.target.selectionStart;
+      desenhar();
+      const n = root().querySelector("[data-p4q]");
+      if (n) {
+        n.focus();
+        n.setSelectionRange(pos, pos);
+      }
+    }, 250);
   });
   el.addEventListener("change", (e) => {
     if (e.target.dataset.p4inc === undefined) return;

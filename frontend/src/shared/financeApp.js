@@ -226,6 +226,28 @@ const PAGES = {
     module: "planoPagamentos.js",
     placeholder: [],
   },
+  "registos-apagados": {
+    kicker: "Financeiro · Registos",
+    title: "Registos Apagados",
+    subtitle: "Tudo o que foi apagado, por pessoas e pelo sistema.",
+    module: "registosApagados.js",
+    placeholder: [],
+  },
+  documentacao: {
+    kicker: "Financeiro · Documentação",
+    title: "Documentação Mensal",
+    subtitle: "Transferências internas e encargos bancários de cada mês, para entregar à contabilidade.",
+    module: "documentacaoMensal.js",
+    placeholder: [],
+  },
+  "terceiros-lista": {
+    kicker: "Registos",
+    title: "Terceiros",
+    subtitle: "Clientes e fornecedores numa só lista, com o mesmo formulário. Um terceiro pode ser cliente e fornecedor ao mesmo tempo.",
+    module: "terceirosLista.js",
+    guards: [["fornecedores", "view"], ["clientes", "view"]],
+    placeholder: [],
+  },
   "encontro-contas": {
     kicker: "Financeiro · Contas a Pagar",
     title: "Encontro de Contas",

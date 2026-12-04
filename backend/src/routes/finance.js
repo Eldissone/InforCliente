@@ -665,6 +665,31 @@ async function buildFinanceCharts({ months = 12 } = {}) {
   };
 }
 
+// ─── RG10 Registos Apagados (só leitura) ────────────────────────────────────
+financeRoutes.get(
+  "/deleted-records",
+  view,
+  asyncHandler(async (req, res) => {
+    const { juntarApagados } = require("../services/finance/registosApagados");
+    const desde = new Date(Date.now() - 365 * 864e5);
+    const [pedidos, logs] = await Promise.all([
+      prisma.purchaseOrder.findMany({
+        where: { deletedAt: { not: null } },
+        select: { id: true, number: true, supplierName: true, totalValue: true, currency: true, deletedAt: true, deletedReason: true, history: { where: { action: "ELIMINADO" }, select: { action: true, userId: true, userName: true, notes: true } } },
+        orderBy: { deletedAt: "desc" },
+        take: 2000,
+      }),
+      prisma.systemLog.findMany({
+        where: { action: "DELETE", status: "SUCCESS", createdAt: { gte: desde } },
+        select: { id: true, createdAt: true, userId: true, userName: true, details: true },
+        orderBy: { createdAt: "desc" },
+        take: 3000,
+      }),
+    ]);
+    res.json({ items: juntarApagados({ pedidos, logs }) });
+  })
+);
+
 // ─── Opções (listas de apoio aos ecrãs) ──────────────────────────────────────
 
 financeRoutes.get(
@@ -3980,12 +4005,22 @@ financeRoutes.get(
       tipos: Object.entries(FIN.TIPOS).map(([k, v]) => ({ k, l: v.l, cat: v.cat })),
       itens,
       e1: FIN.resumoE1(itens, moeda),
-      e2: FIN.posicaoEmpresas(itens.filter((x) => x.moeda === moeda), concedidos),
+      e2: FIN.posicaoEmpresas(itens.filter((x) => x.moeda === moeda), concedidos, await tipoDeEntidade()),
       concedidos,
       e3: FIN.resumoE3(itens.filter((x) => x.moeda === moeda)),
     });
   })
 );
+
+/**
+ * E2: o tipo de cada entidade vem da ficha de terceiro (RG3) com o mesmo nome:
+ * Empresa do grupo → «grupo», Sócio → «socio»; o resto (ou sem ficha) → «outra».
+ */
+async function tipoDeEntidade() {
+  const fichas = await prisma.supplier.findMany({ where: { OR: [{ roles: { has: "GRUPO" } }, { roles: { has: "SOCIO" } }] }, select: { name: true, roles: true } });
+  const M = new Map(fichas.map((f) => [String(f.name || "").trim().toLowerCase(), f.roles.includes("GRUPO") ? "grupo" : "socio"]));
+  return (nome) => M.get(String(nome || "").trim().toLowerCase()) || "outra";
+}
 
 const finBody = z.object({
   tipo: z.enum(Object.keys(FIN.TIPOS)),

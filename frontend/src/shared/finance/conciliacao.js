@@ -41,6 +41,7 @@ import {
 } from "./movementsShared.js";
 import { abrirRegras, abrirTipos, aplicarRegras } from "./extratoRegras.js";
 import { abrirConciliarSaida } from "./conciliarSaida.js";
+import { abrirConciliado } from "./conciliadoDetalhe.js";
 
 const root = () => document.getElementById("financeRoot");
 const S = {
@@ -180,12 +181,12 @@ function concCell(m, ed) {
     if (m.reparticao && (m.reparticao.pedidos || []).length > 1) {
       const resumo = m.reparticao.pedidos.map((p) => `${p.number} (${fmt(p.amount)})`).join(" · ");
       return `<div class="t2-conc">
-        <span class="t2-pill t2-ok" title="${esc(resumo)}">✓ ${esc(m.reparticao.pedidos.map((p) => p.number).join(" + "))}</span>
+        <button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc(resumo)} — ver a conciliação e as faturas">✓ ${esc(m.reparticao.pedidos.map((p) => p.number).join(" + "))}</button>
         ${ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação">↺</button>` : ""}
       </div>`;
     }
     const p = m.pedido || {};
-    return `<div class="t2-conc"><span class="t2-pill t2-ok" title="${esc([p.supplierName, p.description].filter(Boolean).join(" · "))}">✓ ${esc(p.number || "pedido")}</span>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
+    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">✓ ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
       ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (o pagamento registado no pedido fica)">↺</button>` : ""
     }</div>`;
   }
@@ -247,7 +248,9 @@ function desenhar() {
     if (Number.isFinite(qVal) && Math.abs(abs - qVal) < 0.01) return true;
     return abs.toFixed(2).replace(/\D/g, "").includes(qDigits) || String(Math.round(abs)).includes(qDigits);
   };
-  const noMes = (m) => !S.mes || dia(m).startsWith(S.mes);
+  // v731: um, vários ou todos os meses (S.mes = "2026-11,2026-10"; vazio = todos).
+  const mesesSel = String(S.mes || "").split(",").filter(Boolean);
+  const noMes = (m) => !mesesSel.length || mesesSel.some((k) => dia(m).startsWith(k));
   const L = M0.filter(
     (m) =>
       noMes(m) &&
@@ -286,7 +289,13 @@ function desenhar() {
         return `<option value="${esc(c.id)}"${S.conta === c.id ? " selected" : ""}>${esc(contaCod(c))}${n ? ` · ${n} por conciliar` : " · ✓"}</option>`;
       }).join("")}<option value=""${all ? " selected" : ""}>Todas as contas${pend("") ? ` · ${pend("")} por conciliar` : " · ✓"}</option></select></label></div>
     <div class="t3-bar t2-filtros">
-      <select class="finance-input" data-t2f="mes"><option value="">Todos os meses</option>${meses.map((k) => `<option value="${k}"${S.mes === k ? " selected" : ""}>${esc(mesLbl(k))}</option>`).join("")}</select>
+      <span class="t2-mm"><button type="button" class="finance-input t2-mm-btn" data-t2mm="abrir" title="Escolha um ou vários meses">${esc(mesesSel.length ? mesesSel.map((k) => mesLbl(k)).join(" + ") : "Todos os meses")} ▾</button>${
+        S.mmAberto
+          ? `<span class="t2-mm-pn"><label class="t2-mm-all"><input type="checkbox" data-t2mmall${mesesSel.length ? "" : " checked"}> Todos os meses</label>${meses
+              .map((k) => `<label><input type="checkbox" data-t2mmk="${k}"${mesesSel.includes(k) ? " checked" : ""}> ${esc(mesLbl(k))}</label>`)
+              .join("")}</span>`
+          : ""
+      }</span>
       <select class="finance-input" data-t2f="tipo"><option value="">Todos os tipos (${pendMes} por conciliar)</option><option value="__sem"${S.tipo === "__sem" ? " selected" : ""}>— Sem tipo (em branco) · ${M0.filter((m) => m.movementType === "OUTRO" && noMes(m)).length} —</option>${tipoOpts
         .filter(([k]) => k !== "OUTRO")
         .map(([k, t]) => `<option value="${k}"${S.tipo === k ? " selected" : ""}>${esc(t.label)}</option>`)
@@ -491,6 +500,14 @@ export async function render() {
   const el = root();
   el.addEventListener("click", (e) => {
     const t = e.target;
+    if (t.closest("[data-t2mm]")) {
+      S.mmAberto = !S.mmAberto;
+      return desenhar();
+    }
+    if (S.mmAberto && !t.closest(".t2-mm")) {
+      S.mmAberto = false;
+      desenhar();
+    }
     const a = t.closest("[data-t2a]");
     if (a && !a.disabled) {
       const k = a.dataset.t2a;
@@ -520,6 +537,8 @@ export async function render() {
         returnTo: location.pathname + location.search,
       });
     }
+    const ver = t.closest("[data-t2ver]");
+    if (ver) return abrirConciliado(S.itens.find((m) => m.id === ver.dataset.t2ver), { returnTo: location.pathname + location.search, onChanged: carregar });
     const un = t.closest("[data-t2unlink]");
     if (un) return desfazerPedido(S.itens.find((m) => m.id === un.dataset.t2unlink));
   });
@@ -528,6 +547,11 @@ export async function render() {
     if (t.dataset.msel) {
       if (t.checked) S.sel.add(t.dataset.msel);
       else S.sel.delete(t.dataset.msel);
+      return desenhar();
+    }
+    if (t.dataset.t2mmall !== undefined || t.dataset.t2mmk) {
+      S.mes = t.dataset.t2mmall !== undefined ? "" : [...root().querySelectorAll("[data-t2mmk]:checked")].map((x) => x.dataset.t2mmk).sort().reverse().join(",");
+      S.pg = 0;
       return desenhar();
     }
     if (t.dataset.mvtipo) return gravarCampo(t.dataset.mvtipo, { movementType: t.value }, t);

@@ -9,7 +9,9 @@ import { can } from "../permissions.js";
 import { esc, fmt, fmtData, codigoNoCabecalho, moedaSeg, seg, kpis, vazio, erro } from "./f2Ui.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { d: null, erro: null, vista: "E1", moeda: "", estE1: "", tabE2: "ent", obras: [], aberto: new Set() };
+const S = { d: null, erro: null, vista: "E1", moeda: "", estE1: "", tabE2: "ent", tipoEnt: "", qE2: "", obras: [], aberto: new Set() };
+const TIPO_ENT = { grupo: "Empresa do Grupo", socio: "Sócio", outra: "Outra Entidade" };
+const normE = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const podeEditar = () => can("financeiro", "edit");
 const ESTADO = { ATIVA: ["ativa", "blue"], LIQUIDADO: ["liquidado", "good"], LIBERTADA: ["libertada", "slate"] };
 
@@ -73,15 +75,21 @@ function vistaE2() {
   const vencConc = conc.filter((c) => c.fim && c.fim < hoje && c.pago - c.devolvido > 0.5);
   const vencVal = vencConc.reduce((s, c) => s + Math.max(0, c.pago - c.devolvido), 0);
 
+  // Protótipo E2: tipo de entidade (Empresas do Grupo / Sócios / Outras Entidades), pesquisa, «Quem deve».
+  const qE = normE(S.qE2).trim();
+  const LE = P.linhas.filter((x) => (!S.tipoEnt || (x.tipo || "outra") === S.tipoEnt) && (!qE || normE(x.empresa).includes(qE)));
+  const somaE = (k) => LE.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+  const quemDeve = (x) => (x.liquida > 0.5 ? '<span class="fcal-in">Deve à MBT</span>' : x.liquida < -0.5 ? '<span class="f0-neg">A MBT deve</span>' : '<span class="fx2-mut">Saldado</span>');
   const secEnt = `
     <h3 class="f0-h3">Por Entidade</h3>
     ${
-      P.linhas.length
-        ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Entidade</th><th class="r">A MBT Deve</th><th class="r">Deve à MBT</th><th class="r">Posição Líquida</th></tr></thead>
-          <tbody>${P.linhas.map((x) => `<tr title="${esc(x.detalhe.join(" · "))}"><td><b>${esc(x.empresa)}</b></td><td class="r">${x.deve ? fmt(x.deve) : "—"}</td><td class="r">${x.deveAMbt ? fmt(x.deveAMbt) : "—"}</td><td class="r${x.liquida < 0 ? " f0-neg" : " fcal-in"}"><b>${fmt(x.liquida)}</b></td></tr>`).join("")}</tbody>
-          <tfoot><tr class="f0-tot"><td>Total</td><td class="r">${fmt(P.deve)}</td><td class="r">${fmt(P.deveAMbt)}</td><td class="r">${fmt(P.liquida)}</td></tr></tfoot></table></div>`
-        : vazio("Sem saldos com outras empresas ou entidades.")
-    }`;
+      LE.length
+        ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Entidade</th><th>Tipo</th><th class="r">Concedido em dívida</th><th class="r">Obtido em dívida</th><th class="r">Saldo</th><th>Quem deve</th></tr></thead>
+          <tbody>${LE.map((x) => `<tr title="${esc(x.detalhe.join(" · "))}"><td><b>${esc(x.empresa)}</b></td><td class="fx2-mut">${esc(TIPO_ENT[x.tipo] || TIPO_ENT.outra)}</td><td class="r">${x.deveAMbt ? fmt(x.deveAMbt) : "—"}</td><td class="r">${x.deve ? fmt(x.deve) : "—"}</td><td class="r${x.liquida < 0 ? " f0-neg" : " fcal-in"}"><b>${fmt(x.liquida)}</b></td><td>${quemDeve(x)}</td></tr>`).join("")}</tbody>
+          <tfoot><tr class="f0-tot"><td>Total (${LE.length})</td><td></td><td class="r">${fmt(somaE("deveAMbt"))}</td><td class="r">${fmt(somaE("deve"))}</td><td class="r">${fmt(somaE("liquida"))}</td><td class="fx2-mut">${somaE("liquida") >= 0 ? "devem à MBT" : "a MBT deve"}</td></tr></tfoot></table></div>`
+        : vazio(P.linhas.length ? "Nada com estes filtros." : "Sem saldos com outras empresas ou entidades.")
+    }
+    <p class="fcal-nota">↗ concedido: a MBT emprestou · ↙ obtido: a MBT recebeu emprestado. O tipo de entidade vem da ficha de terceiro (Empresa do grupo / Sócio). Empréstimos aos sócios com ata ficam em E4 Sócios.</p>`;
 
   const secObt = `
     <h3 class="f0-h3">↙ Empréstimos Obtidos</h3>
@@ -121,6 +129,10 @@ function vistaE2() {
     { tom: vencConc.length ? "bad" : "neu", titulo: "Vencidos", valor: fmt(vencVal), nota: `${vencConc.length} empréstimo(s) vencido(s)` },
   ])}
   <div class="cp-filtros" style="margin-bottom:8px">
+    <input type="search" class="finance-input" data-e2q placeholder="Pesquisar entidade…" value="${esc(S.qE2)}" style="min-width:200px">
+    <select class="finance-input" data-e2tipo title="Tipo de entidade"><option value="">Tipo de entidade: todos</option>${Object.entries(TIPO_ENT)
+      .map(([k, l]) => `<option value="${k}"${S.tipoEnt === k ? " selected" : ""}>${k === "outra" ? "Outras Entidades" : k === "grupo" ? "Empresas do Grupo" : "Sócios"}</option>`)
+      .join("")}</select>
     ${seg("e2t", "tabE2", S.tabE2, [
       ["ent", "Por Entidade"],
       ["todos", "Todos os Empréstimos"],
@@ -318,7 +330,24 @@ export async function render(meta) {
       desenhar();
     }
   });
+  let tq2 = null;
+  root().addEventListener("input", (e) => {
+    if (e.target.dataset.e2q === undefined) return;
+    S.qE2 = e.target.value;
+    clearTimeout(tq2);
+    const pos = e.target.selectionStart;
+    tq2 = setTimeout(() => {
+      desenhar();
+      const n = root().querySelector("[data-e2q]");
+      n?.focus();
+      n?.setSelectionRange(pos, pos);
+    }, 250);
+  });
   root().addEventListener("change", (e) => {
+    if (e.target.dataset.e2tipo !== undefined) {
+      S.tipoEnt = e.target.value;
+      return desenhar();
+    }
     if (e.target.dataset.e1est !== undefined) {
       S.estE1 = e.target.value;
       desenhar();

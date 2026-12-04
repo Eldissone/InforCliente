@@ -182,7 +182,7 @@ button.rh-kpi:disabled {
   right: 1rem;
   top: 5rem;
   bottom: 6.5rem;
-  max-height: none !important;
+  min-height: 100% !important;
   overflow: auto;
   z-index: 60;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
@@ -259,7 +259,7 @@ button.rh-kpi:disabled {
   bottom: 0 !important;
   right: 0 !important;
   z-index: 9990 !important; /* acima do cabeçalho (50) e dos botões fixos (≤200); abaixo dos avisos (9999) e janelas (9998) */
-  border-radius: 16px 0 0 16px !important;
+  border-radius: 0 !important;
 }
 
 .rh-drawer>.cm-head-actions:last-child {

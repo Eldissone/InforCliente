@@ -93,6 +93,8 @@ function applyGenericoVisibility() {
   const fm = $("ccPedidoModo")?.value === "FM";
   const gen = comItens && !fm && isTerceiroGenerico();
   show("rqBenefGenWrap", gen);
+  const ib = $("ccExtraSupplierIban");
+  if (ib) ib.placeholder = gen ? "terceiro genérico — indique o IBAN deste pagamento (não fica gravado no terceiro)" : "";
   if (!gen && $("rqBenefNome")) $("rqBenefNome").value = "";
 }
 
@@ -203,6 +205,8 @@ function bindSuggest(input, box, { search, pick, minChars = 1 }) {
 // ── Terceiros ───────────────────────────────────────────────
 
 function contaDe(s) {
+  // v729: o terceiro «GENÉRICO» não tem IBAN — indica-se em cada pedido, com o beneficiário.
+  if (GEN_RE.test(String(s?.name || ""))) return { iban: "", banco: "" };
   const contas = s?.bankAccounts || [];
   const c = contas.find((a) => a.isPrimary) || contas[0] || null;
   return { iban: s?.iban || c?.iban || "", banco: c?.bankName || "" };

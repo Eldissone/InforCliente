@@ -14,6 +14,7 @@ const podeTipo = (k, editar = false) =>
     ? can("clientes", "create") || (editar && can("clientes", "edit"))
     : can("fornecedores", "create") || can("fornecedores", "manage") || (editar && can("fornecedores", "edit"));
 const EMBED = isEmbeddedView();
+const GENERICO = new RegExp(String.raw`^\s*(T\d+\s*-\s*)?GEN[EÉ]RICO\b`, "i");
 /** Na janela por cima de outro ecrã (shared/terceiroModal.js): avisa a janela de origem. */
 function avisarOrigem(msg) {
   try {
@@ -194,7 +195,7 @@ async function render() {
   // Pode gravar? Novo: se puder criar algum tipo. Editar: se puder editar os tipos que a ficha tem.
   const tiposPermitidos = TIPOS.filter(([k]) => podeTipo(k, EDITAR)).map(([k]) => k);
   const canManage = EDITAR ? [...roles].every((k) => podeTipo(k, true)) && tiposPermitidos.length > 0 : tiposPermitidos.length > 0;
-  const voltar = CLI ? "/Clientes/clienteLista" : "/fornecedores";
+  const voltar = CLI ? "/Clientes/clienteLista" : "/registos/terceiros/lista";
   const V = T
     ? valoresDe(T)
     : CLI
@@ -212,7 +213,7 @@ async function render() {
         <h1 class="forn-title">${CLI ? "Editar Cliente" : T ? "Editar Terceiro" : "Novo Terceiro"}</h1>
         <p class="forn-lead">${CLI ? `${esc(CLI.name)}${T ? "" : " — complete a ficha de terceiro (NIF e condições) para gravar."}` : T ? esc(T.name) : "Registo do cliente ou fornecedor — uma só ficha, mesmo que seja os dois."}</p>
       </div>
-      ${EMBED ? "" : `<a href="/fornecedores" class="forn-top-btn"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Lista de Fornecedores</a>`}
+      ${EMBED ? "" : `<a href="/registos/terceiros/lista" class="forn-top-btn"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Lista de Terceiros</a>`}
     </header>
     <form class="forn-form" id="tcForm" novalidate>
       <section class="forn-card">
@@ -362,6 +363,12 @@ async function render() {
     const contas = [...form.querySelectorAll("[data-conta]")]
       .map((r) => Object.fromEntries([...r.querySelectorAll("[data-c]")].map((i) => [i.dataset.c, i.value.trim() || null])))
       .filter((c) => c.iban || c.accountNumber);
+    // v729: o terceiro «GENÉRICO» não guarda IBAN nem banco (indicam-se em cada pedido, com o beneficiário).
+    if (GENERICO.test(v("name")) && contas.length) {
+      contas.length = 0;
+      form.querySelectorAll("[data-conta]").forEach((r) => r.querySelectorAll("[data-c]").forEach((i) => (i.value = "")));
+      toast("O terceiro genérico não pode ter IBAN — indique o IBAN e o beneficiário em cada pedido.", { type: "error" });
+    }
     const ibanMau = contas.find((c) => c.iban && !/^AO\d{2}\d{21}$/i.test(c.iban.replace(/\s+/g, "")) && v("country") === "Angola");
     if (ibanMau) falta.push(`um IBAN válido (AO06 + 21 algarismos): ${ibanMau.iban}`);
     if (falta.length) return toast(`Falta ${falta.join(", ")}.`, { type: "error" });

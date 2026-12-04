@@ -152,11 +152,12 @@ function resumoE1(itens, moeda = "AOA") {
  * pedidos de pagamento do tipo Empréstimo, pelo que já foi pago, menos o que
  * já foi devolvido).
  */
-function posicaoEmpresas(itens, concedidos) {
+function posicaoEmpresas(itens, concedidos, tipoDe = () => "outra") {
   const G = new Map();
   const k = (n) => String(n || "—").trim().toLowerCase();
   const g = (n) => {
-    if (!G.has(k(n))) G.set(k(n), { empresa: String(n || "—").trim(), deve: 0, deveAMbt: 0, detalhe: [] });
+    // tipo de entidade (protótipo E2): «grupo» (empresa do grupo), «socio» ou «outra».
+    if (!G.has(k(n))) G.set(k(n), { empresa: String(n || "—").trim(), tipo: tipoDe(n) || "outra", deve: 0, deveAMbt: 0, detalhe: [] });
     return G.get(k(n));
   };
   for (const x of itens.filter((i) => i.categoria === "fin" && i.origem !== "BANCO")) {

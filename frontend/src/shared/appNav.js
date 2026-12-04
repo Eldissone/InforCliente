@@ -38,7 +38,8 @@ export const APP_MENU = [
         icon: "groups",
         autoBadge: true,
         children: [
-          { label: "Novo Terceiro", icon: "person_add", href: "/registos/terceiros", perm: "fornecedores:view" },
+          { label: "Terceiros", icon: "groups", href: "/registos/terceiros/lista", perm: "fornecedores:view|clientes:view" },
+          { label: "Novo Terceiro", icon: "person_add", href: "/registos/terceiros", perm: "fornecedores:view|clientes:create|fornecedores:create" },
           { label: "Setores", icon: "account_tree", href: "/registos/terceiros/setores", perm: "cadastros:view" },
           {
             label: "Clientes",
@@ -314,6 +315,16 @@ export const APP_MENU = [
         ],
       },
       {
+        // Protótipo: Documentação (D2 Transferências Internas, D3 Encargos Bancários — mensais)
+        label: "Documentação",
+        icon: "folder_copy",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Transferências Internas", icon: "sync_alt", href: "/Financeiro/documentacao?ver=transferencias", perm: "financeiro:view" },
+          { label: "Encargos Bancários", icon: "account_balance_wallet", href: "/Financeiro/documentacao?ver=encargos", perm: "financeiro:view" },
+        ],
+      },
+      {
         label: "Registos",
         icon: "folder_open",
         navPerm: "navlinks:nav_financeiro|navlinks:nav_centros_gerais",
@@ -321,12 +332,13 @@ export const APP_MENU = [
         children: [
           // Protótipo v699: RG1 Produtos · RG2 Categorias · RG3 Terceiros · RG4 Obras · RG5 Frota · RG6 Seguros · RG8 Centros de Custo · RG9 Bancos
           { label: "Produtos e Serviços", icon: "inventory_2", href: "/produtos", navPerm: "navlinks:nav_financeiro", perm: "materiais:view" },
-          { label: "Terceiros", icon: "groups", href: "/registos/terceiros", navPerm: "navlinks:nav_financeiro", perm: "fornecedores:view|financeiro:view" },
+          { label: "Terceiros", icon: "groups", href: "/registos/terceiros/lista", navPerm: "navlinks:nav_financeiro", perm: "fornecedores:view|clientes:view" },
           { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
           { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Tipo de Custo (Produto ou Serviço)", icon: "category", href: "/registos/tipo-custo", perm: "financeiro:view|pedidosExtras:view" },
           { label: "Categorias de Custo", icon: "account_tree", href: "/registos/categorias-custo", perm: "financeiro:view|pedidosExtras:view" },
           { label: "Subcategorias de Custo", icon: "subdirectory_arrow_right", href: "/registos/subcategorias-custo", perm: "financeiro:view|pedidosExtras:view" },
