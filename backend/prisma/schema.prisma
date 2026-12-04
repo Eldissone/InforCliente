@@ -2256,6 +2256,16 @@ model Personnel {
   /// Sensível — conta para pagamento do salário
   bankName         String?
   iban             String?
+  /// Sensível — câmbio próprio do salário (AOA por 1 unidade da moeda); vazio = tabela de câmbios
+  salaryExchangeRate Decimal? @db.Decimal(16, 6)
+  /// v622: Estagiário · Júnior · Pleno · Sénior · Especialista
+  professionalLevel String?
+  /// v622: subcontratação — nível (Técnica, Administrativa, Cozinha, Especialista)
+  subcontractLevel String?
+  /// v622: «Direto» (pagamos ao próprio) ou «Empresa» (outsourcing)
+  subcontractVia   String?
+  /// v622: empresa intermediária (outsourcing)
+  intermediaryCompany String?
 
   legacyId      String?  @unique
   importBatchId String?
@@ -3478,6 +3488,8 @@ model PersonnelInsurance {
   /// N.º do pedido de pagamento do prémio (texto, ex.: RP26-0312)
   purchaseOrderRef String?
   notes            String?
+  /// Documentos: [{ nome, url, tipo, em, por }]
+  attachments      Json      @default("[]")
   createdById      String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt

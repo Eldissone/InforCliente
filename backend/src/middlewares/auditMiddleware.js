@@ -51,6 +51,7 @@ const auditMiddleware = (moduleName) => {
             "hourlycost",
             "salaryiban",
             "salarybankname",
+            "salaryexchangerate",
           ]);
           const redactBody = (value, depth = 0) => {
             if (!value || typeof value !== "object" || depth > 6) return value;

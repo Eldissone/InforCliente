@@ -89,3 +89,34 @@ button.rh-kpi:disabled { cursor: default; opacity: 0.55; }
   text-transform: uppercase;
   color: var(--cm-muted);
 }
+
+/* Protótipo: barra de filtros (fxflt) e blocos */
+.rh-flt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+}
+.rh-flt > .rh-flt-t {
+  font-size: 0.75rem;
+  color: var(--cm-muted);
+  margin-right: 0.15rem;
+}
+.rh-flt input[type="search"] {
+  flex: 0 1 22rem;
+  height: 2.25rem;
+}
+.rh-flt .lnk {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--pt-accent, #1f5fd1);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.rh-flt .lnk.b { font-weight: 700; text-decoration: underline; }
+.rh-nota { font-size: 0.75rem; color: var(--cm-muted); margin: 0.5rem 0 0; line-height: 1.5; }
+.rh-page .fx2-blk { margin-bottom: 1rem; }
+.rh-page .fx2-t tr[data-href], .rh-page .fx2-t tr[data-open] { cursor: pointer; }

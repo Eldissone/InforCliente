@@ -1,118 +1,92 @@
 /**
- * RH › R2 Pedidos de Pagamento — protótipo `V.frhp` com a coluna «Comprovativo»
- * (v702 / v712).
+ * RH › R2 Pedidos de Pagamento — protótipo `V.frhp` (v604 + pesquisa v13 +
+ * coluna «Comprovativo» v702/v712).
  *
- * Lista os pedidos de pessoal (salários, adiantamentos, subcontratados) e os
- * impostos do RH (IRT, IRT-B, INSS): Pedido · Tipo · Mês · Colaboradores ·
- * Valor · Data Limite · Estado · Comprovativo. Só leitura — aprovar e pagar
- * continua no Centro de Pagamentos. Os valores dos pedidos de pessoal só
- * aparecem com «RH › Ver salários e IBAN».
+ * Pedidos de pessoal (salários, adiantamentos, subcontratados) e impostos do
+ * pessoal (INSS, IRT) — incluindo os registados em Impostos ainda sem pedido.
+ * Pesquisa, linha «Tipo» e linha «Situação» com contagens; aviso dos
+ * adiantamentos por descontar. Só leitura: aprovar e pagar faz-se no Centro de
+ * Pagamentos. Os valores de salários só com «RH › Ver salários e IBAN».
  */
 
 import { checkAuth } from "/services/auth.js";
 import { apiRequest, getAssetUrl } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
-import { initMobileMenu, escapeHtml } from "/shared/ui.js";
-import { kpi, kpis } from "/shared/rh/page.js";
+import { initMobileMenu } from "/shared/ui.js";
+import { el, esc, norm, fmt, mesLbl, fmtD, chip, pillPedido } from "/shared/rh/page.js";
 import "/shared/fileViewer.js";
 
 checkAuth();
 
-const el = (id) => document.getElementById(id);
-const esc = (v) => escapeHtml(String(v ?? ""));
-const norm = (v) =>
-  String(v ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const mesLbl = (m) => (m ? `${MESES[Number(m.slice(5, 7)) - 1] || ""} ${m.slice(0, 4)}` : "—");
-const fmt = (v) => (v == null ? "—" : Number(v).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const fmtD = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("/") : "—");
-
-const S = { d: null, mes: "", tipo: "", so: "", q: "", erro: null };
-
-function linhas() {
-  const q = norm(S.q).trim();
-  return (S.d?.items || []).filter(
-    (p) =>
-      (!S.mes || p.mes === S.mes) &&
-      (!S.tipo || p.tipo === S.tipo) &&
-      (!S.so || (S.so === "semcp" ? !p.comprovativos.length && p.estadoCodigo === "PAGO" : S.so === "aberto" ? p.estadoCodigo !== "PAGO" : p.estadoCodigo === "PAGO")) &&
-      (!q || norm([p.number, p.tipo, p.estado, ...(p.linhas || []).map((l) => l.nome)].join(" ")).includes(q))
-  );
-}
+const TIPOS = ["Salário", "Adiantamento", "Subcontratado", "INSS", "IRT"];
+const SITUACOES = ["Por aprovar", "Por pagar", "Pago", "Rejeitado"];
+const S = { d: null, t: "", e: "", q: "", erro: null };
+const voltar = encodeURIComponent("/rh/pedidos");
 
 function celComprovativo(p) {
   const L = p.comprovativos || [];
   if (!L.length) {
-    const t = p.estadoCodigo === "PAGO" ? "Pago, mas o comprovativo ainda não foi anexado" : "Ainda não pago";
-    return `<span style="color:var(--cm-muted)" title="${esc(t)}">—</span>`;
+    const t = p.obrigacao ? "Ainda sem pedido de pagamento" : p.estadoCodigo === "PAGO" ? "Pago, mas o comprovativo ainda não foi anexado" : "Ainda não pago";
+    return `<span class="fx2-mut" title="${esc(t)}">—</span>`;
   }
   const a = L[0];
-  return `<a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "Comprovativo")}" data-file-category="Comprovativo de pagamento" title="${esc(a.nome || "Comprovativo")}">📎 Comprovativo</a>${
-    L.length > 1 ? ` <span style="color:var(--cm-muted);font-size:.75rem" title="${L.length} comprovativos — abra o pedido para ver todos">+${L.length - 1}</span>` : ""
+  return `<a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "Comprovativo")}" data-file-category="Comprovativo de pagamento">📎 Comprovativo</a>${
+    L.length > 1 ? ` <span class="fx2-mut" title="${L.length} comprovativos — abra o pedido para ver todos">+${L.length - 1}</span>` : ""
   }`;
 }
 
 function render() {
   if (S.erro) return (el("cmContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar: ${esc(S.erro)}</div>`);
   if (!S.d) return (el("cmContent").innerHTML = `<p class="cm-lead">A carregar…</p>`);
-  const L = linhas();
-  const tipos = [...new Set((S.d.items || []).map((p) => p.tipo))].sort();
-  const verSal = S.d.verSalarios;
-  const tot = L.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const q = norm(S.q).trim();
+  const A = (S.d.items || []).filter((p) => !q || norm([p.number, p.tipo, p.estado, mesLbl(p.mes), p.valor, ...(p.linhas || []).map((l) => l.nome)].join(" ")).includes(q));
+  const L1 = A.filter((x) => !S.e || x.situacao === S.e); // para contar os tipos
+  const L2 = A.filter((x) => !S.t || x.tipo === S.t); // para contar as situações
+  const L = L1.filter((x) => !S.t || x.tipo === S.t);
+  const AD = S.d.adiantamentos || [];
 
-  el("cmHeadActions").innerHTML = `
-    <select id="rpMes" class="cell-list" aria-label="Mês"><option value="">Todos os meses</option>${(S.d.meses || [])
-      .map((m) => `<option value="${m}"${S.mes === m ? " selected" : ""}>${esc(mesLbl(m))}</option>`)
-      .join("")}</select>
-    <select id="rpTipo" class="cell-list" aria-label="Tipo"><option value="">Todos os tipos</option>${tipos
-      .map((t) => `<option${S.tipo === t ? " selected" : ""}>${esc(t)}</option>`)
-      .join("")}</select>
-    <input id="rpQ" class="cell-list" type="search" placeholder="Procurar pedido ou colaborador…" value="${esc(S.q)}" style="min-width:220px">
-    ${can("pedidosExtras", "create") ? `<a class="cm-chip is-on rh-acao" href="/Financeiro/novoPedido?type=PESSOAL&returnTo=${encodeURIComponent("/rh/pedidos")}">+ Pedido de pessoal</a>` : ""}`;
+  el("cmHeadActions").innerHTML = can("pedidosExtras", "create")
+    ? `<a class="finance-btn finance-btn--primary rh-acao" href="/Financeiro/novoPedido?type=PESSOAL&returnTo=${voltar}">+ Pedido de Pessoal</a>
+       <a class="finance-btn finance-btn--primary" href="/Financeiro/novoPedido?type=IMPOSTOS&returnTo=${voltar}">+ Pedido de Impostos (INSS / IRT)</a>`
+    : "";
 
-  const base = S.d.items || [];
-  const soma = (L) => L.reduce((s, p) => s + (Number(p.falta) || 0), 0);
-  const nAb = base.filter((p) => p.estadoCodigo !== "PAGO"),
-    nPg = base.filter((p) => p.estadoCodigo === "PAGO");
-  const f = (k, titulo, L, nota, tom) =>
-    kpi({ titulo, valor: L.length, nota, tom: L.length ? tom : "", data: `data-so="${k}"`, on: S.so === k, disabled: k !== "" && !L.length });
   el("cmContent").innerHTML = `
-    ${kpis([
-      f("", "Todos os pedidos", base, verSal ? `total ${fmt(base.reduce((s, p) => s + (Number(p.valor) || 0), 0))}` : "", "blue"),
-      f("aberto", "Por pagar", nAb, verSal && nAb.length ? `falta ${fmt(soma(nAb))}` : "", "warn"),
-      f("pago", "Pagos", nPg, "", "good"),
-      f("semcp", "Pagos sem comprovativo", base.filter((p) => p.estadoCodigo === "PAGO" && !p.comprovativos.length), "anexar no Centro de Pagamentos", "bad"),
-    ])}
-    ${L.length !== base.length ? `<p class="cm-lead" style="margin:-.25rem 0 .5rem">${L.length} de ${base.length} pedido(s) com os filtros${verSal ? ` · total ${fmt(tot)}` : ""}.</p>` : ""}
-    <div class="cm-table-wrap">
-      <table class="cm-table">
-        <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th style="text-align:right">Colaboradores</th><th style="text-align:right">Valor</th><th>Data Limite</th><th>Estado</th><th>Comprovativo</th></tr></thead>
-        <tbody>${
-          L.length
-            ? L.map(
-                (p) => `<tr>
-            <td><a href="/Financeiro/novoPedido?id=${encodeURIComponent(p.id)}&returnTo=${encodeURIComponent("/rh/pedidos")}"><b>${esc(p.number)}</b></a></td>
-            <td>${esc(p.tipo)}</td>
-            <td>${esc(mesLbl(p.mes))}</td>
-            <td style="text-align:right">${p.colaboradores == null ? "—" : `${p.colaboradores}${
-              p.colaboradores && p.ligados < p.colaboradores
-                ? ` <span style="color:var(--cm-muted);font-size:.75rem" title="Colaboradores ligados à ficha do funcionário">(${p.ligados} com ficha)</span>`
-                : ""
-            }`}</td>
-            <td style="text-align:right">${p.valor == null ? `<span style="color:var(--cm-muted)" title="Só com «RH › Ver salários e IBAN»">•••</span>` : fmt(p.valor)}</td>
-            <td>${fmtD(p.dataLimite)}</td>
-            <td><span class="fcal-pill">${esc(p.estado)}</span></td>
-            <td style="white-space:nowrap">${celComprovativo(p)}</td>
-          </tr>`
-              ).join("")
-            : `<tr><td colspan="8" style="padding:1.25rem;color:var(--cm-muted)">Não há pedidos do RH com estes filtros.</td></tr>`
-        }</tbody>
-      </table>
-    </div>`;
+    ${
+      AD.length
+        ? `<div class="cm-note is-bad" style="border-left:4px solid #c2352b">⚠ <b>${AD.length}</b> pessoa(s) com adiantamento por descontar: ${AD.map(
+            (a) => `${esc(a.nome)} −${fmt(a.pendente)} (${a.pedidos.map((x) => `<a href="/Financeiro/novoPedido?id=${encodeURIComponent(x.id)}&returnTo=${voltar}">${esc(x.numero)}</a>`).join(", ")})`
+          ).join(" · ")} — desconte-o no próximo pedido de salário (linha com valor negativo).</div>`
+        : ""
+    }
+    <div class="rh-flt"><input id="rpQ" class="cell-list" type="search" placeholder="Pesquisar pedido, funcionário, mês, valor…" value="${esc(S.q)}"></div>
+    <div class="rh-flt"><span class="rh-flt-t">Tipo:</span>
+      ${chip(!S.t, "Todos", L1.length, 'data-rpf="t|"')}
+      ${TIPOS.map((t) => chip(S.t === t, t, L1.filter((x) => x.tipo === t).length, `data-rpf="t|${t}"`, !L1.some((x) => x.tipo === t))).join("")}
+    </div>
+    <div class="rh-flt"><span class="rh-flt-t">Situação:</span>
+      ${chip(!S.e, "Todas", L2.length, 'data-rpf="e|"')}
+      ${SITUACOES.map((s) => chip(S.e === s, s, L2.filter((x) => x.situacao === s).length, `data-rpf="e|${s}"`, !L2.some((x) => x.situacao === s))).join("")}
+    </div>
+    <section class="fx2-blk" style="padding:0">${
+      L.length
+        ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+      <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th class="r">Colaboradores</th><th class="r">Valor</th><th>Data Limite</th><th>Estado</th><th>Comprovativo</th></tr></thead>
+      <tbody>${L.map(
+        (p) => `<tr${p.obrigacao ? "" : ` data-href="/Financeiro/novoPedido?id=${encodeURIComponent(p.id)}&returnTo=${voltar}"`}>
+          <td><b>${esc(p.number || "—")}</b></td>
+          <td>${esc(p.tipo)}</td>
+          <td>${p.mes ? esc(mesLbl(p.mes)) : "—"}</td>
+          <td class="r">${p.colaboradores == null ? '<span class="fx2-mut">—</span>' : `${p.colaboradores}${
+            p.colaboradores && p.ligados < p.colaboradores ? ` <span class="fx2-mut" title="Colaboradores ligados à ficha do funcionário">(${p.ligados} com ficha)</span>` : ""
+          }`}</td>
+          <td class="r"><b>${p.valor == null ? '<span class="fx2-mut" title="Só com «RH › Ver salários e IBAN»">•••</span>' : fmt(p.valor)}</b></td>
+          <td>${fmtD(p.dataLimite)}</td>
+          <td>${pillPedido(p.estadoCodigo, p.estado)}</td>
+          <td style="white-space:nowrap">${celComprovativo(p)}</td></tr>`
+      ).join("")}</tbody></table></div>`
+        : `<p class="fx2-mut" style="padding:14px">${(S.d.items || []).length ? "Sem pedidos com estes filtros." : "Ainda não há pedidos de pessoal."}</p>`
+    }</section>`;
 }
 
 async function carregar() {
@@ -132,13 +106,6 @@ async function carregar() {
   wireLogout();
   wireUsersNav();
   await initPermissionLayer();
-  // Os filtros funcionam sobre a lista já carregada (o mês filtra aqui, sem pedir de novo).
-  document.addEventListener("change", (e) => {
-    if (e.target.id === "rpMes") S.mes = e.target.value;
-    else if (e.target.id === "rpTipo") S.tipo = e.target.value;
-    else return;
-    render();
-  });
   document.addEventListener("input", (e) => {
     if (e.target.id !== "rpQ") return;
     S.q = e.target.value;
@@ -148,10 +115,14 @@ async function carregar() {
     n.setSelectionRange(n.value.length, n.value.length);
   });
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-so]");
-    if (!b) return;
-    S.so = b.dataset.so;
-    render();
+    const b = e.target.closest("[data-rpf]");
+    if (b) {
+      const [k, v] = b.dataset.rpf.split("|");
+      S[k] = v;
+      return render();
+    }
+    const tr = e.target.closest("tr[data-href]");
+    if (tr && !e.target.closest("a,button")) window.location.href = tr.dataset.href;
   });
   render();
   await carregar();

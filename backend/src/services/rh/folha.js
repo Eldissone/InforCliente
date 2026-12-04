@@ -70,15 +70,21 @@ function linhasPessoal(pedidos, pessoas) {
     const mes = mesDoPedido(o);
     const total = N(o.total);
     const frac = total > 0 ? Math.min(1, Math.max(0, N(o.pago) / total)) : 0;
+    const mesDoPedidoIndicado = /^\d{4}-\d{2}$/.test(String(o.typeData?.mes || "").slice(0, 7));
     linhas.forEach((l, i) => {
       if (!l) return;
       const p = (l.personnelId && ix.porId.get(l.personnelId)) || ix.porNome.get(norm(l.nome)) || null;
+      // Protótipo v… (R4): um adiantamento pode ser alocado a outro mês de salário (l.mes).
+      const mesL = /^\d{4}-\d{2}$/.test(String(l.mes || "")) ? String(l.mes) : mes;
       out.push({
         pedidoId: o.id,
         pedido: o.number,
         estado: o.estado || "",
+        estadoCodigo: o.estadoCodigo || "",
+        data: o.dueDate ? new Date(o.dueDate).toISOString().slice(0, 10) : o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : "",
         tipo,
-        mes,
+        mes: mesL,
+        auto: !l.mes && !mesDoPedidoIndicado,
         i,
         personId: p ? p.id : null,
         chave: p ? `f:${p.id}` : `n:${norm(l.nome)}`,
@@ -91,11 +97,22 @@ function linhasPessoal(pedidos, pessoas) {
   return out;
 }
 
-/** Salário de ficha em AOA (as fichas noutra moeda ficam de fora da soma, com aviso). */
-const fichaAOA = (p) => (p && (p.salaryCurrency || "AOA") === "AOA" ? N(p.salaryLevel) : 0);
+/**
+ * Câmbio de uma ficha (protótipo `salAOA`): o câmbio próprio da ficha, senão o da
+ * tabela de câmbios da empresa (`rates`: { USD: { cambio } } ou { USD: 900 }).
+ */
+function cambioDe(p, rates = {}) {
+  const m = String(p?.salaryCurrency || "AOA").toUpperCase();
+  if (m === "AOA") return 1;
+  if (N(p?.salaryExchangeRate) > 0) return N(p.salaryExchangeRate);
+  const r = rates?.[m];
+  return N(typeof r === "object" && r ? r.cambio : r) || 0;
+}
+/** Salário de ficha em AOA (sem câmbio conhecido, fica 0 — e a ficha é marcada «sem câmbio»). */
+const fichaAOA = (p, rates) => (p ? r2(N(p.salaryLevel) * cambioDe(p, rates)) : 0);
 
 /** R3 Folha de Salários de um mês. */
-function folhaMes(linhas, pessoas, mes) {
+function folhaMes(linhas, pessoas, mes, rates = {}) {
   const G = new Map();
   const grupo = (chave, p, nome) => {
     if (!G.has(chave))
@@ -105,8 +122,10 @@ function folhaMes(linhas, pessoas, mes) {
         nome: p ? nomeDe(p) : nome,
         cargo: p?.role || "",
         departamento: p?.department || "",
-        ficha: fichaAOA(p),
+        ficha: fichaAOA(p, rates),
         moedaFicha: p?.salaryCurrency || "AOA",
+        fichaOriginal: p ? N(p.salaryLevel) : 0,
+        semCambio: Boolean(p && N(p.salaryLevel) > 0 && !cambioDe(p, rates)),
         bruto: 0,
         ad: 0,
         liq: 0,
@@ -128,8 +147,12 @@ function folhaMes(linhas, pessoas, mes) {
       else g.bruto += l.valor;
       g.liq += l.valor;
       g.pago += l.pago;
-      if (!g.pedidos.some((x) => x.id === l.pedidoId)) g.pedidos.push({ id: l.pedidoId, numero: l.pedido, estado: l.estado });
+      if (!g.pedidos.some((x) => x.id === l.pedidoId)) g.pedidos.push({ id: l.pedidoId, numero: l.pedido, estado: l.estado, estadoCodigo: l.estadoCodigo });
     });
+  // Adiantamentos de cada pessoa (todos) e o que está por descontar.
+  const pend = new Map(adiantamentosPorDescontar(linhas).map((a) => [a.chave, a.pendente]));
+  const adsDe = (chave) =>
+    linhas.filter((l) => l.chave === chave && l.tipo === "AD" && l.valor > 0).map((l) => ({ pedido: l.pedido, pedidoId: l.pedidoId, mes: l.mes, valor: l.valor, estado: l.estado }));
   const itens = [...G.values()]
     .map((g) => {
       const bruto = r2(g.bruto),
@@ -143,6 +166,8 @@ function folhaMes(linhas, pessoas, mes) {
         pago,
         falta: r2(Math.max(0, liq - pago)),
         semPedido: !g.pedidos.length,
+        adPendente: r2(pend.get(g.chave) || 0),
+        adiantamentos: adsDe(g.chave),
         // Diferença entre o que o pedido diz (bruto) e o salário da ficha.
         diferenca: g.ficha && bruto ? r2(bruto - g.ficha) : null,
       };
@@ -189,8 +214,8 @@ function salariosFuncionario(linhas, chave, ano) {
   return {
     meses,
     totais: { salarios: soma("salarios"), adiantamentos: soma("adiantamentos"), subcontratados: soma("subcontratados") },
-    linhas: L.map((l) => ({ mes: l.mes, tipo: l.tipo, pedido: l.pedido, pedidoId: l.pedidoId, estado: l.estado, valor: l.valor })).sort(
-      (a, b) => b.mes.localeCompare(a.mes) || String(b.pedido).localeCompare(String(a.pedido))
+    linhas: L.map((l) => ({ mes: l.mes, tipo: l.tipo, pedido: l.pedido, pedidoId: l.pedidoId, i: l.i, data: l.data, auto: l.auto, estado: l.estado, estadoCodigo: l.estadoCodigo, valor: l.valor })).sort(
+      (a, b) => String(b.data).localeCompare(String(a.data)) || String(b.pedido).localeCompare(String(a.pedido))
     ),
   };
 }
@@ -206,7 +231,7 @@ function pessoasComSalarios(linhas, pessoas) {
 }
 
 /** R6 Custos por Cargo e Departamento num mês (pago = salários pagos desse mês). */
-function custosMes(linhas, pessoas, mes, por = "dep") {
+function custosMes(linhas, pessoas, mes, por = "dep", rates = {}) {
   const pagoPorPessoa = new Map();
   linhas
     .filter((l) => l.tipo === "SAL" && l.mes === mes && l.personId && l.valor > 0)
@@ -216,9 +241,11 @@ function custosMes(linhas, pessoas, mes, por = "dep") {
   const G = new Map();
   const soma = (g, p) => {
     g.n += 1;
-    g.ficha += fichaAOA(p);
+    g.ficha += fichaAOA(p, rates);
     g.pago += N(pagoPorPessoa.get(p.id));
-    if (N(p.hourlyCost) > 0) g.vh.push(N(p.hourlyCost));
+    const vh = valorHora(p, rates);
+    if (vh > 0) g.vh.push(vh);
+    if (N(p.salaryLevel) > 0) g.comSalario = (g.comSalario || 0) + 1;
   };
   pessoas
     .filter((p) => p.active !== false || pagoPorPessoa.has(p.id))
@@ -235,8 +262,10 @@ function custosMes(linhas, pessoas, mes, por = "dep") {
   const fecha = (g) => ({
     nome: g.nome,
     n: g.n,
+    comSalario: g.comSalario || 0,
     ficha: r2(g.ficha),
     pago: r2(g.pago),
+    mediaPorPessoa: g.n ? r2(g.pago / g.n) : 0,
     valorHoraMedio: g.vh.length ? r2(g.vh.reduce((a, b) => a + b, 0) / g.vh.length) : null,
   });
   const grupos = [...G.values()]
@@ -246,12 +275,50 @@ function custosMes(linhas, pessoas, mes, por = "dep") {
   return {
     mes,
     por: por === "cargo" ? "cargo" : "dep",
-    grupos: grupos.map((g) => ({ ...g, pct: totPago ? r2((g.pago / totPago) * 100) : 0 })),
-    totais: { n: grupos.reduce((s, g) => s + g.n, 0), ficha: r2(grupos.reduce((s, g) => s + g.ficha, 0)), pago: totPago },
+    grupos: grupos.map((g) => ({ ...g, pct: totPago ? r2((g.pago / totPago) * 100) : 0, sub: g.sub.map((x) => ({ ...x, pct: totPago ? r2((x.pago / totPago) * 100) : 0 })) })),
+    totais: {
+      n: grupos.reduce((s, g) => s + g.n, 0),
+      comSalario: grupos.reduce((s, g) => s + g.comSalario, 0),
+      ficha: r2(grupos.reduce((s, g) => s + g.ficha, 0)),
+      pago: totPago,
+    },
   };
 }
 
+/**
+ * Adiantamentos por descontar (protótipo `adiantPend`): por pessoa, o que foi
+ * adiantado menos o que já foi descontado em pedidos de salários (linhas negativas).
+ */
+function adiantamentosPorDescontar(linhas) {
+  const P = new Map();
+  linhas.forEach((l) => {
+    const g = P.get(l.chave) || { chave: l.chave, nome: l.nome, adiantado: 0, descontado: 0, pedidos: [] };
+    if (l.tipo === "AD" && l.valor > 0) {
+      g.adiantado += l.valor;
+      if (!g.pedidos.some((x) => x.id === l.pedidoId)) g.pedidos.push({ id: l.pedidoId, numero: l.pedido });
+    } else if (l.tipo === "SAL" && l.valor < 0) g.descontado += -l.valor;
+    P.set(l.chave, g);
+  });
+  return [...P.values()]
+    .map((g) => ({ ...g, adiantado: r2(g.adiantado), descontado: r2(g.descontado), pendente: r2(g.adiantado - g.descontado) }))
+    .filter((g) => g.pendente > 0.5)
+    .sort((a, b) => b.pendente - a.pendente);
+}
+
+/** Soma dos pedidos de salários de um mês (líquido, como o total dos pedidos). */
+const salariosDoMes = (linhas, mes) => r2(linhas.filter((l) => l.tipo === "SAL" && l.mes === mes).reduce((s, l) => s + l.valor, 0));
+
+/** Valor por hora da ficha (protótipo `funcValorHora`): o custo/hora gravado, senão salário ÷ 176 h. */
+const HORAS_MES = 176;
+const valorHora = (p, rates = {}) => (N(p?.hourlyCost) > 0 ? r2(p.hourlyCost) : fichaAOA(p, rates) > 0 ? r2(fichaAOA(p, rates) / HORAS_MES) : 0);
+
 module.exports = {
+  cambioDe,
+  fichaAOA,
+  HORAS_MES,
+  valorHora,
+  adiantamentosPorDescontar,
+  salariosDoMes,
   tipoPessoal,
   mesDoPedido,
   linhasPessoal,

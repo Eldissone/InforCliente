@@ -66,3 +66,49 @@ test("R6 custos: por departamento e por cargo, com pago e valor/hora médio", ()
   const c = F.custosMes(L, pessoas, "2026-11", "cargo");
   assert.ok(c.grupos.some((g) => g.nome === "Contabilista" && g.pago === 0));
 });
+
+test("R0: adiantamentos por descontar e salários do mês", () => {
+  const L = F.linhasPessoal(pedidos, pessoas);
+  // a Ana teve 30 000 adiantados e 30 000 descontados → nada pendente
+  assert.equal(F.adiantamentosPorDescontar(L).length, 0);
+  const L2 = F.linhasPessoal(
+    [...pedidos, { id: "p5", number: "RP-5", status: "APROVADO", total: 20000, pago: 0, typeData: { sub: "Adiantamento", mes: "2026-11", linhas: [{ nome: "Rui Lopes", valor: 20000 }] } }],
+    pessoas
+  );
+  const A = F.adiantamentosPorDescontar(L2);
+  assert.equal(A.length, 1);
+  assert.equal(A[0].nome, "Rui Lopes");
+  assert.equal(A[0].pendente, 20000);
+  assert.equal(A[0].pedidos[0].numero, "RP-5");
+  assert.equal(F.salariosDoMes(L, "2026-11"), 420000, "300 000 − 30 000 + 150 000");
+});
+
+test("R4: adiantamento alocado a outro mês conta nesse mês; R3 mostra os adiantamentos e o valor/hora", () => {
+  const P2 = [
+    ...pedidos,
+    { id: "p6", number: "RP-6", status: "APROVADO", total: 10000, pago: 0, createdAt: new Date("2026-11-10"), typeData: { sub: "Adiantamento", linhas: [{ nome: "Rui Lopes", valor: 10000, mes: "2026-12" }] } },
+  ];
+  const L = F.linhasPessoal(P2, pessoas);
+  const l6 = L.find((l) => l.pedidoId === "p6");
+  assert.equal(l6.mes, "2026-12", "o mês da linha manda");
+  assert.equal(l6.auto, false);
+  const r = F.salariosFuncionario(L, "f:b", "");
+  assert.ok(r.meses.some((m) => m.mes === "2026-12" && m.adiantamentos === 10000));
+  const f = F.folhaMes(L, pessoas, "2026-11");
+  const rui = f.itens.find((x) => x.personId === "b");
+  assert.equal(rui.adPendente, 10000);
+  assert.equal(rui.adiantamentos.length, 1);
+  assert.equal(F.valorHora({ salaryLevel: 176000, salaryCurrency: "AOA" }), 1000);
+  assert.equal(F.valorHora({ salaryLevel: 176000, hourlyCost: 1500 }), 1500);
+});
+
+test("câmbio: ficha em USD converte pelo câmbio próprio, senão pela tabela; sem câmbio fica marcada", () => {
+  const p = { id: "u", firstName: "Joe", salaryLevel: 1000, salaryCurrency: "USD", active: true };
+  assert.equal(F.fichaAOA(p, { USD: { cambio: 900 } }), 900000);
+  assert.equal(F.fichaAOA({ ...p, salaryExchangeRate: 950 }, { USD: { cambio: 900 } }), 950000);
+  assert.equal(F.fichaAOA(p, {}), 0);
+  assert.equal(F.valorHora(p, { USD: 880 }), 5000, "880 000 ÷ 176");
+  const f = F.folhaMes([], [p], "2026-11", {});
+  assert.equal(f.itens[0].semCambio, true);
+  assert.equal(F.folhaMes([], [p], "2026-11", { USD: { cambio: 900 } }).itens[0].ficha, 900000);
+});

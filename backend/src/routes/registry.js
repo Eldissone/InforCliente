@@ -72,6 +72,11 @@ const PERSONNEL_FICHA_FIELDS = {
   phone2: optionalText(60),
   address: optionalText(300),
   costCenter: optionalText(60),
+  // v622 (protótipo): nível profissional e subcontratação
+  professionalLevel: optionalText(40),
+  subcontractLevel: optionalText(80),
+  subcontractVia: optionalText(20),
+  intermediaryCompany: optionalText(200),
 };
 
 const photoUpload = multer({
@@ -559,6 +564,10 @@ const personnelDef = {
       phone2: row.phone2 ?? null,
       address: row.address ?? null,
       costCenter: row.costCenter ?? null,
+      professionalLevel: row.professionalLevel ?? null,
+      subcontractLevel: row.subcontractLevel ?? null,
+      subcontractVia: row.subcontractVia ?? null,
+      intermediaryCompany: row.intermediaryCompany ?? null,
       legacyId: row.legacyId,
       isUser: String(row.legacyId || "").startsWith(USER_CONTACT_PREFIX),
       createdAt: row.createdAt,
@@ -869,11 +878,12 @@ const personnelRoutes = createRegistryRouter(personnelDef);
 // Fora da API geral de Pessoal: só sai e só se grava com rh:ver_salarios (e
 // rh:edit para gravar). Assim nenhum outro ecrã, exportação ou o assistente de
 // IA recebe estes dados por engano.
-const RH_SAL_SELECT = { id: true, salaryLevel: true, salaryCurrency: true, hourlyCost: true, bankName: true, iban: true };
+const RH_SAL_SELECT = { id: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true, hourlyCost: true, bankName: true, iban: true };
 const rhSalSerialize = (r) => ({
   id: r.id,
   salaryLevel: r.salaryLevel == null ? null : Number(r.salaryLevel),
   salaryCurrency: r.salaryCurrency || "AOA",
+  salaryExchangeRate: r.salaryExchangeRate == null ? null : Number(r.salaryExchangeRate),
   hourlyCost: r.hourlyCost == null ? null : Number(r.hourlyCost),
   salaryBankName: r.bankName || null,
   salaryIban: r.iban || null,
@@ -896,6 +906,7 @@ const rhSalPatch = z.object({
   salaryLevel: z.coerce.number().min(0).max(1e12).nullable().optional(),
   salaryCurrency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).nullable().optional(),
   hourlyCost: z.coerce.number().min(0).max(1e9).nullable().optional(),
+  salaryExchangeRate: z.coerce.number().positive().max(1e7).nullable().optional(),
   salaryBankName: optionalText(120),
   salaryIban: z.preprocess(
     (v) => (v == null || String(v).trim() === "" ? null : String(v).replace(/\s+/g, "").toUpperCase()),
@@ -916,6 +927,7 @@ personnelRoutes.patch(
     if (b.salaryLevel !== undefined) data.salaryLevel = b.salaryLevel;
     if (b.salaryCurrency !== undefined) data.salaryCurrency = b.salaryCurrency;
     if (b.hourlyCost !== undefined) data.hourlyCost = b.hourlyCost;
+    if (b.salaryExchangeRate !== undefined) data.salaryExchangeRate = b.salaryExchangeRate;
     if (b.salaryBankName !== undefined) data.bankName = b.salaryBankName;
     if (b.salaryIban !== undefined) data.iban = b.salaryIban;
     const row = await prisma.personnel.update({ where: { id }, data, select: RH_SAL_SELECT });

@@ -1,39 +1,33 @@
 /**
- * RH › R1 Funcionários — protótipo `V.frhf` + ficha `FXDRAW.rhf`.
+ * RH › R1 Funcionários — protótipo `V.frhf` + ficha `FXDRAW.rhf` (versão v622).
  *
- * Assenta no registo de pessoal que já existe (`/personnel`); não há segunda
- * base de pessoas. A ficha tem as quatro secções do protótipo: Identificação,
- * Função, Contactos e Salário e Pagamento.
+ * Lista: pesquisa (nome, n.º, cargo, IBAN) e «mostrar também os inativos»; aviso
+ * dos seguros obrigatórios com «Ver Seguros»; tabela N.º · Nome · Cargo ·
+ * Departamento · Vínculo · Telefone · Nível Salarial · Custo/Hora · Centro de
+ * Custo · Estado.
  *
- * Salário, custo/hora, banco e IBAN vêm de uma API à parte
- * (`/personnel/rh/salarios`, `PATCH /personnel/:id/rh`) que só responde a quem
- * tem `rh:ver_salarios`. Sem essa permissão, as colunas e a secção não aparecem.
+ * Ficha: Identificação · Função · Remuneração (valor/hora = salário ÷ 176 h) ·
+ * Contactos · Dados Bancários · Observações. Salário e conta só pela API do RH.
  */
 
 import { checkAuth } from "/services/auth.js";
 import { apiRequest } from "/services/api.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
-import { initMobileMenu, toast, escapeHtml } from "/shared/ui.js";
-import { kpi, kpis } from "/shared/rh/page.js";
+import { initMobileMenu, toast } from "/shared/ui.js";
+import { el, esc, norm, fmt, pill } from "/shared/rh/page.js";
 
 checkAuth();
 
-const el = (id) => document.getElementById(id);
-const esc = (v) => escapeHtml(String(v ?? ""));
-const norm = (v) =>
-  String(v ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-
+const HORAS_MES = 176;
 const S = {
   items: [],
-  sal: new Map(), // id -> { salaryLevel, salaryCurrency, hourlyCost, salaryBankName, salaryIban }
+  sal: new Map(),
   q: "",
-  department: "",
-  estado: "ativos",
+  todos: false,
   lists: { departamentos: [], vinculos: [], funcoes: [] },
+  cambios: { AOA: { cambio: 1 } },
+  alertasSeguros: [],
   edit: null,
   podeEditar: false,
   podeCriar: false,
@@ -41,21 +35,28 @@ const S = {
   editarSalarios: false,
 };
 
-const fullName = (p) => [p.firstName, p.lastName].filter(Boolean).join(" ");
+const nomeDe = (p) => [p.firstName, p.lastName].filter(Boolean).join(" ");
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : "");
-const fmtMoney = (v) =>
-  v == null || v === "" ? "—" : Number(v).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-// ───────────────────────── carregamento ─────────────────────────
+// Protótipo v622: salário noutra moeda converte-se pelo câmbio próprio da ficha, senão pela
+// tabela de câmbios da empresa (Comercial › Parâmetros).
+const NIVEIS = ["Estagiário", "Júnior", "Pleno", "Sénior", "Especialista"];
+const SUB_NIVEIS = ["Técnica", "Administrativa", "Cozinha", "Especialista"];
+const eSubcontrato = (v) => /subcontrat/i.test(String(v || ""));
+const cambioDe = (x) => {
+  const m = String(x?.salaryCurrency || "AOA").toUpperCase();
+  if (m === "AOA") return 1;
+  return Number(x?.salaryExchangeRate) > 0 ? Number(x.salaryExchangeRate) : Number(S.cambios?.[m]?.cambio) || 0;
+};
+const salAOA = (x) => (Number(x?.salaryLevel) || 0) * cambioDe(x);
+const valorHora = (x) => (Number(x?.hourlyCost) > 0 ? Number(x.hourlyCost) : salAOA(x) > 0 ? salAOA(x) / HORAS_MES : 0);
 
 async function loadLists() {
-  // Listas da ficha pela API do RH (o perfil RH não tem acesso aos Parâmetros do Comercial).
-  const settings = await apiRequest("/rh/listas").catch(() => ({ lists: {} }));
-  const l = settings.lists || {};
+  const r = await apiRequest("/rh/listas").catch(() => ({ lists: {} }));
+  const l = r.lists || {};
   S.lists = { departamentos: l.departamentos || [], vinculos: l.vinculos || [], funcoes: l.funcoes || [] };
+  S.cambios = r.cambios || S.cambios;
 }
 
-/** Todas as pessoas (a API devolve no máximo 200 por página). */
 async function loadItems() {
   const all = [];
   for (let page = 1; page <= 50; page++) {
@@ -63,12 +64,9 @@ async function loadItems() {
     all.push(...(d.items || []));
     if (all.length >= (d.total || 0) || !(d.items || []).length) break;
   }
-  // Só pessoas internas são funcionários (os subcontratados ficam no registo de pessoal).
-  // Só funcionários: os subcontratados ficam no registo de pessoal e os utilizadores do
-  // sistema (copiados para o pessoal, com o perfil de acesso no lugar do cargo) não são do RH.
   S.items = all
     .filter((p) => String(p.type || "INTERNO").toUpperCase() !== "SUBCONTRATADO" && !p.isUser)
-    .sort((a, b) => fullName(a).localeCompare(fullName(b), "pt"));
+    .sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), "pt"));
 }
 
 async function loadSalarios() {
@@ -82,235 +80,172 @@ async function loadSalarios() {
   }
 }
 
-// ───────────────────────── lista ─────────────────────────
-
-function visiveis() {
-  const q = norm(S.q).trim();
-  return S.items.filter(
-    (p) =>
-      (S.estado === "todos" || (S.estado === "ativos" ? p.active !== false : p.active === false)) &&
-      (!S.department || p.department === S.department) &&
-      (!q ||
-        norm([fullName(p), p.employeeCode, p.role, p.department, p.contractType, p.phone, p.phone2, p.costCenter, p.email].join(" ")).includes(q))
-  );
+async function loadAlertas() {
+  try {
+    S.alertasSeguros = (await apiRequest("/rh/seguros")).alertas || [];
+  } catch {
+    S.alertasSeguros = [];
+  }
 }
 
 function render() {
-  const L = visiveis();
-  const ativos = S.items.filter((p) => p.active !== false);
-  const massa = S.verSalarios
-    ? ativos.reduce((s, p) => {
-        const x = S.sal.get(p.id);
-        return s + (x && (x.salaryCurrency || "AOA") === "AOA" ? Number(x.salaryLevel) || 0 : 0);
-      }, 0)
-    : 0;
-  const semSal = S.verSalarios ? ativos.filter((p) => !(Number(S.sal.get(p.id)?.salaryLevel) > 0)).length : 0;
-
-  el("cmHeadActions").innerHTML = `
-    <input id="fqSearch" class="cell-list" style="min-width:240px" type="search"
-           placeholder="Procurar por nome, n.º, cargo, departamento, telefone…" value="${esc(S.q)}" aria-label="Procurar funcionários">
-    <select id="fqDep" class="cell-list" style="min-width:12rem" aria-label="Departamento">
-      <option value="">Todos os departamentos</option>
-      ${S.lists.departamentos.map((d) => `<option value="${esc(d)}"${S.department === d ? " selected" : ""}>${esc(d)}</option>`).join("")}
-    </select>
-    <select id="fqEst" class="cell-list" aria-label="Estado">
-      <option value="ativos"${S.estado === "ativos" ? " selected" : ""}>Ativos</option>
-      <option value="inativos"${S.estado === "inativos" ? " selected" : ""}>Inativos</option>
-      <option value="todos"${S.estado === "todos" ? " selected" : ""}>Todos</option>
-    </select>
-    ${S.podeCriar ? `<button class="cm-chip is-on rh-acao" type="button" id="fqNew">+ Novo funcionário</button>` : ""}`;
-
-  const cols = S.verSalarios ? 10 : 8;
+  const q = norm(S.q).trim();
+  const L = S.items.filter((p) => {
+    if (!S.todos && p.active === false) return false;
+    if (!q) return true;
+    const x = S.sal.get(p.id) || {};
+    return norm([p.employeeCode, nomeDe(p), p.role, x.salaryIban].join(" ")).includes(q);
+  });
+  el("cmHeadActions").innerHTML = S.podeCriar ? `<button type="button" class="finance-btn finance-btn--primary rh-acao" id="fqNew">+ Novo Funcionário</button>` : "";
+  const A = S.alertasSeguros;
   el("cmContent").innerHTML = `
-    ${kpis([
-      kpi({ titulo: "Funcionários ativos", valor: ativos.length, nota: `${S.items.length - ativos.length} inativo(s)`, tom: ativos.length ? "blue" : "" }),
-      kpi({ titulo: "Na lista", valor: L.length, nota: S.q || S.department || S.estado !== "ativos" ? "com os filtros escolhidos" : "ativos" }),
-      S.verSalarios && kpi({ titulo: "Massa salarial (AOA)", valor: fmtMoney(massa), nota: "nível salarial dos ativos", tom: massa ? "good" : "" }),
-      S.verSalarios &&
-        kpi({ titulo: "Sem nível salarial", valor: semSal, nota: semSal ? "fichas ativas por completar" : ativos.length ? "todas completas" : "—", tom: semSal ? "warn" : ativos.length ? "good" : "" }),
-    ])}
-    <div class="cm-table-wrap">
-      <table class="cm-table">
-        <thead><tr>
-          <th>N.º</th><th>Nome</th><th>Cargo</th><th>Departamento</th><th>Vínculo</th><th>Telefone</th>
-          ${S.verSalarios ? `<th style="text-align:right">Nível Salarial</th><th style="text-align:right">Custo/Hora</th>` : ""}
-          <th>Centro de Custo</th><th>Estado</th>
-        </tr></thead>
-        <tbody>
-          ${
-            L.length
-              ? L.map(rowHtml).join("")
-              : `<tr><td colspan="${cols}" style="padding:1.25rem;color:var(--cm-muted)">${
-                  S.items.length
-                    ? "Nenhum funcionário corresponde à pesquisa."
-                    : `Ainda não há funcionários registados no RH.${S.podeCriar ? " Use «+ Novo funcionário»." : ""} Os utilizadores do sistema não entram nesta lista.`
-                }</td></tr>`
-          }
-        </tbody>
-      </table>
-    </div>
     ${
-      S.verSalarios
-        ? ""
-        : `<p class="cm-lead" style="margin-top:.75rem">O salário, o custo/hora e a conta de pagamento só aparecem a quem tem a permissão «RH › Ver salários e IBAN».</p>`
-    }`;
+      A.length
+        ? `<div class="cm-note ${A.some((a) => a.grave) ? "is-bad" : "is-warn"}" style="display:flex;gap:10px;align-items:center">
+        <div style="flex:1">Seguros obrigatórios: ${A.map((a) => esc(a.texto)).join(" · ")}</div>
+        <a class="finance-btn finance-btn--sm" href="/rh/seguros">Ver Seguros</a></div>`
+        : ""
+    }
+    <div class="rh-flt">
+      <input id="fqSearch" class="cell-list" type="search" placeholder="Procurar nome, n.º, cargo, IBAN…" value="${esc(S.q)}" aria-label="Procurar funcionários">
+      <label class="rh-flt-t" style="display:inline-flex;gap:4px;align-items:center"><input id="fqTodos" type="checkbox"${S.todos ? " checked" : ""}> mostrar também os inativos</label>
+    </div>
+    <section class="fx2-blk" style="padding:0">
+      ${
+        L.length
+          ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+        <thead><tr><th>N.º</th><th>Nome</th><th>Cargo</th><th>Departamento</th><th>Vínculo</th><th>Telefone</th>${
+          S.verSalarios ? `<th class="r">Nível Salarial</th><th class="r">Custo/Hora</th>` : ""
+        }<th>Centro de Custo</th><th>Estado</th></tr></thead>
+        <tbody>${L.map(rowHtml).join("")}</tbody></table></div>`
+          : `<p class="fx2-mut" style="padding:14px">${
+              S.items.length ? "Sem funcionários com esta pesquisa." : `Sem funcionários.${S.podeCriar ? " Use «+ Novo Funcionário»." : ""} Os utilizadores do sistema não entram nesta lista.`
+            }</p>`
+      }
+    </section>`;
 }
 
 function rowHtml(p) {
   const x = S.sal.get(p.id) || {};
+  const vh = valorHora(x);
   const moeda = x.salaryCurrency && x.salaryCurrency !== "AOA" ? ` ${esc(x.salaryCurrency)}` : "";
-  return `<tr data-open="${esc(p.id)}" style="cursor:pointer${p.active === false ? ";opacity:.55" : ""}" title="Abrir a ficha">
-    <td>${esc(p.employeeCode)}</td>
-    <td><b>${esc(fullName(p))}</b></td>
-    <td>${esc(p.role)}</td>
-    <td>${esc(p.department)}</td>
-    <td>${esc(p.contractType)}</td>
-    <td>${esc(p.phone)}</td>
-    ${S.verSalarios ? `<td style="text-align:right">${fmtMoney(x.salaryLevel)}${x.salaryLevel != null ? moeda : ""}</td><td style="text-align:right">${fmtMoney(x.hourlyCost)}</td>` : ""}
-    <td>${esc(p.costCenter)}</td>
-    <td>${p.active === false ? `<span class="cm-pill is-warn">Inativo</span>` : `<span class="cm-pill is-good">Ativo</span>`}</td>
+  const conv = moeda && Number(x.salaryLevel) ? `<div class="fx2-mut" style="font-size:.72rem">${cambioDe(x) ? `≈ ${fmt(salAOA(x))} AOA` : "sem câmbio"}</div>` : "";
+  return `<tr data-open="${esc(p.id)}" title="Abrir a ficha">
+    <td>${esc(p.employeeCode || "")}</td>
+    <td><b>${esc(nomeDe(p))}</b></td>
+    <td class="fx2-mut">${esc(p.role || "")}</td>
+    <td class="fx2-mut">${esc(p.department || "")}</td>
+    <td class="fx2-mut">${esc(p.contractType || "")}</td>
+    <td class="fx2-mut">${esc(p.phone || "")}</td>
+    ${
+      S.verSalarios
+        ? `<td class="r">${Number(x.salaryLevel) ? fmt(x.salaryLevel) + moeda + conv : '<span class="fx2-mut">—</span>'}</td><td class="r">${vh ? fmt(vh) : '<span class="fx2-mut">—</span>'}</td>`
+        : ""
+    }
+    <td>${p.costCenter ? `<b>${esc(p.costCenter)}</b>` : '<span class="fx2-mut">Sede</span>'}</td>
+    <td>${pill(p.active === false ? "Inativo" : "Ativo", p.active === false ? "neu" : "good")}</td>
   </tr>`;
 }
-
-// ───────────────────────── ficha ─────────────────────────
 
 function openFicha(p) {
   const x = (p && S.sal.get(p.id)) || {};
   S.edit = p
-    ? { ...p, ...x, _sal0: { ...x } }
+    ? { ...p, nome: nomeDe(p), ...x, _sal0: { ...x } }
     : {
-        id: null,
-        firstName: "",
-        lastName: "",
-        role: "",
-        type: "INTERNO",
-        department: "",
-        contractType: S.lists.vinculos[0] || "",
-        employeeCode: "",
-        phone: "",
-        phone2: "",
-        email: "",
-        address: "",
-        costCenter: "",
-        admissionDate: null,
-        idNumber: "",
-        taxNumber: "",
-        emergencyContact: "",
-        emergencyPhone: "",
-        notes: "",
-        active: true,
-        salaryLevel: null,
-        salaryCurrency: "AOA",
-        hourlyCost: null,
-        salaryBankName: "",
-        salaryIban: "",
-        _sal0: {},
-        _nova: true, // ficha nova: quem pode criar preenche e grava a ficha geral
+        id: null, nome: "", role: "", type: "INTERNO", department: "", contractType: S.lists.vinculos[0] || "", employeeCode: "",
+        phone: "", phone2: "", email: "", address: "", costCenter: "", admissionDate: null, idNumber: "", taxNumber: "",
+        emergencyContact: "", emergencyPhone: "", notes: "", active: true, salaryLevel: null, salaryCurrency: "AOA",
+        hourlyCost: null, salaryBankName: "", salaryIban: "", _sal0: {}, _nova: true,
       };
   drawFicha();
 }
 
-function fld(label, key, { ty = "text", options = null, list = null, span = 1, help = "", ro = !podeGeral() } = {}) {
+const podeGeral = () => (S.edit?._nova ? S.podeCriar : S.podeEditar);
+
+function fld(label, key, { ty = "text", options = null, list = null, span = 1, help = "", ro = !podeGeral(), req = false } = {}) {
   const v = S.edit[key];
   const dis = ro ? "disabled" : "";
   let input;
   if (options) {
-    input = `<select class="cell-list" data-f="${key}" ${dis}>
-      <option value=""></option>
-      ${options.map((o) => `<option value="${esc(o)}"${String(v || "") === String(o) ? " selected" : ""}>${esc(o)}</option>`).join("")}
-    </select>`;
+    input = `<select class="cell-list" data-f="${key}" ${dis}><option value="">— escolher —</option>${[...new Set([...options, ...(v ? [v] : [])])]
+      .map((o) => `<option value="${esc(o)}"${String(v || "") === String(o) ? " selected" : ""}>${esc(o)}</option>`)
+      .join("")}</select>`;
   } else if (ty === "date") {
     input = `<input class="cell-manual" type="date" data-f="${key}" value="${toDateInput(v)}" ${dis}>`;
   } else if (ty === "textarea") {
-    input = `<textarea class="cell-manual" rows="3" data-f="${key}" ${dis}>${esc(v)}</textarea>`;
+    input = `<textarea class="cell-manual" rows="2" data-f="${key}" ${dis}>${esc(v)}</textarea>`;
   } else {
     input = `<input class="cell-manual" type="${ty}" data-f="${key}" value="${esc(v ?? "")}" ${ty === "number" ? 'step="0.01" min="0"' : ""} ${list ? `list="${list}"` : ""} ${dis}>`;
   }
   return `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted);grid-column:span ${span}">
-    <span>${label}</span>${input}
-    ${help ? `<small style="color:var(--cm-muted)">${help}</small>` : ""}
-  </label>`;
+    <span>${label}${req ? ' <b style="color:var(--cm-bad-fg)">*</b>' : ""}</span>${input}${help ? `<small style="color:var(--cm-muted)">${help}</small>` : ""}</label>`;
 }
 
-const sec = (t) => `<h4 class="cm-panel-title" style="font-size:0.8125rem;margin:1rem 0 .5rem">${t}</h4>`;
+const sec = (t, corpo) => `<section style="border-top:1px solid #e5e9ee;padding-top:.75rem;margin-top:.75rem"><h4 class="cm-panel-title" style="font-size:0.8125rem;margin:0 0 .5rem">${t}</h4>${corpo}</section>`;
 const grid = (h) => `<div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">${h}</div>`;
-const RQ = ' <b style="color:var(--cm-bad-fg)">*</b>';
-/** Pode mexer na ficha geral desta pessoa? (editar uma existente, ou criar uma nova) */
-const podeGeral = () => (S.edit?._nova ? S.podeCriar : S.podeEditar);
 
 function drawFicha() {
   const p = S.edit;
-  const isNew = !p.id;
   const roSal = !S.editarSalarios;
+  const vh = valorHora(p);
+  const m = String(p.salaryCurrency || "AOA").toUpperCase();
+  const camTab = S.cambios?.[m];
+  const camHtml =
+    m === "AOA"
+      ? ""
+      : Number(p.salaryExchangeRate) > 0
+        ? fld(`Câmbio próprio (AOA por 1 ${m})`, "salaryExchangeRate", { ty: "number", ro: roSal, help: "apague para usar o câmbio de referência da empresa" })
+        : `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>Câmbio de referência</span>
+            <div style="padding:.3rem 0;font-weight:600;color:var(--cm-ink)">${camTab?.cambio ? `${fmt(camTab.cambio)} AOA por 1 ${m}` : "—"}</div>
+            <small>${camTab?.cambio ? `Tabela de câmbios da empresa${camTab.data ? `, de ${String(camTab.data).slice(0, 10).split("-").reverse().join("/")}` : ""}.` : "Ainda não há câmbio na tabela."} Atualiza-se em Comercial › Parâmetros.
+            ${roSal ? "" : ` <button type="button" class="lnk" style="background:none;border:0;color:#1f5fd1;cursor:pointer;padding:0" data-camproprio>usar câmbio próprio</button>`}</small></label>`;
+  const subc = eSubcontrato(p.contractType)
+    ? `${fld("Nível da subcontratação", "subcontractLevel", { options: SUB_NIVEIS })}
+       <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>Forma de subcontratação</span>
+         <select class="cell-list" data-f="subcontractVia" ${podeGeral() ? "" : "disabled"}>
+           <option value="Direto"${p.subcontractVia !== "Empresa" ? " selected" : ""}>Direta (pagamos ao próprio)</option>
+           <option value="Empresa"${p.subcontractVia === "Empresa" ? " selected" : ""}>Outsourcing (via empresa)</option></select></label>
+       ${p.subcontractVia === "Empresa" ? fld("Empresa intermediária", "intermediaryCompany", { span: 2, help: "o colaborador pertence a esta empresa; a empresa paga-lhe o serviço" }) : ""}`
+    : "";
   el("cmDrawer").innerHTML = `
-    <div class="cm-panel" style="position:fixed;right:1rem;top:5rem;width:min(820px,calc(100% - 2rem));max-height:calc(100vh - 7rem);overflow:auto;z-index:60;box-shadow:0 20px 50px rgba(0,0,0,.25)">
-      <div class="cm-head" style="margin-bottom:.5rem">
-        <div>
-          <div class="cm-head-num">Ficha de funcionário</div>
-          <h2 class="cm-panel-title">${esc(isNew ? "Novo funcionário" : fullName(p))}</h2>
-        </div>
-        <button class="cm-chip" type="button" data-fclose="1">Fechar</button>
-      </div>
-
-      ${sec("Identificação")}
-      ${grid(`
-        ${fld("N.º de funcionário", "employeeCode")}
-        ${fld(`Nome${RQ}`, "firstName")}
-        ${fld("Apelido", "lastName")}
-        ${fld("N.º do BI", "idNumber")}
-        ${fld("NIF", "taxNumber")}
-        ${fld("Data de admissão", "admissionDate", { ty: "date" })}
-        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)">
-          <span>Estado</span>
-          <select class="cell-list" data-f="active" ${podeGeral() ? "" : "disabled"}>
-            <option value="true"${p.active !== false ? " selected" : ""}>Ativo</option>
-            <option value="false"${p.active === false ? " selected" : ""}>Inativo</option>
-          </select>
-        </label>`)}
-
-      ${sec("Função")}
-      ${grid(`
-        ${fld("Cargo", "role", { list: "dl-funcoes", help: "opcional" })}
-        ${fld("Departamento", "department", { options: S.lists.departamentos })}
-        ${fld("Vínculo", "contractType", { options: S.lists.vinculos })}
-        ${fld("Centro de custo habitual", "costCenter", { help: "código da obra ou do centro geral" })}`)}
-
-      ${sec("Contactos")}
-      ${grid(`
-        ${fld("Telefone", "phone", { ty: "tel" })}
-        ${fld("Telefone 2", "phone2", { ty: "tel" })}
-        ${fld("E-mail", "email", { ty: "email" })}
-        ${fld("Morada", "address", { span: 3 })}
-        ${fld("Contacto de emergência", "emergencyContact")}
-        ${fld("Telefone de emergência", "emergencyPhone", { ty: "tel" })}`)}
-
+    <div class="cm-panel" style="position:fixed;right:1rem;top:5rem;width:min(860px,calc(100% - 2rem));max-height:calc(100vh - 7rem);overflow:auto;z-index:60;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+      <div class="cm-head" style="margin-bottom:.25rem"><div>
+        <div class="cm-head-num">FICHA DE FUNCIONÁRIO</div>
+        <h2 class="cm-panel-title">${esc(p.id ? p.nome : "Novo funcionário")}</h2>
+        <p class="cm-lead" style="margin:.25rem 0 0">Dados reservados aos Recursos Humanos. Nas áreas Comercial e Obras só se vê o nome, cargo, departamento, vínculo, telefone e custo por hora.</p></div>
+        <button class="finance-btn finance-btn--sm" type="button" data-fclose="1">Fechar</button></div>
+      ${sec("Identificação", grid(`${fld("N.º de funcionário", "employeeCode")}${fld("Nome completo", "nome", { span: 2, req: true })}
+        <label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>Estado</span><select class="cell-list" data-f="active" ${podeGeral() ? "" : "disabled"}>
+          <option value="true"${p.active !== false ? " selected" : ""}>Ativo</option><option value="false"${p.active === false ? " selected" : ""}>Inativo</option></select></label>
+        ${fld("N.º do BI", "idNumber")}${fld("NIF", "taxNumber")}${fld("Data de admissão", "admissionDate", { ty: "date" })}${fld("Morada", "address", { span: 2 })}`))}
+      ${sec("Função", grid(`${fld("Cargo", "role", { list: "dl-funcoes" })}${fld("Departamento", "department", { options: S.lists.departamentos })}
+        ${fld("Vínculo", "contractType", { options: S.lists.vinculos.length ? S.lists.vinculos : ["Efetivo", "Contratado", "Prestador de serviços", "Estagiário", "Subcontratado"] })}
+        ${subc}`))}
       ${
         S.verSalarios
-          ? `${sec("Salário e Pagamento")}
-      ${grid(`
-        ${fld("Nível salarial (líquido mensal)", "salaryLevel", { ty: "number", ro: roSal })}
-        ${fld("Moeda", "salaryCurrency", { options: ["AOA", "USD", "EUR"], ro: roSal })}
-        ${fld("Custo por hora (orçamentos e obras)", "hourlyCost", { ty: "number", ro: roSal })}
-        ${fld("Banco", "salaryBankName", { ro: roSal })}
-        ${fld("IBAN", "salaryIban", { span: 2, ro: roSal, help: "ex.: AO06 0040 0000 1234 5678 1012 3" })}`)}`
+          ? sec("Remuneração", `${grid(`${fld("Salário mensal (líquido)", "salaryLevel", { ty: "number", ro: roSal })}${fld("Moeda do salário", "salaryCurrency", { options: ["AOA", "USD", "EUR"], ro: roSal })}
+              ${camHtml}
+              ${fld("Nível profissional", "professionalLevel", { options: NIVEIS, help: "com o cargo, agrupa o custo da mão de obra" })}
+              ${fld("Custo por hora (opcional)", "hourlyCost", { ty: "number", ro: roSal, help: "vazio = salário ÷ 176 h" })}`)}
+              <p class="rh-nota" data-vh>${m !== "AOA" && Number(p.salaryLevel) ? (cambioDe(p) ? `≈ ${fmt(salAOA(p))} AOA por mês · ` : "Sem câmbio: não entra nos totais em AOA · ") : ""}${vh ? `Valor por hora: <b>${fmt(vh)}</b> AOA.` : ""} Os prémios entram nos pedidos de salário de cada mês.</p>`)
           : ""
       }
-
-      <div style="margin-top:1rem">${fld("Observações", "notes", { ty: "textarea", span: 3 })}</div>
-
+      ${sec("Contactos", grid(`${fld("Telefone", "phone", { ty: "tel" })}${fld("Telefone 2", "phone2", { ty: "tel" })}${fld("E-mail", "email", { ty: "email" })}
+        ${fld("Contacto de emergência", "emergencyContact")}${fld("Telefone de emergência", "emergencyPhone", { ty: "tel" })}`))}
+      ${sec("Dados Bancários", `${grid(`${S.verSalarios ? fld("Banco", "salaryBankName", { ro: roSal }) : ""}${S.verSalarios ? fld("IBAN", "salaryIban", { span: 2, ro: roSal }) : ""}
+        ${fld("Centro de custo habitual", "costCenter", { help: "Por defeito: Sede. Mude só se estiver alocado a uma obra por um período longo." })}`)}`)}
+      ${sec("Observações", fld("", "notes", { ty: "textarea", span: 3 }))}
       <datalist id="dl-funcoes">${S.lists.funcoes.map((r) => `<option value="${esc(r)}"></option>`).join("")}</datalist>
-
       ${
         podeGeral() || S.editarSalarios
-          ? `<div class="cm-head-actions" style="position:sticky;bottom:-1px;background:#fff;padding:.75rem 0 .25rem;margin-top:1rem;border-top:1px solid #e5e9ee">
-               <button class="cm-chip is-on" type="button" id="fSave">Guardar ficha</button>
-               <span id="fMsg" class="cm-lead" style="margin:0"></span>
-             </div>`
+          ? `<div class="cm-head-actions" style="position:sticky;bottom:-1px;background:#fff;padding:.75rem 0 .25rem;margin-top:1rem;border-top:1px solid #e5e9ee;justify-content:flex-end">
+               <span id="fMsg" class="cm-lead" style="margin:0 auto 0 0;color:#a86800"></span>
+               <button class="finance-btn" type="button" data-fclose="1">Cancelar</button>
+               <button class="finance-btn finance-btn--primary" type="button" id="fSave">Gravar</button></div>`
           : `<p class="cm-lead" style="margin-top:1rem">Só consulta: não tem permissão para alterar fichas.</p>`
       }
     </div>`;
-
-  el("cmDrawer").querySelector("[data-fclose]").addEventListener("click", closeFicha);
+  el("cmDrawer").querySelectorAll("[data-fclose]").forEach((b) => b.addEventListener("click", closeFicha));
   el("fSave")?.addEventListener("click", (e) => saveFicha(e.currentTarget));
 }
 
@@ -324,27 +259,29 @@ const numOuNull = (v) => (v === "" || v == null ? null : Number(String(v).replac
 async function saveFicha(btn) {
   const p = S.edit;
   const msg = el("fMsg");
+  const partes = String(p.nome || "").trim().split(/\s+/).filter(Boolean);
   if (podeGeral()) {
-    if (String(p.firstName || "").trim().length < 2) return (msg.textContent = "Indique o nome (pelo menos 2 letras).");
+    if (partes.join(" ").length < 2) return (msg.textContent = "Falta preencher: nome completo.");
+    if (String(p.role || "").trim().length === 1) return (msg.textContent = "O cargo tem de ter pelo menos 2 letras.");
   }
   const sal = {
     salaryLevel: numOuNull(p.salaryLevel),
     salaryCurrency: p.salaryCurrency || "AOA",
     hourlyCost: numOuNull(p.hourlyCost),
+    salaryExchangeRate: String(p.salaryCurrency || "AOA") === "AOA" ? null : numOuNull(p.salaryExchangeRate),
     salaryBankName: String(p.salaryBankName || "").trim() || null,
     salaryIban: String(p.salaryIban || "").replace(/\s+/g, "").toUpperCase() || null,
   };
   if ([sal.salaryLevel, sal.hourlyCost].some((v) => v != null && !(v >= 0))) return (msg.textContent = "Valores de salário inválidos.");
   if (sal.salaryIban && !/^[A-Z]{2}[0-9A-Z]{10,32}$/.test(sal.salaryIban)) return (msg.textContent = "IBAN inválido.");
-
   btn.disabled = true;
-  msg.textContent = "A guardar…";
+  msg.textContent = "A gravar…";
   try {
     let id = p.id;
     if (podeGeral()) {
       const body = {
-        firstName: String(p.firstName).trim(),
-        lastName: p.lastName || null,
+        firstName: partes[0],
+        lastName: partes.slice(1).join(" ") || null,
         role: String(p.role || "").trim(),
         type: p.type || "INTERNO",
         department: p.department || null,
@@ -361,67 +298,73 @@ async function saveFicha(btn) {
         emergencyContact: p.emergencyContact || null,
         emergencyPhone: p.emergencyPhone || null,
         notes: p.notes || null,
+        professionalLevel: p.professionalLevel || null,
+        subcontractLevel: eSubcontrato(p.contractType) ? p.subcontractLevel || null : null,
+        subcontractVia: eSubcontrato(p.contractType) ? p.subcontractVia || "Direto" : null,
+        intermediaryCompany: eSubcontrato(p.contractType) && p.subcontractVia === "Empresa" ? p.intermediaryCompany || null : null,
       };
       if (id) {
         body.active = p.active !== false;
         await apiRequest(`/personnel/${id}`, { method: "PATCH", body });
       } else {
-        const r = await apiRequest("/personnel", { method: "POST", body });
-        id = r.id;
+        id = (await apiRequest("/personnel", { method: "POST", body })).id;
       }
     }
-    // Salário: só se mudou e só para quem pode editar salários.
     const s0 = p._sal0 || {};
-    const mudou = ["salaryLevel", "salaryCurrency", "hourlyCost", "salaryBankName", "salaryIban"].some(
+    const mudou = ["salaryLevel", "salaryCurrency", "salaryExchangeRate", "hourlyCost", "salaryBankName", "salaryIban"].some(
       (k) => String(sal[k] ?? "") !== String(s0[k] ?? (k === "salaryCurrency" ? "AOA" : ""))
     );
     if (S.editarSalarios && id && mudou) await apiRequest(`/personnel/${id}/rh`, { method: "PATCH", body: sal });
     closeFicha();
     await Promise.all([loadItems(), loadSalarios()]);
     render();
-    toast("Ficha guardada.", { type: "success" });
+    toast("Ficha gravada.", { type: "success" });
   } catch (err) {
     btn.disabled = false;
     const e = err?.data?.error;
-    msg.textContent = (e && typeof e === "object" && e.formErrors?.[0]) || err?.message || "Não foi possível guardar a ficha.";
+    msg.textContent = (e && typeof e === "object" && e.formErrors?.[0]) || err?.message || "Não foi possível gravar a ficha.";
   }
 }
-
-// ───────────────────────── eventos ─────────────────────────
 
 function wire() {
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset?.f && S.edit) {
       S.edit[t.dataset.f] = t.value;
+      if (["salaryLevel", "hourlyCost"].includes(t.dataset.f)) {
+        const n = el("cmDrawer").querySelector("[data-vh]");
+        const vh = valorHora(S.edit);
+        if (n) n.innerHTML = `${vh ? `Valor por hora: <b>${fmt(vh)}</b> AOA.` : ""} Os prémios entram nos pedidos de salário de cada mês.`;
+      }
       return;
     }
     if (t.id === "fqSearch") {
       S.q = t.value;
-      clearTimeout(wire._t);
-      wire._t = setTimeout(() => {
-        render();
-        const again = el("fqSearch");
-        if (again) {
-          again.focus();
-          again.setSelectionRange(again.value.length, again.value.length);
-        }
-      }, 200);
+      render();
+      const a = el("fqSearch");
+      a.focus();
+      a.setSelectionRange(a.value.length, a.value.length);
     }
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (t.dataset?.f && S.edit) {
       S.edit[t.dataset.f] = t.dataset.f === "active" ? t.value === "true" : t.value;
+      // Campos que mudam a ficha (moeda, vínculo, forma de subcontratação): redesenhar.
+      if (["salaryCurrency", "contractType", "subcontractVia"].includes(t.dataset.f)) drawFicha();
       return;
     }
-    if (t.id === "fqDep") S.department = t.value;
-    else if (t.id === "fqEst") S.estado = t.value;
-    else return;
-    render();
+    if (t.id === "fqTodos") {
+      S.todos = t.checked;
+      render();
+    }
   });
   document.addEventListener("click", (e) => {
     if (e.target.closest("#fqNew")) return openFicha(null);
+    if (e.target.closest("[data-camproprio]") && S.edit) {
+      S.edit.salaryExchangeRate = Number(S.cambios?.[String(S.edit.salaryCurrency || "").toUpperCase()]?.cambio) || 1;
+      return drawFicha();
+    }
     const row = e.target.closest("[data-open]");
     if (!row || e.target.closest("#cmDrawer")) return;
     const p = S.items.find((x) => x.id === row.dataset.open);
@@ -432,8 +375,6 @@ function wire() {
   });
 }
 
-// ───────────────────────── arranque ─────────────────────────
-
 (async () => {
   const ok = await guardPageAccess("rh", "view");
   if (!ok) return;
@@ -441,7 +382,6 @@ function wire() {
   wireLogout();
   wireUsersNav();
   await initPermissionLayer();
-  // Ficha geral: gravar pede rh:edit e o registo de pessoal (cadastros:edit) do servidor.
   S.podeEditar = can("rh", "edit") && can("cadastros", "edit");
   S.podeCriar = can("rh", "edit") && can("cadastros", "create");
   S.verSalarios = can("rh", "ver_salarios");
@@ -449,12 +389,11 @@ function wire() {
   el("cmContent").innerHTML = `<p class="cm-lead">A carregar funcionários…</p>`;
   try {
     await loadLists();
-    await Promise.all([loadItems(), loadSalarios()]);
+    await Promise.all([loadItems(), loadSalarios(), loadAlertas()]);
     wire();
     render();
+    if (new URLSearchParams(location.search).get("novo") === "1" && S.podeCriar) openFicha(null);
   } catch (err) {
-    el("cmContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar os funcionários: ${esc(err?.message || err)}${
-      err?.status === 403 ? " — falta a permissão «Cadastros › Visualizar» (registo de pessoal)." : ""
-    }</div>`;
+    el("cmContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar os funcionários: ${esc(err?.message || err)}</div>`;
   }
 })();

@@ -297,6 +297,7 @@ async function startNewPedido() {
         await ensureReferenceDataLoaded();
     } catch { /* dados de referência são melhor-esforço */ }
     await applyPedidoPresets(readCreatePresets());
+    preencherLinhaDoEndereco();
 
     // Vindo da Conciliação Bancária › «Registar o Pagamento e Conciliar».
     const movId = new URLSearchParams(window.location.search).get("movimento");
@@ -311,6 +312,38 @@ async function startNewPedido() {
             showToast(`Não foi possível abrir o movimento: ${apiError(err)}`, "error");
         }
     }
+}
+
+/**
+ * Pré-preenchimento opcional por endereço (ex.: RH › Seguros › «Pedir Renovação»):
+ * ?linhaDesc=…&linhaValor=…(com IVA)&linhaIva=14&linhaObs=…&venc=AAAA-MM-DD.
+ * Só se aplica quando os parâmetros existem; o resto do formulário fica igual.
+ */
+function preencherLinhaDoEndereco() {
+    const q = new URLSearchParams(window.location.search);
+    const desc = (q.get("linhaDesc") || "").trim();
+    const venc = q.get("venc") || "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(venc)) {
+        const d = document.getElementById("ccPedidoData");
+        if (d) d.value = venc;
+    }
+    if (!desc) return;
+    const tr = document.querySelector("#ccItemsBody .cc-item-row");
+    if (!tr) return;
+    const set = (sel, v) => {
+        const el = tr.querySelector(sel) || tr._det?.querySelector(sel);
+        if (!el || v === "" || v == null) return;
+        el.value = String(v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const iva = Number(q.get("linhaIva") || 14);
+    const total = Number(q.get("linhaValor") || 0);
+    set(".cc-item-desc", desc.toUpperCase());
+    set(".cc-item-vat", iva);
+    // O valor vem com IVA (o prémio do seguro); o preço da linha é sem IVA.
+    if (total > 0) set(".cc-item-price", Math.round((total / (1 + iva / 100)) * 100) / 100);
+    set(".cc-item-obs", q.get("linhaObs") || "");
 }
 
 function readCreatePresets() {

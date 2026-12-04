@@ -1,15 +1,19 @@
 /**
- * RH › R3 Folha de Salários — protótipo `V.frhs`.
+ * RH › S1 Folha de Salários — protótipo `V.frhs`.
  *
- * Por mês: o salário da ficha × o pedido de pagamento de cada pessoa,
- * adiantamentos descontados, pago e por pagar. Filtros rápidos: Por pagar,
- * Pagos, Sem pedido, Diferença ficha × pedido. Só leitura.
+ * Mês (+ atalhos dos últimos meses) e pesquisa; 5 indicadores (Salários do Mês ·
+ * Adiantamentos Descontados · Líquido a Pagar · Pago · Por Pagar); «Mostrar:»
+ * Todos / Por Pagar / Pagos / Sem Pedido / Diferente da Ficha; tabela
+ * Funcionário · Salário na Ficha · Salário do Mês (diferença por baixo) ·
+ * Adiantamentos (clique: todos os adiantamentos) · Líquido · Pago · Por Pagar ·
+ * Pedido / Estado; nota explicativa. Só leitura.
  */
 
 import { apiRequest } from "/services/api.js";
-import { el, esc, norm, fmt, mesLbl, initRhSalarios, kpi, kpis } from "/shared/rh/page.js";
+import { el, esc, norm, fmt, mesLbl, initRhSalarios, fxk, chip, pill, pillPedido } from "/shared/rh/page.js";
 
-const S = { d: null, mes: "", so: "", q: "", erro: null };
+const S = { d: null, so: "", q: "", erro: null };
+const voltar = encodeURIComponent("/rh/folha");
 
 const filtros = {
   "": () => true,
@@ -23,62 +27,85 @@ function render() {
   if (S.erro) return (el("cmContent").innerHTML = `<div class="cm-note is-bad">Não foi possível carregar: ${esc(S.erro)}</div>`);
   if (!S.d) return (el("cmContent").innerHTML = `<p class="cm-lead">A carregar…</p>`);
   const q = norm(S.q).trim();
-  const V0 = S.d.itens.filter((g) => !q || norm([g.nome, g.cargo, g.departamento].join(" ")).includes(q));
+  const V0 = S.d.itens.filter((g) => !q || norm(g.nome).includes(q));
   const VL = V0.filter(filtros[S.so] || filtros[""]);
   const soma = (k) => VL.reduce((s, g) => s + (Number(g[k]) || 0), 0);
   const n = (k) => V0.filter(filtros[k]).length;
+  el("cmHeadActions").innerHTML = "";
 
-  el("cmHeadActions").innerHTML = `
-    <label class="rh-flt-lbl">Mês <input id="fsMes" type="month" class="cell-manual" value="${esc(S.d.mes)}"></label>
-    ${(S.d.meses || [])
-      .slice(0, 4)
-      .map((m) => `<button type="button" class="cm-chip${m === S.d.mes ? " is-on" : ""}" data-mes="${m}">${esc(mesLbl(m))}</button>`)
-      .join("")}
-    <input id="fsQ" class="cell-list" type="search" placeholder="Procurar funcionário…" value="${esc(S.q)}" style="min-width:200px">`;
-
-  const chip = (k, l) =>
-    `<button type="button" class="cm-chip${S.so === k ? " is-on" : ""}" data-so="${k}"${k && !n(k) ? " disabled" : ""}><span>${l}</span><b>${k ? n(k) : V0.length}</b></button>`;
-  const pedidos = (g) =>
+  const est = (g) =>
     g.semPedido
-      ? `<span class="cm-pill is-warn">Sem pedido</span>`
-      : g.pedidos
-          .map((p) => `<a href="/Financeiro/novoPedido?id=${encodeURIComponent(p.id)}&returnTo=${encodeURIComponent("/rh/folha")}"><b>${esc(p.numero)}</b></a> <span class="fcal-pill">${esc(p.estado)}</span>`)
-          .join(" ");
+      ? pill("Sem pedido")
+      : g.pedidos.map((p) => `<a href="/Financeiro/novoPedido?id=${encodeURIComponent(p.id)}&returnTo=${voltar}"><b>${esc(p.numero)}</b></a> ${pillPedido(p.estadoCodigo, p.estado)}`).join(" ");
 
   el("cmContent").innerHTML = `
-    ${kpis([
-      kpi({ titulo: `Salários de ${mesLbl(S.d.mes)} (bruto)`, valor: fmt(soma("bruto")), nota: `${VL.filter((g) => g.bruto).length} funcionário(s) com pedido`, tom: soma("bruto") ? "blue" : "" }),
-      kpi({ titulo: "Adiantamentos descontados", valor: fmt(soma("ad")), nota: `${VL.filter((g) => g.ad).length} funcionário(s)` }),
-      kpi({ titulo: "Pago", valor: fmt(soma("pago")), tom: soma("pago") ? "good" : "" }),
-      kpi({ titulo: "Por pagar", valor: fmt(soma("falta")), nota: `${n("pp")} funcionário(s)`, tom: soma("falta") > 0.5 ? "warn" : "" }),
-      kpi({ titulo: "Salário de ficha", valor: fmt(soma("ficha")), nota: `${n("sp")} sem pedido · ${n("dif")} com diferença`, tom: n("dif") ? "bad" : "" }),
-    ])}
-    <div class="cm-chips">
-      ${chip("", "Todos")}${chip("pp", "Por pagar")}${chip("pg", "Pagos")}${chip("sp", "Sem pedido")}${chip("dif", "Diferença ficha × pedido")}
+    <div class="rh-flt">
+      <label class="rh-flt-t" style="display:inline-flex;gap:.4rem;align-items:center">Mês <input id="fsMes" type="month" class="cell-manual" value="${esc(S.d.mes)}" style="width:auto"></label>
+      ${(S.d.meses || []).length ? `<span class="rh-flt-t">${S.d.meses.slice(0, 8).map((m) => `<button type="button" class="lnk${m === S.d.mes ? " b" : ""}" data-mes="${m}">${esc(mesLbl(m))}</button>`).join(" · ")}</span>` : ""}
+      <input id="fsQ" class="cell-list" type="search" placeholder="Procurar funcionário…" value="${esc(S.q)}">
     </div>
-    <div class="cm-table-wrap"><table class="cm-table">
-      <thead><tr><th>Funcionário</th><th>Cargo</th><th style="text-align:right">Salário (ficha)</th><th style="text-align:right">Bruto no pedido</th><th style="text-align:right">Diferença</th><th style="text-align:right">Adiant. descontado</th><th style="text-align:right">Líquido</th><th style="text-align:right">Pago</th><th style="text-align:right">Por pagar</th><th>Pedido(s)</th></tr></thead>
-      <tbody>${
-        VL.length
-          ? VL.map(
-              (g) => `<tr>
-          <td><b>${esc(g.nome)}</b>${g.personId ? "" : ' <span class="cm-pill is-warn" title="Linha de pedido sem ficha de funcionário">sem ficha</span>'}</td>
-          <td>${esc(g.cargo)}</td>
-          <td style="text-align:right">${g.ficha ? fmt(g.ficha) : "—"}${g.moedaFicha && g.moedaFicha !== "AOA" ? ` <span title="A ficha está noutra moeda — não entra na comparação">(${esc(g.moedaFicha)})</span>` : ""}</td>
-          <td style="text-align:right">${g.bruto ? fmt(g.bruto) : "—"}</td>
-          <td style="text-align:right${g.diferenca != null && Math.abs(g.diferenca) > 0.5 ? ";color:#a11d1d;font-weight:600" : ""}">${g.diferenca == null ? "—" : fmt(g.diferenca)}</td>
-          <td style="text-align:right">${g.ad ? fmt(g.ad) : "—"}</td>
-          <td style="text-align:right">${g.liq ? fmt(g.liq) : "—"}</td>
-          <td style="text-align:right">${g.pago ? fmt(g.pago) : "—"}</td>
-          <td style="text-align:right${g.falta > 0.5 ? ";font-weight:600" : ""}">${g.falta > 0.5 ? fmt(g.falta) : "—"}</td>
-          <td>${pedidos(g)}</td>
-        </tr>`
-            ).join("")
-          : `<tr><td colspan="10" style="padding:1.25rem;color:var(--cm-muted)">Nada a mostrar com estes filtros.</td></tr>`
-      }</tbody>
-      <tfoot><tr style="font-weight:700"><td colspan="2">Total (${VL.length})</td><td style="text-align:right">${fmt(soma("ficha"))}</td><td style="text-align:right">${fmt(soma("bruto"))}</td><td></td><td style="text-align:right">${fmt(soma("ad"))}</td><td style="text-align:right">${fmt(soma("liq"))}</td><td style="text-align:right">${fmt(soma("pago"))}</td><td style="text-align:right">${fmt(soma("falta"))}</td><td></td></tr></tfoot>
-    </table></div>
-    <p class="cm-lead" style="margin-top:.75rem">Vem dos pedidos de pagamento de pessoal (salários) do mês. Cada linha liga-se à ficha pelo funcionário escolhido no pedido, ou pelo nome quando é único. «Pago» é a parte já paga de cada pedido.</p>`;
+    <div class="fx2-kpis">
+      ${fxk("neu", "Salários do Mês", fmt(soma("bruto")), `${VL.filter((g) => g.bruto).length} funcionário(s) com pedido`)}
+      ${fxk("neu", "Adiantamentos Descontados", fmt(soma("ad")), `${VL.filter((g) => g.ad).length} funcionário(s)`)}
+      ${fxk("neu", "Líquido a Pagar", fmt(soma("liq")), "salário − adiantamentos")}
+      ${fxk("good", "Pago", fmt(soma("pago")), "pelo Centro de Pagamentos")}
+      ${fxk(soma("falta") > 0.5 ? "bad" : "good", "Por Pagar", fmt(soma("falta")), `${n("pp")} funcionário(s)`)}
+    </div>
+    <div class="rh-flt"><span class="rh-flt-t">Mostrar:</span>
+      ${chip(!S.so, "Todos", V0.length, 'data-so=""')}
+      ${chip(S.so === "pp", "Por Pagar", n("pp"), 'data-so="pp"', !n("pp"))}
+      ${chip(S.so === "pg", "Pagos", n("pg"), 'data-so="pg"', !n("pg"))}
+      ${chip(S.so === "sp", "Sem Pedido", n("sp"), 'data-so="sp"', !n("sp"))}
+      ${chip(S.so === "dif", "Diferente da Ficha", n("dif"), 'data-so="dif"', !n("dif"))}
+    </div>
+    <section class="fx2-blk" style="padding:0">${
+      VL.length
+        ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+      <thead><tr><th>Funcionário</th><th class="r">Salário na Ficha</th><th class="r">Salário do Mês</th><th class="r">Adiantamentos</th><th class="r">Líquido a Pagar</th><th class="r">Pago</th><th class="r">Por Pagar</th><th>Pedido / Estado</th></tr></thead>
+      <tbody>${VL.map((g) => {
+        const nAd = (g.adiantamentos || []).length;
+        return `<tr>
+          <td><b>${esc(g.nome)}</b>${g.personId ? "" : ' <span class="fx2-mut">(sem ficha)</span>'}</td>
+          <td class="r">${
+            g.moedaFicha && g.moedaFicha !== "AOA" && g.fichaOriginal
+              ? `${fmt(g.fichaOriginal)} ${esc(g.moedaFicha)}<div class="fx2-mut" style="font-size:.72rem">${g.semCambio ? "sem câmbio" : `≈ ${fmt(g.ficha)} AOA`}</div>`
+              : g.ficha
+                ? fmt(g.ficha)
+                : '<span class="fx2-mut">—</span>'
+          }</td>
+          <td class="r">${g.bruto ? fmt(g.bruto) : '<span class="fx2-mut">—</span>'}${
+            g.diferenca != null && Math.abs(g.diferenca) > 0.5 ? `<div style="color:#c2352b;font-size:.72rem" title="Diferença para o salário da ficha">${g.diferenca > 0 ? "+" : ""}${fmt(g.diferenca)}</div>` : ""
+          }</td>
+          <td class="r">${
+            nAd
+              ? `<button type="button" class="lnk" style="background:none;border:0;cursor:pointer;color:inherit;font:inherit" data-ad="${esc(g.chave)}" title="Ver todos os adiantamentos">${g.ad ? `−${fmt(g.ad)}` : "—"}${
+                  g.adPendente ? `<div style="color:#a86800;font-size:.72rem">${fmt(g.adPendente)} por descontar</div>` : ""
+                }</button>`
+              : g.ad
+                ? `−${fmt(g.ad)}`
+                : "—"
+          }</td>
+          <td class="r"><b>${g.liq ? fmt(g.liq) : "—"}</b></td>
+          <td class="r">${g.pago > 0.005 ? `<span style="color:#1d8a55">${fmt(g.pago)}</span>` : "—"}</td>
+          <td class="r"${g.falta > 0.5 ? ' style="color:#c2352b"' : ""}>${g.falta > 0.5 ? fmt(g.falta) : "—"}</td>
+          <td>${est(g)}</td></tr>`;
+      }).join("")}</tbody>
+      <tfoot><tr><td><b>Total</b></td><td class="r"><b>${fmt(soma("ficha"))}</b></td><td class="r"><b>${fmt(soma("bruto"))}</b></td><td class="r"><b>${soma("ad") ? `−${fmt(soma("ad"))}` : "—"}</b></td><td class="r"><b>${fmt(soma("liq"))}</b></td><td class="r"><b>${fmt(soma("pago"))}</b></td><td class="r"><b>${fmt(soma("falta"))}</b></td><td></td></tr></tfoot>
+      </table></div>`
+        : `<p class="fx2-mut" style="padding:14px">Sem funcionários com estes filtros em ${esc(mesLbl(S.d.mes))}.</p>`
+    }</section>
+    <p class="rh-nota"><b>Salário na Ficha</b> = o salário definido na ficha do funcionário (RH › Funcionários). <b>Salário do Mês</b> = o salário que o RH pôs no pedido deste mês. <b>Adiantamentos</b> = os adiantamentos descontados neste salário (clique para ver todos). <b>Líquido a Pagar</b> = salário do mês − adiantamentos. <b>Pago</b> = o que já foi pago no Centro de Pagamentos. <b>Por Pagar</b> = líquido − pago.</p>`;
+}
+
+function verAdiantamentos(chave) {
+  const g = S.d.itens.find((x) => x.chave === chave);
+  if (!g) return;
+  const L = g.adiantamentos || [];
+  window.alert(
+    `${g.nome} — adiantamentos\n\n${L.map((x) => `• ${x.pedido} · ${mesLbl(x.mes)} · ${fmt(x.valor)} · ${x.estado}`).join("\n") || "Sem adiantamentos."}\n\nTotal: ${fmt(
+      L.reduce((s, x) => s + x.valor, 0)
+    )} · por descontar: ${fmt(g.adPendente || 0)}`
+  );
 }
 
 async function carregar(mes = "") {
@@ -100,6 +127,8 @@ initRhSalarios(async () => {
   document.addEventListener("click", (e) => {
     const m = e.target.closest("[data-mes]");
     if (m) return carregar(m.dataset.mes);
+    const a = e.target.closest("[data-ad]");
+    if (a) return verAdiantamentos(a.dataset.ad);
     const so = e.target.closest("[data-so]");
     if (so) {
       S.so = so.dataset.so;

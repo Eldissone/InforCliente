@@ -50,3 +50,20 @@ export function kpi({ titulo, valor, nota = "", tom = "", href = "", data = "", 
   return `<div class="${cls}">${corpo}</div>`;
 }
 export const kpis = (lista) => `<div class="rh-kpis">${lista.filter(Boolean).join("")}</div>`;
+
+// ── Componentes do protótipo (os mesmos do Financeiro: fx2-k, fx2-t, fx2-blk) ──
+export const fmtD = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("/") : "—");
+/** Cartão `fxk` do protótipo. tom: neu · good · warn · bad. */
+export function fxk(tom, titulo, valor, nota = "", href = "") {
+  const inner = `<span class="fx2-kt">${esc(titulo)}</span><b class="fx2-kv">${valor}</b><span class="fx2-kn">${nota || "&nbsp;"}</span>`;
+  return href ? `<a class="fx2-k fx2-k--${tom}" href="${href}">${inner}</a>` : `<div class="fx2-k fx2-k--${tom}">${inner}</div>`;
+}
+/** Botão-filtro do protótipo («Todos (3)»): ativo a verde, desativado sem resultados. */
+export function chip(on, label, n, data, desligar = false) {
+  return `<button type="button" class="finance-btn finance-btn--sm${on ? " finance-btn--primary" : ""}" ${data}${desligar ? ' disabled style="opacity:.45"' : ""}>${esc(label)}${n != null ? ` (${n})` : ""}</button>`;
+}
+const PILL = { good: "good", warn: "warn", bad: "bad", neu: "slate", blue: "blue" };
+export const pill = (txt, tom = "neu") => `<span class="fcal-pill fcal-pill--${PILL[tom] || "slate"}">${esc(txt)}</span>`;
+/** Estado de um pedido (código do servidor) → cor do protótipo. */
+export const pillPedido = (codigo, txt) =>
+  pill(txt, codigo === "PAGO" ? "good" : ["ATRASADO", "REJEITADO", "CANCELADO"].includes(codigo) ? "bad" : ["POR_APROVAR", "PAGO_PARCIAL", "EM_COTACAO"].includes(codigo) ? "warn" : "neu");

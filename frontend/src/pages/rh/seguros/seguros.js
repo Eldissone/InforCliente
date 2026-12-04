@@ -8,11 +8,12 @@
  */
 
 import { checkAuth } from "/services/auth.js";
-import { apiRequest } from "/services/api.js";
+import { apiRequest, apiUpload, getAssetUrl } from "/services/api.js";
+import "/shared/fileViewer.js";
 import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, toast } from "/shared/ui.js";
-import { el, esc, norm, fmt, kpi, kpis } from "/shared/rh/page.js";
+import { el, esc, norm, fmt, pill } from "/shared/rh/page.js";
 
 checkAuth();
 
@@ -30,56 +31,49 @@ function render() {
       (!S.e || (S.e === "val" ? s.tom === "good" : S.e === "exp" ? s.tom === "warn" : s.tom === "bad")) &&
       (!q || norm([s.tipoNome, s.seguradora, s.apolice, s.pedido, s.notas, s.codigo].join(" ")).includes(q))
   );
-  el("cmHeadActions").innerHTML = `
-    <input id="sgQ" class="cell-list" type="search" placeholder="Pesquisar seguradora, apólice, pedido…" value="${esc(S.q)}" style="min-width:220px">
-    <select id="sgT" class="cell-list"><option value="">Todos os seguros</option>${S.d.tipos
-      .map((t) => `<option value="${t.id}"${S.t === t.id ? " selected" : ""}>${esc(t.nome)}</option>`)
-      .join("")}</select>
-    <select id="sgE" class="cell-list">
-      <option value="">Todos os estados</option>
-      <option value="val"${S.e === "val" ? " selected" : ""}>Válidos</option>
-      <option value="exp"${S.e === "exp" ? " selected" : ""}>A expirar / por confirmar</option>
-      <option value="bad"${S.e === "bad" ? " selected" : ""}>Expirados</option>
-    </select>
-    ${S.podeEditar ? `<button type="button" class="cm-chip is-on rh-acao" data-sgnew="">+ Nova Apólice</button>` : ""}`;
-
+  el("cmHeadActions").innerHTML = S.podeEditar ? `<button type="button" class="finance-btn finance-btn--primary rh-acao" data-sgnew="">+ Nova Apólice</button>` : "";
+  // Protótipo: um cartão por seguro obrigatório (clique: abre a apólice ou cria-a).
+  const card = (o) => {
+    const inner = `<span class="fx2-kt">${esc(o.nome)}</span><b class="fx2-kv">${o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro"}</b><span class="fx2-kn">${
+      o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : "criar a apólice"
+    }</span>`;
+    const data = o.id ? `data-sgedit="${esc(o.id)}"` : S.podeEditar ? `data-sgnew="${o.tipo}"` : "";
+    return data ? `<button type="button" class="fx2-k fx2-k--${o.tom}" ${data}>${inner}</button>` : `<div class="fx2-k fx2-k--${o.tom}">${inner}</div>`;
+  };
   el("cmContent").innerHTML = `
-    ${kpis([
-      ...S.d.obrigatorios.map((o) =>
-        kpi({
-          titulo: o.nome,
-          valor: o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro",
-          nota: o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : S.podeEditar ? "clique para registar a apólice" : "",
-          tom: o.tom,
-          data: o.id ? `data-sgedit="${esc(o.id)}"` : S.podeEditar ? `data-sgnew="${o.tipo}"` : "",
-        })
-      ),
-      kpi({ titulo: "Apólices registadas", valor: S.d.items.length, tom: S.d.items.length ? "blue" : "" }),
-      kpi({ titulo: "A expirar / por confirmar", valor: S.d.items.filter((x) => x.tom === "warn").length, tom: S.d.items.some((x) => x.tom === "warn") ? "warn" : "" }),
-      kpi({ titulo: "Expiradas", valor: S.d.items.filter((x) => x.tom === "bad").length, tom: S.d.items.some((x) => x.tom === "bad") ? "bad" : "" }),
-    ])}
+    <div class="fx2-kpis">${S.d.obrigatorios.map(card).join("")}</div>
     ${
       S.d.alertas.length
         ? `<div class="cm-note ${S.d.alertas.some((a) => a.grave) ? "is-bad" : "is-warn"}">${S.d.alertas.map((a) => `<div>• ${esc(a.texto)}</div>`).join("")}</div>`
         : ""
     }
-    <div class="cm-table-wrap"><table class="cm-table">
-      <thead><tr><th>Seguro</th><th>Seguradora</th><th>Apólice</th><th>Início</th><th>Fim</th><th style="text-align:right">Prémio (Kz)</th><th>Pagamento</th><th>Estado</th></tr></thead>
-      <tbody>${
-        L.length
-          ? L.map(
-              (s) => `<tr data-sgedit="${esc(s.id)}" style="cursor:pointer" title="Abrir a apólice">
-          <td><b>${esc(s.tipoNome)}</b> <span style="color:var(--cm-muted);font-size:.75rem">${esc(s.codigo)}</span></td>
-          <td>${esc(s.seguradora)}</td><td>${esc(s.apolice || "—")}</td>
-          <td>${fmtD(s.inicio)}</td><td>${fmtD(s.fim)}</td>
-          <td style="text-align:right">${s.premio == null ? "—" : fmt(s.premio)}</td>
-          <td>${esc(s.pagamento || "—")}${s.pedido ? ` <span style="color:var(--cm-muted)">· ${esc(s.pedido)}</span>` : ""}</td>
-          <td><span class="cm-pill ${TOM[s.tom] || ""}">${esc(s.estado)}</span></td>
-        </tr>`
-            ).join("")
-          : `<tr><td colspan="8" style="padding:1.25rem;color:var(--cm-muted)">${S.d.items.length ? "Nada a mostrar com estes filtros." : "Ainda não há apólices registadas."}</td></tr>`
-      }</tbody>
-    </table></div>`;
+    <div class="rh-flt">
+      <input id="sgQ" class="cell-list" type="search" placeholder="Pesquisar seguradora, apólice, pedido…" value="${esc(S.q)}">
+      <select id="sgT" class="cell-list" style="width:200px"><option value="">Todos os seguros</option>${S.d.tipos
+        .map((t) => `<option value="${t.id}"${S.t === t.id ? " selected" : ""}>${esc(t.nome)}</option>`)
+        .join("")}</select>
+      <select id="sgE" class="cell-list" style="width:190px">
+        <option value="">Todos os estados</option>
+        <option value="val"${S.e === "val" ? " selected" : ""}>Em vigor</option>
+        <option value="exp"${S.e === "exp" ? " selected" : ""}>A vencer / por confirmar</option>
+        <option value="bad"${S.e === "bad" ? " selected" : ""}>Vencidos</option>
+      </select>
+    </div>
+    <section class="fx2-blk" style="padding:0">${
+      L.length
+        ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+      <thead><tr><th>Seguro</th><th>Seguradora</th><th>Apólice</th><th class="c">Início</th><th class="c">Fim</th><th class="r">Prémio (Kz)</th><th>Pagamento</th><th class="c">Estado</th></tr></thead>
+      <tbody>${L.map(
+        (s) => `<tr data-sgedit="${esc(s.id)}" style="cursor:pointer" title="Abrir a apólice">
+          <td><b>${esc(s.tipoNome)}</b></td><td>${esc(s.seguradora)}</td><td>${s.apolice ? esc(s.apolice) : '<span class="fx2-mut">—</span>'}</td>
+          <td class="c">${fmtD(s.inicio)}</td><td class="c">${fmtD(s.fim)}</td>
+          <td class="r">${s.premio == null ? "—" : fmt(s.premio)}</td>
+          <td class="fx2-mut">${s.pedido ? `${esc(s.pedido)}${s.pagamento ? ` · ${esc(s.pagamento)}` : ""}` : esc(s.pagamento || "—")}</td>
+          <td class="c">${pill(s.estado, s.tom)}</td></tr>`
+      ).join("")}</tbody></table></div>`
+        : `<p class="fx2-mut" style="padding:14px">${S.d.items.length ? "Nenhuma apólice com estes filtros." : "Ainda não há apólices. Crie a primeira em «+ Nova Apólice»."}</p>`
+    }</section>
+    <p class="rh-nota">O RH confirma as datas do período coberto e pede a renovação 30 dias antes do fim. A apólice em vigor de cada seguro obrigatório é a que termina mais tarde.</p>`;
 }
 
 // ── ficha ──
@@ -99,21 +93,49 @@ function abrir(s, tipo = "") {
           .join("")}</select></label>
         ${f("Seguradora *", "seguradora")}
         ${f("N.º da apólice", "apolice")}
-        ${f("Início", "inicio", "date")}
-        ${f("Fim", "fim", "date")}
+        ${f("Início do período", "inicio", "date")}
+        ${f("Fim do período", "fim", "date")}
         <label style="display:flex;gap:.4rem;align-items:center;font-size:.75rem;color:var(--cm-muted);margin-top:1.1rem"><input type="checkbox" data-sg="datasConfirmadas" ${e.datasConfirmadas !== false ? "checked" : ""} ${ro}> Datas confirmadas</label>
-        ${f("Prémio (Kz)", "premio", "number", 'step="0.01" min="0"')}
-        <label style="display:grid;gap:.25rem;font-size:.75rem;color:var(--cm-muted)"><span>Pagamento</span><select class="cell-list" data-sg="pagamento" ${ro}>${["ANUAL", "SEMESTRAL", "TRIMESTRAL", "MENSAL", "ÚNICO"]
+        ${f("Prémio do período (Kz)", "premio", "number", 'step="0.01" min="0"')}
+        <label style="display:grid;gap:.25rem;font-size:.75rem;color:var(--cm-muted)"><span>Periodicidade</span><select class="cell-list" data-sg="pagamento" ${ro}>${["ANUAL", "SEMESTRAL", "TRIMESTRAL", "MENSAL", "ÚNICO"]
           .map((x) => `<option${e.pagamento === x ? " selected" : ""}>${x}</option>`)
           .join("")}</select></label>
         ${f("Pedido de pagamento (n.º)", "pedido", "text", 'placeholder="ex.: RP26-0312"')}
         <label style="display:grid;gap:.25rem;font-size:.75rem;color:var(--cm-muted);grid-column:span 3"><span>Observações</span><textarea class="cell-manual" rows="3" data-sg="notas" ${ro}>${esc(e.notas || "")}</textarea></label>
       </div>
       ${
+        e.id
+          ? `<section style="border-top:1px solid #e5e9ee;margin-top:.9rem;padding-top:.75rem">
+          <h4 class="cm-panel-title" style="font-size:.8125rem;margin:0 0 .5rem">Documentos</h4>
+          ${
+            (e.documentos || []).length
+              ? `<ul style="margin:0 0 .5rem;padding:0;list-style:none">${e.documentos
+                  .map(
+                    (a) => `<li style="display:flex;gap:.5rem;align-items:center;padding:.2rem 0">
+                  <span class="fx2-mut" style="min-width:7rem">${esc(a.tipo || "Documento")}</span>
+                  <a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "")}" data-file-category="${esc(a.tipo || "Seguro")}">📎 ${esc(a.nome || "documento")}</a>
+                  ${S.podeEditar ? `<button type="button" class="finance-btn finance-btn--sm" data-sgdocdel="${esc(a.url)}" title="Retirar">×</button>` : ""}</li>`
+                  )
+                  .join("")}</ul>`
+              : `<p class="fx2-mut" style="margin:0 0 .5rem">Sem documentos.</p>`
+          }
+          ${
+            S.podeEditar
+              ? `<div style="display:flex;gap:.5rem;align-items:center"><select class="cell-list" data-sgdoctipo style="width:auto;display:inline-block">
+                  <option>Apólice</option><option>Fatura</option><option>Comprovativo</option></select>
+                  <label class="finance-btn finance-btn--sm">Anexar<input type="file" hidden accept="application/pdf,image/*" data-sgdocup></label></div>`
+              : ""
+          }</section>`
+          : ""
+      }
+      ${
         S.podeEditar
-          ? `<div class="cm-head-actions" style="margin-top:1rem">
-          ${e.id ? `<button type="button" class="cm-chip" data-sgdel style="color:#a11d1d">Apagar</button>` : ""}
-          <button type="button" class="cm-chip is-on" data-sgsave>Gravar</button><span id="sgMsg" class="cm-lead" style="margin:0"></span></div>`
+          ? `<div class="cm-head-actions" style="margin-top:1rem;justify-content:flex-end">
+          <span id="sgMsg" class="cm-lead" style="margin:0 auto 0 0"></span>
+          ${e.id ? `<button type="button" class="finance-btn" data-sgdel style="color:#a11d1d">Apagar</button>` : ""}
+          <button type="button" class="finance-btn" data-sgclose>Cancelar</button>
+          ${e.id && e.fim && can("pedidosExtras", "create") ? `<button type="button" class="finance-btn" data-sgrenov>Pedir Renovação</button>` : ""}
+          <button type="button" class="finance-btn finance-btn--primary" data-sgsave>Gravar</button></div>`
           : `<p class="cm-lead" style="margin-top:1rem">Só consulta.</p>`
       }
     </div>`;
@@ -152,6 +174,57 @@ async function gravar(btn) {
     btn.disabled = false;
     msg.textContent = err?.message || "Não foi possível gravar.";
   }
+}
+
+// ── documentos e renovação ──
+async function anexarDoc(file) {
+  const tipo = el("cmDrawer").querySelector("[data-sgdoctipo]")?.value || "Documento";
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("tipo", tipo);
+  try {
+    const r = await apiUpload(`/rh/seguros/${encodeURIComponent(S.edit.id)}/documentos`, fd);
+    toast(`${tipo} anexado.`, { type: "success" });
+    S.edit.documentos = r.attachments || [];
+    await carregar();
+    abrir({ ...S.d.items.find((x) => x.id === S.edit.id), ...S.edit });
+  } catch (err) {
+    toast(err?.message || "Não foi possível anexar.", { type: "error" });
+  }
+}
+
+async function retirarDoc(url) {
+  if (!window.confirm("Retirar este documento da apólice?")) return;
+  try {
+    const r = await apiRequest(`/rh/seguros/${encodeURIComponent(S.edit.id)}/documentos?url=${encodeURIComponent(url)}`, { method: "DELETE" });
+    S.edit.documentos = r.attachments || [];
+    await carregar();
+    abrir({ ...S.d.items.find((x) => x.id === S.edit.id), ...S.edit });
+  } catch (err) {
+    toast(err?.message || "Não foi possível retirar.", { type: "error" });
+  }
+}
+
+/** Protótipo `srhRenov`: pedido de pagamento já preenchido com o próximo período. */
+function pedirRenovacao() {
+  const e = S.edit;
+  const meses = { ANUAL: 12, SEMESTRAL: 6, TRIMESTRAL: 3, MENSAL: 1 }[e.pagamento] || 12;
+  const ini = new Date(`${e.fim}T00:00:00Z`);
+  ini.setUTCDate(ini.getUTCDate() + 1);
+  const fim = new Date(ini);
+  fim.setUTCMonth(fim.getUTCMonth() + meses);
+  fim.setUTCDate(fim.getUTCDate() - 1);
+  const d = (x) => x.toISOString().slice(0, 10);
+  const tipoNome = (S.d.tipos.find((t) => t.id === e.tipo) || {}).nome || "Seguro";
+  const qs = new URLSearchParams({
+    type: "SEDE",
+    linhaDesc: `Seguro de ${tipoNome}`,
+    linhaObs: `Renovação${e.apolice ? ` da apólice ${e.apolice}` : ""} (${e.seguradora}) · ${fmtD(d(ini))} a ${fmtD(d(fim))}`,
+    venc: e.fim,
+    returnTo: "/rh/seguros",
+  });
+  if (Number(e.premio) > 0) qs.set("linhaValor", String(e.premio));
+  window.location.href = `/Financeiro/novoPedido?${qs}`;
 }
 
 async function apagar() {
@@ -197,6 +270,7 @@ async function carregar() {
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.dataset?.sgdocup !== undefined && t.files?.[0]) return anexarDoc(t.files[0]);
     if (t.dataset?.sg && S.edit) S.edit[t.dataset.sg] = t.type === "checkbox" ? t.checked : t.value;
     if (t.id === "sgT") S.t = t.value;
     else if (t.id === "sgE") S.e = t.value;
@@ -208,6 +282,9 @@ async function carregar() {
     if (t.closest("[data-sgclose]")) return fechar();
     if (t.closest("[data-sgsave]")) return gravar(t.closest("[data-sgsave]"));
     if (t.closest("[data-sgdel]")) return apagar();
+    if (t.closest("[data-sgrenov]")) return pedirRenovacao();
+    const dd = t.closest("[data-sgdocdel]");
+    if (dd) return retirarDoc(dd.dataset.sgdocdel);
     const n = t.closest("[data-sgnew]");
     if (n) return abrir(null, n.dataset.sgnew);
     const ed = t.closest("[data-sgedit]");

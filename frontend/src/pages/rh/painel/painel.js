@@ -1,81 +1,114 @@
 /**
- * RH › R0 Painel de Recursos Humanos — protótipo `V.frhdash`.
+ * RH › R0 Painel de Recursos Humanos — igual ao `V.frhdash` do protótipo.
  *
- * Indicadores da área (clicáveis para o ecrã certo): funcionários ativos,
- * massa salarial (só com «Ver salários»), pedidos do RH em aberto / por
- * aprovar / atrasados, impostos do RH por pagar, pagos sem comprovativo,
- * seguros obrigatórios e os próximos pagamentos. Só leitura.
+ *  · cabeçalho: «+ Funcionário» e «+ Pedido de Pessoal»;
+ *  · aviso dos adiantamentos por descontar;
+ *  · 6 indicadores: Funcionários ativos · Massa salarial mensal (base) ·
+ *    Impostos do pessoal (IRT + INSS) · Seguros obrigatórios · Pedidos do RH em
+ *    aberto · Adiantamentos por descontar (cada um abre o ecrã respetivo);
+ *  · duas colunas: Próximos Pagamentos do RH | Seguros Obrigatórios e Impostos
+ *    do Pessoal (últimos 3 meses).
+ * Os valores de salários só aparecem com «RH › Ver salários e IBAN».
  */
 
 import { checkAuth } from "/services/auth.js";
 import { apiRequest } from "/services/api.js";
-import { guardPageAccess, initPermissionLayer } from "/shared/permissions.js";
+import { guardPageAccess, initPermissionLayer, can } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu } from "/shared/ui.js";
-import { el, esc, fmt, mesLbl, kpi, kpis } from "/shared/rh/page.js";
+import { el, esc, fmt, mesLbl } from "/shared/rh/page.js";
 
 checkAuth();
 
 const fmtD = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("/") : "—");
+const TOM_PILL = { good: "good", warn: "warn", bad: "bad", neu: "slate" };
+const pill = (txt, tom = "neu") => `<span class="fcal-pill fcal-pill--${TOM_PILL[tom] || "slate"}">${esc(txt)}</span>`;
+const pillEstado = (codigo, txt) =>
+  pill(txt, codigo === "PAGO" ? "good" : codigo === "ATRASADO" || codigo === "REJEITADO" ? "bad" : codigo === "POR_APROVAR" || codigo === "PAGO_PARCIAL" ? "warn" : "neu");
+
+/** Cartão de indicador do protótipo (`fxk`) — o mesmo do Financeiro (`fx2-k`). */
+const k = (tom, titulo, valor, nota, href) => {
+  const inner = `<span class="fx2-kt">${esc(titulo)}</span><b class="fx2-kv">${valor}</b><span class="fx2-kn">${nota || "&nbsp;"}</span>`;
+  return href ? `<a class="fx2-k fx2-k--${tom}" href="${href}">${inner}</a>` : `<div class="fx2-k fx2-k--${tom}">${inner}</div>`;
+};
+
 function render(d) {
   const f = d.funcionarios,
-    p = d.pedidos;
-  const semFunc = !f.ativos;
-  const emDia = (n, txt) => (n ? txt : "em dia");
+    p = d.pedidos,
+    sg = d.seguros,
+    im = d.impostos;
+  const mAnt = mesLbl(d.mesAnterior);
+
+  el("cmHeadActions").innerHTML = `
+    ${can("rh", "edit") && can("cadastros", "create") ? `<a class="cm-chip rh-acao" href="/rh/funcionarios?novo=1">+ Funcionário</a>` : ""}
+    ${can("pedidosExtras", "create") ? `<a class="cm-chip is-on${can("rh", "edit") && can("cadastros", "create") ? "" : " rh-acao"}" href="/Financeiro/novoPedido?type=PESSOAL&returnTo=${encodeURIComponent("/rh/painel")}">+ Pedido de Pessoal</a>` : ""}`;
+
+  const AD = d.adiantamentos || [];
+  const deps = f.porDepartamento.length;
+  const segTom = sg.expirados || sg.alertas.some((a) => a.grave) ? "bad" : sg.aExpirar ? "warn" : "good";
+
   el("cmContent").innerHTML = `
-    <div class="rh-sec">Funcionários</div>
-    ${kpis([
-      kpi({
-        titulo: "Funcionários ativos",
-        valor: f.ativos,
-        nota: semFunc ? "registar em RH › Funcionários" : f.porDepartamento.slice(0, 3).map((x) => `${esc(x.nome)}: ${x.n}`).join(" · "),
-        tom: semFunc ? "warn" : "blue",
-        href: "/rh/funcionarios",
-      }),
-      d.verSalarios &&
-        kpi({
-          titulo: "Massa salarial (AOA)",
-          valor: fmt(f.massaSalarial),
-          nota: semFunc ? "sem funcionários" : f.semSalario ? `${f.semSalario} ficha(s) sem nível salarial` : "todas as fichas com salário",
-          tom: semFunc ? "" : f.semSalario ? "warn" : "good",
-          href: "/rh/folha",
-        }),
-    ])}
-    <div class="rh-sec">Pedidos de pagamento do RH</div>
-    ${kpis([
-      kpi({ titulo: "Em aberto", valor: p.abertos, nota: p.valorAberto ? `por pagar ${fmt(p.valorAberto)}` : emDia(p.abertos, ""), tom: p.abertos ? "warn" : "good", href: "/rh/pedidos" }),
-      kpi({ titulo: "Por aprovar", valor: p.porAprovar, nota: emDia(p.porAprovar, "no Centro de Pagamentos"), tom: p.porAprovar ? "warn" : "good", href: "/rh/pedidos" }),
-      kpi({ titulo: "Atrasados", valor: p.atrasados, nota: emDia(p.atrasados, "passaram a data limite"), tom: p.atrasados ? "bad" : "good", href: "/rh/pedidos" }),
-      kpi({ titulo: "Impostos do RH por pagar", valor: d.impostos.porPagar, nota: d.impostos.valor ? `${fmt(d.impostos.valor)} · IRT / INSS` : "IRT · INSS em dia", tom: d.impostos.porPagar ? "warn" : "good", href: "/rh/pedidos" }),
-      kpi({ titulo: "Pagos sem comprovativo", valor: p.pagosSemComprovativo, nota: emDia(p.pagosSemComprovativo, "anexar o comprovativo"), tom: p.pagosSemComprovativo ? "bad" : "good", href: "/rh/pedidos" }),
-    ])}
-    <div class="rh-sec">Seguros obrigatórios</div>
-    ${kpis(
-      d.seguros.obrigatorios.map((o) =>
-        kpi({ titulo: o.nome, valor: o.fim ? `até ${fmtD(o.fim)}` : "Sem seguro", nota: o.id ? `${esc(o.seguradora || "")} · ${esc(o.estado)}` : "registar a apólice", tom: o.tom, href: "/rh/seguros" })
-      )
-    )}
     ${
-      d.seguros.alertas.length
-        ? `<div class="cm-note ${d.seguros.alertas.some((a) => a.grave) ? "is-bad" : "is-warn"}">${d.seguros.alertas.map((a) => `<div>• ${esc(a.texto)}</div>`).join("")}</div>`
+      AD.length
+        ? `<div class="cm-note is-bad" style="border-left:4px solid #c2352b">⚠ <b>Adiantamentos por descontar:</b> ${AD.map(
+            (a) => `${a.pedidos.map((x) => `<a href="/Financeiro/novoPedido?id=${encodeURIComponent(x.id)}&returnTo=${encodeURIComponent("/rh/painel")}"><b>${esc(x.numero)}</b></a>`).join(", ")} (${esc(a.nome)} −${fmt(a.pendente)})`
+          ).join(" · ")}</div>`
         : ""
     }
 
-    <div class="rh-sec">Próximos pagamentos do RH</div>
-    <div class="cm-table-wrap"><table class="cm-table">
-      <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th>Data Limite</th><th>Estado</th><th style="text-align:right">Por pagar</th></tr></thead>
-      <tbody>${
-        d.proximos.length
-          ? d.proximos
-              .map(
-                (x) => `<tr><td><a href="/Financeiro/novoPedido?id=${encodeURIComponent(x.id)}&returnTo=${encodeURIComponent("/rh/painel")}"><b>${esc(x.number)}</b></a></td><td>${esc(x.tipo)}</td><td>${esc(mesLbl(x.mes))}</td>
-            <td${x.estadoCodigo === "ATRASADO" ? ' style="color:#a11d1d;font-weight:600"' : ""}>${fmtD(x.dataLimite)}</td><td><span class="fcal-pill">${esc(x.estado)}</span></td>
-            <td style="text-align:right">${x.falta == null ? '<span style="color:var(--cm-muted)">•••</span>' : fmt(x.falta)}</td></tr>`
-              )
-              .join("")
-          : `<tr><td colspan="6" style="padding:1.25rem;color:var(--cm-muted)">Não há pedidos do RH por pagar.</td></tr>`
-      }</tbody>
-    </table></div>`;
+    <div class="fx2-kpis">
+      ${k("neu", "Funcionários ativos", f.ativos, f.ativos ? `${deps} departamento(s)${f.porDepartamento[0] ? ` · ${esc(f.porDepartamento[0].nome)}: ${f.porDepartamento[0].n}` : ""}` : "registar em Funcionários", "/rh/funcionarios")}
+      ${d.verSalarios ? k("neu", "Massa salarial mensal (base)", fmt(f.massaSalarial), `pedidos de salário de ${esc(mAnt)}: ${fmt(f.salariosMesAnterior)}`, "/rh/salarios") : ""}
+      ${k(im.porPagar ? "warn" : "good", "Impostos do pessoal (IRT + INSS)", fmt(im.mesAnterior), `${esc(mAnt)} · ${im.porPagar} por pagar`, "/rh/pedidos")}
+      ${k(segTom, "Seguros obrigatórios", sg.total, `${sg.expirados} expirado(s) · ${sg.aExpirar} a expirar`, "/rh/seguros")}
+      ${k(p.atrasados ? "bad" : p.abertos ? "warn" : "good", "Pedidos do RH em aberto", p.abertos, `${p.valorAberto ? `${fmt(p.valorAberto)} · ` : ""}${p.porAprovar} por aprovar`, "/rh/pedidos")}
+      ${d.verSalarios ? k(AD.length ? "bad" : "good", "Adiantamentos por descontar", AD.length, AD.length ? fmt(AD.reduce((s, a) => s + a.pendente, 0)) : "", "/rh/pedidos") : ""}
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start">
+      <section class="fx2-blk" style="padding:0">
+        <h3 style="margin:10px 12px">Próximos Pagamentos do RH</h3>
+        ${
+          d.proximos.length
+            ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+          <thead><tr><th>Pedido</th><th>Tipo</th><th>Mês</th><th class="r">Valor</th><th class="c">Limite</th><th>Estado</th></tr></thead>
+          <tbody>${d.proximos
+            .map(
+              (x) => `<tr style="cursor:pointer" data-href="/Financeiro/novoPedido?id=${encodeURIComponent(x.id)}&returnTo=${encodeURIComponent("/rh/painel")}">
+              <td><b>${esc(x.number)}</b></td><td class="fx2-mut">${esc(x.tipo)}</td><td class="fx2-mut">${esc(mesLbl(x.mes))}</td>
+              <td class="r">${x.valor == null ? '<span class="fx2-mut" title="Só com «RH › Ver salários e IBAN»">•••</span>' : fmt(x.valor)}</td>
+              <td class="c">${fmtD(x.dataLimite)}</td><td>${pillEstado(x.estadoCodigo, x.estado)}</td></tr>`
+            )
+            .join("")}</tbody></table></div>`
+            : `<p class="fx2-mut" style="padding:12px">Sem pedidos em aberto.</p>`
+        }
+      </section>
+
+      <section class="fx2-blk" style="padding:0">
+        <h3 style="margin:10px 12px">Seguros Obrigatórios</h3>
+        ${
+          sg.lista.length
+            ? `<div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+          <thead><tr><th>Seguro</th><th>Seguradora</th><th class="c">Fim</th><th>Estado</th></tr></thead>
+          <tbody>${sg.lista
+            .map(
+              (s) => `<tr style="cursor:pointer" data-href="/rh/seguros"><td>${esc(s.tipoNome)}</td><td class="fx2-mut">${esc(s.seguradora || "")}</td><td class="c">${fmtD(s.fim)}</td><td>${pill(s.estado, s.tom)}</td></tr>`
+            )
+            .join("")}</tbody></table></div>`
+            : `<p class="fx2-mut" style="padding:12px">Sem seguros registados.</p>`
+        }
+        <h3 style="margin:14px 12px 6px">Impostos do Pessoal</h3>
+        <div class="fx2-tw" style="border:0"><table class="fx2-t" style="width:100%">
+          <thead><tr><th>Mês</th><th class="r">IRT</th><th class="r">INSS</th><th>Situação</th></tr></thead>
+          <tbody>${im.meses
+            .map(
+              (m) => `<tr><td>${esc(mesLbl(m.mes))}</td><td class="r">${m.irt ? fmt(m.irt) : "—"}</td><td class="r">${m.inss ? fmt(m.inss) : "—"}</td>
+              <td>${!m.registos ? pill("Sem registo") : m.porPagar ? pill(`${m.porPagar} por pagar`, "warn") : pill("Pago", "good")}</td></tr>`
+            )
+            .join("")}</tbody>
+        </table></div>
+      </section>
+    </div>`;
 }
 
 (async () => {
@@ -86,6 +119,10 @@ function render(d) {
   wireUsersNav();
   await initPermissionLayer();
   el("cmContent").innerHTML = `<p class="cm-lead">A carregar…</p>`;
+  document.addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-href]");
+    if (tr && !e.target.closest("a,button")) window.location.href = tr.dataset.href;
+  });
   try {
     render(await apiRequest("/rh/painel"));
   } catch (e) {

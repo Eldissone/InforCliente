@@ -33,11 +33,19 @@ const norm = (v) =>
 
 /** Tipo curto como no protótipo: SL, AD SL, SUB, ou o imposto. */
 function tipoDe(o) {
-  if (o.requestType === "IMPOSTOS") return String(o.typeData?.tipo || "Imposto");
+  if (o.requestType === "IMPOSTOS") return String(o.typeData?.tipo || "Imposto").toUpperCase().startsWith("IRT") ? "IRT" : "INSS";
   const sub = norm(o.typeData?.sub);
   if (sub.includes("adiant")) return "Adiantamento";
-  if (sub.includes("subcontrat")) return "Subcontratados";
-  return "Salários";
+  if (sub.includes("subcontrat")) return "Subcontratado";
+  return "Salário";
+}
+
+/** Situação como no protótipo (`sitOf`): Por aprovar · Por pagar · Pago · Rejeitado. */
+function situacaoDe(codigo) {
+  if (["POR_APROVAR", "EM_COTACAO", "RASCUNHO"].includes(codigo)) return "Por aprovar";
+  if (codigo === "PAGO") return "Pago";
+  if (["REJEITADO", "CANCELADO", "ELIMINADO"].includes(codigo)) return "Rejeitado";
+  return "Por pagar";
 }
 
 /** Mês de referência: o do pedido, senão o do vencimento / criação. */
@@ -93,7 +101,9 @@ async function pedidosRh(verSal) {
       dataLimite: dec.dueDate,
       estado: dec.statusLabel,
       estadoCodigo: dec.status,
+      situacao: situacaoDe(dec.status),
       comprovativos: comprovativos(o),
+      obrigacaoId: o.typeData?.obrigacaoId || null,
       linhas: verSal ? linhas.map((l) => ({ nome: l?.nome || "", valor: Number(l?.valor) || 0, personnelId: l?.personnelId || null })) : undefined,
     };
   });
@@ -106,10 +116,44 @@ rhRoutes.get(
   asyncHandler(async (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || "")) ? String(req.query.mes) : "";
     const verSal = await podeVerSalarios(req);
-    const todos = await pedidosRh(verSal);
+    const [pedidos, obrig, sal] = await Promise.all([
+      pedidosRh(verSal),
+      // Impostos do pessoal registados em Impostos (G1) que ainda não têm pedido de pagamento.
+      prisma.taxObligation
+        .findMany({ where: { planId: null, purchaseOrderId: null, type: { in: ["IRT", "IRT-B", "INSS"] } }, orderBy: { referenceMonth: "desc" } })
+        .catch(() => []),
+      verSal ? dadosSalarios() : Promise.resolve(null),
+    ]);
+    const hojeK = new Date().toISOString().slice(0, 10);
+    const obrigacoes = obrig.map((o) => {
+      const limite = o.dueDate ? o.dueDate.toISOString().slice(0, 10) : null;
+      const pago = Boolean(o.paidAt);
+      const codigo = pago ? "PAGO" : limite && limite < hojeK ? "ATRASADO" : "EM_ABERTO";
+      return {
+        id: `obrig:${o.id}`,
+        obrigacao: true,
+        number: "",
+        tipo: String(o.type).startsWith("IRT") ? "IRT" : "INSS",
+        requestType: "IMPOSTOS",
+        mes: String(o.referenceMonth || "").slice(0, 7),
+        colaboradores: null,
+        ligados: null,
+        valor: Number(o.amount) || 0,
+        pago: pago ? Number(o.amount) || 0 : 0,
+        falta: pago ? 0 : Number(o.amount) || 0,
+        dataLimite: limite,
+        estado: pago ? "Pago" : codigo === "ATRASADO" ? "Atrasado" : "Sem pedido de pagamento",
+        estadoCodigo: codigo,
+        situacao: pago ? "Pago" : "Por pagar",
+        comprovativos: [],
+      };
+    });
+    const todos = [...pedidos, ...obrigacoes];
+    // Adiantamentos por descontar, por pessoa (para o aviso do protótipo).
+    const adiantamentos = sal ? F.adiantamentosPorDescontar(sal.linhas).map((a) => ({ nome: a.nome, pendente: a.pendente, pedidos: a.pedidos })) : [];
     const meses = [...new Set(todos.map((p) => p.mes).filter(Boolean))].sort().reverse();
     const items = mes ? todos.filter((p) => p.mes === mes) : todos;
-    res.json({ items, meses, verSalarios: verSal });
+    res.json({ items, meses, verSalarios: verSal, adiantamentos });
   })
 );
 
@@ -120,13 +164,23 @@ rhRoutes.get(
  * rh:ver_salarios.
  */
 const FECHADOS = new Set(["PAGO", "REJEITADO", "CANCELADO", "ELIMINADO", "RASCUNHO"]);
+const mesMenos = (m, n) => {
+  const d = new Date(`${m}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - n);
+  return d.toISOString().slice(0, 7);
+};
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
 rhRoutes.get(
   "/painel",
   requirePermission("rh", "view"),
   asyncHandler(async (req, res) => {
     const verSal = await podeVerSalarios(req);
     const SGs = require("../services/rh/seguros");
-    const [pedidos, pessoas, seguros] = await Promise.all([
+    const hoje = new Date().toISOString().slice(0, 10);
+    const mAnt = mesMenos(hoje.slice(0, 7), 1);
+    const meses3 = [mAnt, mesMenos(mAnt, 1), mesMenos(mAnt, 2)];
+    const [pedidos, pessoas, seguros, obrig, sal] = await Promise.all([
       pedidosRh(verSal),
       prisma.personnel.findMany({
         where: {
@@ -136,44 +190,92 @@ rhRoutes.get(
             { OR: [{ legacyId: null }, { NOT: { legacyId: { startsWith: "user:" } } }] },
           ],
         },
-        select: { department: true, salaryLevel: true, salaryCurrency: true },
+        select: { department: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true },
       }),
       prisma.personnelInsurance ? prisma.personnelInsurance.findMany().catch(() => []) : Promise.resolve([]),
+      prisma.taxObligation
+        .findMany({ where: { planId: null, type: { in: ["IRT", "IRT-B", "INSS"] } }, select: { id: true, type: true, referenceMonth: true, amount: true, paidAt: true, purchaseOrderId: true } })
+        .catch(() => []),
+      verSal ? dadosSalarios() : Promise.resolve(null),
     ]);
-    const hoje = new Date().toISOString().slice(0, 10);
+
     const abertos = pedidos.filter((p) => !FECHADOS.has(p.estadoCodigo));
-    const soma = (L) => Math.round(L.reduce((s, p) => s + (Number(p.falta) || 0), 0) * 100) / 100;
-    const impostos = abertos.filter((p) => p.requestType === "IMPOSTOS");
+    const somaFalta = (L) => r2(L.reduce((s, p) => s + (Number(p.falta) || 0), 0));
     const porDep = {};
     pessoas.forEach((p) => {
       const k = p.department || "Sem departamento";
       porDep[k] = (porDep[k] || 0) + 1;
     });
+
+    // Impostos do pessoal: obrigações (G1) + pedidos de IRT/INSS feitos sem obrigação.
+    const pedPorId = new Map(pedidos.map((p) => [p.id, p]));
+    const imp = [
+      ...obrig.map((o) => ({
+        tipo: String(o.type).startsWith("IRT") ? "IRT" : "INSS",
+        mes: String(o.referenceMonth || "").slice(0, 7),
+        valor: Number(o.amount) || 0,
+        pago: Boolean(o.paidAt) || pedPorId.get(o.purchaseOrderId)?.estadoCodigo === "PAGO",
+      })),
+      ...pedidos
+        .filter((p) => p.requestType === "IMPOSTOS" && !p.obrigacaoId)
+        .map((p) => ({ tipo: String(p.tipo).startsWith("IRT") ? "IRT" : "INSS", mes: p.mes, valor: Number(p.valor) || 0, pago: p.estadoCodigo === "PAGO" })),
+    ];
+    const impostosMeses = meses3.map((m) => {
+      const L = imp.filter((x) => x.mes === m);
+      return {
+        mes: m,
+        irt: r2(L.filter((x) => x.tipo === "IRT").reduce((s, x) => s + x.valor, 0)),
+        inss: r2(L.filter((x) => x.tipo === "INSS").reduce((s, x) => s + x.valor, 0)),
+        registos: L.length,
+        porPagar: L.filter((x) => !x.pago).length,
+      };
+    });
+
+    const segLista = seguros
+      .map((s) => {
+        const [estado, tom] = SGs.estadoSeguro(s, hoje);
+        return { id: s.id, tipoNome: SGs.tipoLbl(s.type), seguradora: s.insurer, fim: s.endDate ? s.endDate.toISOString().slice(0, 10) : null, estado, tom };
+      })
+      .sort((a, b) => String(a.fim || "").localeCompare(String(b.fim || "")));
+
     res.json({
       hoje,
+      mesAnterior: mAnt,
       verSalarios: verSal,
       funcionarios: {
         ativos: pessoas.length,
         porDepartamento: Object.entries(porDep).map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n),
         semSalario: verSal ? pessoas.filter((p) => !(Number(p.salaryLevel) > 0)).length : null,
-        massaSalarial: verSal
-          ? Math.round(pessoas.filter((p) => (p.salaryCurrency || "AOA") === "AOA").reduce((s, p) => s + (Number(p.salaryLevel) || 0), 0) * 100) / 100
-          : null,
+        // Em AOA: as fichas noutra moeda convertem-se pelo câmbio (próprio ou da tabela).
+        massaSalarial: verSal ? r2(pessoas.reduce((s, p) => s + F.fichaAOA(p, sal?.rates || {}), 0)) : null,
+        salariosMesAnterior: sal ? F.salariosDoMes(sal.linhas, mAnt) : null,
       },
       pedidos: {
         abertos: abertos.length,
         porAprovar: abertos.filter((p) => p.estadoCodigo === "POR_APROVAR").length,
         atrasados: abertos.filter((p) => p.estadoCodigo === "ATRASADO").length,
-        valorAberto: verSal ? soma(abertos) : soma(impostos),
+        valorAberto: verSal ? somaFalta(abertos) : somaFalta(abertos.filter((p) => p.requestType === "IMPOSTOS")),
         pagosSemComprovativo: pedidos.filter((p) => p.estadoCodigo === "PAGO" && !p.comprovativos.length).length,
       },
-      impostos: { porPagar: impostos.length, valor: soma(impostos) },
-      seguros: { obrigatorios: SGs.resumoObrigatorios(seguros, hoje), alertas: SGs.alertasSeguros(seguros, hoje) },
+      impostos: {
+        mesAnterior: r2(impostosMeses[0].irt + impostosMeses[0].inss),
+        porPagar: imp.filter((x) => !x.pago).length,
+        meses: impostosMeses,
+      },
+      seguros: {
+        total: segLista.length,
+        expirados: segLista.filter((s) => s.tom === "bad").length,
+        aExpirar: segLista.filter((s) => s.tom === "warn").length,
+        lista: segLista,
+        obrigatorios: SGs.resumoObrigatorios(seguros, hoje),
+        alertas: SGs.alertasSeguros(seguros, hoje),
+      },
+      adiantamentos: sal ? F.adiantamentosPorDescontar(sal.linhas).map((a) => ({ nome: a.nome, pendente: a.pendente, pedidos: a.pedidos })) : null,
       proximos: abertos
         .slice()
         .sort((a, b) => String(a.dataLimite || "9").localeCompare(String(b.dataLimite || "9")))
         .slice(0, 10)
-        .map((p) => ({ id: p.id, number: p.number, tipo: p.tipo, mes: p.mes, dataLimite: p.dataLimite, estado: p.estado, estadoCodigo: p.estadoCodigo, falta: p.falta })),
+        .map((p) => ({ id: p.id, number: p.number, tipo: p.tipo, mes: p.mes, dataLimite: p.dataLimite, estado: p.estado, estadoCodigo: p.estadoCodigo, valor: p.valor })),
     });
   })
 );
@@ -209,6 +311,7 @@ async function dadosSalarios() {
         active: true,
         salaryLevel: true,
         salaryCurrency: true,
+        salaryExchangeRate: true,
         hourlyCost: true,
       },
     }),
@@ -216,10 +319,15 @@ async function dadosSalarios() {
   const hoje = new Date();
   const pedidos = rows.map((o) => {
     const dec = PT.decorateOrder(o, hoje);
-    return { id: o.id, number: o.number, status: o.status, typeData: o.typeData, dueDate: o.dueDate, createdAt: o.createdAt, total: dec.totals.total, pago: dec.paid, estado: dec.statusLabel };
+    return { id: o.id, number: o.number, status: o.status, typeData: o.typeData, dueDate: o.dueDate, createdAt: o.createdAt, total: dec.totals.total, pago: dec.paid, estado: dec.statusLabel, estadoCodigo: dec.status };
   });
-  const P = pessoas.map((p) => ({ ...p, salaryLevel: p.salaryLevel == null ? null : Number(p.salaryLevel), hourlyCost: p.hourlyCost == null ? null : Number(p.hourlyCost) }));
-  return { linhas: F.linhasPessoal(pedidos, P), pessoas: P };
+  const P = pessoas.map((p) => ({
+    ...p,
+    salaryLevel: p.salaryLevel == null ? null : Number(p.salaryLevel),
+    salaryExchangeRate: p.salaryExchangeRate == null ? null : Number(p.salaryExchangeRate),
+    hourlyCost: p.hourlyCost == null ? null : Number(p.hourlyCost),
+  }));
+  return { linhas: F.linhasPessoal(pedidos, P), pessoas: P, rates: await cambios() };
 }
 
 const mesOk = (v) => (/^\d{4}-\d{2}$/.test(String(v || "")) ? String(v) : "");
@@ -229,10 +337,10 @@ rhRoutes.get(
   "/folha",
   requirePermission("rh", "ver_salarios"),
   asyncHandler(async (req, res) => {
-    const { linhas, pessoas } = await dadosSalarios();
+    const { linhas, pessoas, rates } = await dadosSalarios();
     const meses = F.mesesComSalarios(linhas);
     const mes = mesOk(req.query.mes) || meses[0] || new Date().toISOString().slice(0, 7);
-    res.json({ ...F.folhaMes(linhas, pessoas, mes), meses });
+    res.json({ ...F.folhaMes(linhas, pessoas, mes, rates), meses });
   })
 );
 
@@ -241,7 +349,7 @@ rhRoutes.get(
   "/salarios-funcionario",
   requirePermission("rh", "ver_salarios"),
   asyncHandler(async (req, res) => {
-    const { linhas, pessoas } = await dadosSalarios();
+    const { linhas, pessoas, rates } = await dadosSalarios();
     const lista = F.pessoasComSalarios(linhas, pessoas);
     const chave = String(req.query.chave || "") || lista[0]?.chave || "";
     const ano = /^\d{4}$/.test(String(req.query.ano || "")) ? String(req.query.ano) : "";
@@ -252,7 +360,17 @@ rhRoutes.get(
       chave,
       ano,
       anos,
-      ficha: p ? { nome: [p.firstName, p.lastName].filter(Boolean).join(" "), cargo: p.role, departamento: p.department, salario: p.salaryLevel, moeda: p.salaryCurrency || "AOA", custoHora: p.hourlyCost } : null,
+      ficha: p
+        ? {
+            nome: [p.firstName, p.lastName].filter(Boolean).join(" "),
+            cargo: p.role,
+            departamento: p.department,
+            salario: p.salaryLevel,
+            moeda: p.salaryCurrency || "AOA",
+            salarioAOA: F.fichaAOA(p, rates),
+            custoHora: F.valorHora(p, rates),
+          }
+        : null,
       ...F.salariosFuncionario(linhas, chave, ano),
     });
   })
@@ -263,23 +381,38 @@ rhRoutes.get(
   "/custos",
   requirePermission("rh", "ver_salarios"),
   asyncHandler(async (req, res) => {
-    const { linhas, pessoas } = await dadosSalarios();
+    const { linhas, pessoas, rates } = await dadosSalarios();
     const meses = F.mesesComSalarios(linhas);
     const mes = mesOk(req.query.mes) || meses[0] || new Date().toISOString().slice(0, 7);
-    res.json({ ...F.custosMes(linhas, pessoas, mes, String(req.query.por || "dep")), meses });
+    res.json({ ...F.custosMes(linhas, pessoas, mes, String(req.query.por || "dep"), rates), meses });
   })
 );
 
 // ─── Listas da ficha do funcionário (departamentos, vínculos, funções) ─────────
 // As mesmas do Comercial (CompanySetting «budget.lists»), só leitura, para quem tem
 // rh:view — o perfil RH não tem acesso aos Parâmetros do Comercial.
-const { getBudgetLists } = require("../services/budget/companySettings");
+const { getBudgetLists, getCurrencies } = require("../services/budget/companySettings");
+
+/** Câmbios da tabela da empresa (Comercial › Parâmetros): { USD: { cambio, data }, … } */
+async function cambios() {
+  try {
+    const { currencies } = await getCurrencies();
+    const M = {};
+    (currencies || []).forEach((c) => {
+      if (c?.moeda && Number(c.cambio) > 0) M[String(c.moeda).toUpperCase()] = { cambio: Number(c.cambio), data: c.data || null };
+    });
+    M.AOA = { cambio: 1, data: null };
+    return M;
+  } catch {
+    return { AOA: { cambio: 1, data: null } };
+  }
+}
 rhRoutes.get(
   "/listas",
   requirePermission("rh", "view"),
   asyncHandler(async (_req, res) => {
-    const { lists } = await getBudgetLists();
-    res.json({ lists: { departamentos: lists?.departamentos || [], vinculos: lists?.vinculos || [], funcoes: lists?.funcoes || [] } });
+    const [{ lists }, cam] = await Promise.all([getBudgetLists(), cambios()]);
+    res.json({ lists: { departamentos: lists?.departamentos || [], vinculos: lists?.vinculos || [], funcoes: lists?.funcoes || [] }, cambios: cam });
   })
 );
 
@@ -305,6 +438,7 @@ const seguroOut = (s, hoje) => {
     pagamento: s.paymentMode,
     pedido: s.purchaseOrderRef,
     notas: s.notes,
+    documentos: Array.isArray(s.attachments) ? s.attachments : [],
     estado,
     tom,
   };
@@ -396,4 +530,86 @@ rhRoutes.delete(
   })
 );
 
-module.exports = { rhRoutes, __test: { ePedidoRh, tipoDe, mesDe } };
+/**
+ * PATCH /rh/pedidos/:id/linhas/:i/mes — R4: alocar um adiantamento a um mês de salário
+ * (protótipo `data-salmes`). Só em pedidos de adiantamento; grava o mês na linha e fica
+ * no histórico do pedido.
+ */
+rhRoutes.patch(
+  "/pedidos/:id/linhas/:i/mes",
+  requirePermission("rh", "ver_salarios"),
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const mes = String(req.body?.mes || "");
+    if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ error: "MES", errors: ["Mês inválido."] });
+    const o = await prisma.purchaseOrder.findUnique({ where: { id: String(req.params.id) }, select: { id: true, status: true, requestType: true, typeData: true } });
+    if (!o || o.requestType !== "PESSOAL") return res.status(404).json({ error: "NOT_FOUND" });
+    if (!norm(o.typeData?.sub).includes("adiant")) return res.status(400).json({ error: "NAO_E_ADIANTAMENTO", errors: ["Só os adiantamentos se alocam a um mês de salário."] });
+    const i = Number(req.params.i);
+    const linhas = Array.isArray(o.typeData?.linhas) ? o.typeData.linhas.map((l) => ({ ...l })) : [];
+    if (!Number.isInteger(i) || !linhas[i]) return res.status(404).json({ error: "LINHA" });
+    linhas[i].mes = mes;
+    await prisma.purchaseOrder.update({
+      where: { id: o.id },
+      data: {
+        typeData: { ...o.typeData, linhas },
+        history: {
+          create: {
+            action: "ADIANTAMENTO_ALOCADO",
+            fromStatus: o.status,
+            toStatus: o.status,
+            userId: req.user?.sub || null,
+            userName: req.user?.name || null,
+            notes: `Adiantamento de ${linhas[i].nome || ""} alocado ao salário de ${mes}`,
+          },
+        },
+      },
+    });
+    res.json({ ok: true, mes });
+  })
+);
+
+// ─── R5: documentos da apólice (protótipo «Documentos — Apólice, fatura, comprovativo») ───
+const multer = require("multer");
+const pathMod = require("path");
+const { uploadToSupabase, deleteStoredFile } = require("../utils/storage");
+const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+const DOC_MIME = new Set(["application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const nomeSeguro = (n) => pathMod.basename(String(n || "documento")).replace(/[^\w.\-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "documento";
+
+rhRoutes.post(
+  "/seguros/:id/documentos",
+  requirePermission("rh", "edit"),
+  docUpload.single("file"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "NO_FILE_UPLOADED", errors: ["Escolha o ficheiro."] });
+    const mime = String(req.file.mimetype || "").toLowerCase();
+    if (mime && !DOC_MIME.has(mime)) return res.status(415).json({ error: "UNSUPPORTED_FILE_TYPE", errors: ["PDF, JPG, PNG ou WEBP."] });
+    const s = await prisma.personnelInsurance.findUnique({ where: { id: String(req.params.id) }, select: { id: true, attachments: true } });
+    if (!s) return res.status(404).json({ error: "NOT_FOUND" });
+    const ext = pathMod.extname(req.file.originalname || "").toLowerCase() || ".pdf";
+    const url = await uploadToSupabase(`rh/seguros/${s.id}/${Date.now()}-${nomeSeguro(req.file.originalname)}`, req.file.buffer, req.file.mimetype || (ext === ".pdf" ? "application/pdf" : undefined));
+    const doc = { nome: req.file.originalname || "documento", url, tipo: String(req.body?.tipo || "Documento").slice(0, 40), em: new Date().toISOString(), por: req.user?.name || null };
+    const attachments = [...(Array.isArray(s.attachments) ? s.attachments : []), doc];
+    await prisma.personnelInsurance.update({ where: { id: s.id }, data: { attachments } });
+    res.status(201).json({ attachments });
+  })
+);
+
+rhRoutes.delete(
+  "/seguros/:id/documentos",
+  requirePermission("rh", "edit"),
+  asyncHandler(async (req, res) => {
+    const url = String(req.query.url || "");
+    const s = await prisma.personnelInsurance.findUnique({ where: { id: String(req.params.id) }, select: { id: true, attachments: true } });
+    if (!s) return res.status(404).json({ error: "NOT_FOUND" });
+    const L = Array.isArray(s.attachments) ? s.attachments : [];
+    if (!L.some((a) => a?.url === url)) return res.status(404).json({ error: "DOC_NOT_FOUND" });
+    const attachments = L.filter((a) => a?.url !== url);
+    await prisma.personnelInsurance.update({ where: { id: s.id }, data: { attachments } });
+    await deleteStoredFile(url).catch(() => null);
+    res.json({ attachments });
+  })
+);
+
+module.exports = { rhRoutes, __test: { ePedidoRh, tipoDe, mesDe, situacaoDe } };
