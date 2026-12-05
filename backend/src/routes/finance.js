@@ -35,7 +35,9 @@ const { buildClientAccounts, clientStatement } = require("../services/finance/cl
 const FLX = require("../services/finance/flows");
 const IVAE = require("../services/finance/ivaEmpresa");
 const CPM = require("../services/finance/comprovativosMovimento");
+const { Prisma } = require("@prisma/client");
 const IVR = require("../services/finance/ivaRegisto");
+const DEV = require("../services/finance/devolucoes");
 const TES = require("../services/finance/treasury");
 const { treasurySummary } = TES;
 const PLAN = require("../services/finance/paymentPlan");
@@ -896,6 +898,88 @@ financeRoutes.delete(
       await HC.registar(tx, mov.id, { a: "Comprovativo retirado", t: lista.find((a) => a.url === url)?.nome || "", por: HC.quem(req) });
     });
     return res.json({ attachments: fica });
+  })
+);
+
+/**
+ * v734: devolução (entrada) ligada a uma ou várias saídas. GET dá as saídas candidatas
+ * (até 180 dias antes, com o que ainda falta devolver); POST grava; DELETE desfaz.
+ */
+const MOV_DEV = { id: true, direction: true, movementType: true, amount: true, movementDate: true, description: true, cardId: true, refundLink: true, card: { select: { id: true, label: true, bank: true, lastDigits: true } } };
+async function entradasComDevolucao() {
+  return prisma.bankMovement.findMany({ where: { direction: "ENTRADA", NOT: { refundLink: { equals: Prisma.DbNull } } }, select: { id: true, refundLink: true } });
+}
+
+financeRoutes.get(
+  "/bank-movements/:id/devolucao",
+  view,
+  asyncHandler(async (req, res) => {
+    const e = await prisma.bankMovement.findUnique({ where: { id: req.params.id }, select: MOV_DEV });
+    if (!e || e.direction !== "ENTRADA") return res.status(404).json({ error: "MOVEMENT_NOT_FOUND", message: "A devolução é uma entrada." });
+    const desde = new Date(new Date(e.movementDate).getTime() - 180 * 86400000);
+    const [saidas, outras] = await Promise.all([
+      prisma.bankMovement.findMany({
+        where: { direction: "SAIDA", movementType: { not: "TRANSFERENCIA_INTERNA" }, movementDate: { gte: desde, lte: e.movementDate } },
+        select: MOV_DEV,
+        orderBy: { movementDate: "desc" },
+        take: 3000,
+      }),
+      entradasComDevolucao(),
+    ]);
+    const ligadas = new Set((e.refundLink?.saidas || []).map((x) => x.id));
+    const v = Math.abs(toNumber(e.amount));
+    const candidatas = saidas
+      .map((s) => ({ ...s, amount: toNumber(s.amount), resto: Math.max(0, round2(Math.abs(toNumber(s.amount)) - DEV.jaDevolvido(s.id, outras, e.id))) }))
+      .filter((s) => s.resto > 0.005 || ligadas.has(s.id))
+      .map((s) => ({ ...s, mesmaConta: s.cardId === e.cardId, mesmoValor: Math.abs(s.resto - v) <= 0.5, ligada: ligadas.has(s.id) }))
+      .sort((a, b) => Number(b.ligada) - Number(a.ligada) || Number(b.mesmoValor) - Number(a.mesmoValor) || Number(b.mesmaConta) - Number(a.mesmaConta) || String(b.movementDate).localeCompare(String(a.movementDate)))
+      .slice(0, 400);
+    return res.json({ entrada: { ...e, amount: toNumber(e.amount) }, link: e.refundLink || null, candidatas });
+  })
+);
+
+financeRoutes.post(
+  "/bank-movements/:id/devolucao",
+  edit,
+  asyncHandler(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.saidas) ? req.body.saidas : []).map(String))].slice(0, 50);
+    const [e, saidas, outras] = await Promise.all([
+      prisma.bankMovement.findUnique({ where: { id: req.params.id }, select: MOV_DEV }),
+      prisma.bankMovement.findMany({ where: { id: { in: ids } }, select: MOV_DEV }),
+      entradasComDevolucao(),
+    ]);
+    if (!e) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
+    let link;
+    try {
+      link = DEV.ligacao(e, saidas, outras, { nota: req.body?.nota, por: req.user?.name || req.user?.email || "" });
+    } catch (er) {
+      return res.status(er.status || 400).json({ error: "VALIDACAO", message: er.message });
+    }
+    await prisma.$transaction(async (tx) => {
+      // uma entrada por classificar passa a Reembolso (devolução)
+      await tx.bankMovement.update({ where: { id: e.id }, data: { refundLink: link, ...(e.movementType === "OUTRO" ? { movementType: "REEMBOLSO", typeAuto: false } : {}) } });
+      await HC.registar(tx, e.id, {
+        a: e.refundLink ? "Conciliação alterada" : "Conciliado",
+        t: `Devolução de ${link.saidas.length} saída(s)${link.excesso ? ` · ${link.excesso} a mais: ${link.nota}` : ""}`,
+        v: toNumber(e.amount),
+        por: HC.quem(req),
+      });
+    });
+    return res.json({ link });
+  })
+);
+
+financeRoutes.delete(
+  "/bank-movements/:id/devolucao",
+  edit,
+  asyncHandler(async (req, res) => {
+    const e = await prisma.bankMovement.findUnique({ where: { id: req.params.id }, select: { id: true, refundLink: true } });
+    if (!e?.refundLink) return res.status(404).json({ error: "NOT_LINKED", message: "Esta entrada não está ligada a saídas." });
+    await prisma.$transaction(async (tx) => {
+      await tx.bankMovement.update({ where: { id: e.id }, data: { refundLink: Prisma.DbNull } });
+      await HC.registar(tx, e.id, { a: "Desconciliado", t: `Devolução de ${(e.refundLink.saidas || []).length} saída(s)`, por: HC.quem(req) });
+    });
+    return res.json({ ok: true });
   })
 );
 

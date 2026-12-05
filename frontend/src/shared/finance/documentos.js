@@ -66,6 +66,7 @@ export function movConciliado(m) {
   if (!isIncoming(m) && m.reparticao?.partial) return false;
   if (!isIncoming(m) && m.purchaseOrderId) return true;
   if (isIncoming(m)) {
+    if (m.refundLink) return true; // v734: devolução ligada às saídas
     if (m.movementType === "OUTRO") return false;
     if (m.movementType === "RECEBIMENTO_CLIENTE") return isReceiptLinked(m);
     return true;

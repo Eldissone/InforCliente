@@ -35,6 +35,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     q: "",
     todos: false,
     itens: null,
+    emp: [], // v738: empréstimos já criados e ainda por conciliar
     disp: dispInicial,
     pick: null,
     multi: [], // extra candidate objects selected
@@ -257,6 +258,22 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     </section>`;
   };
 
+  // Protótipo v738: primeiro os empréstimos já criados e por conciliar (pagos sem banco ou por pagar),
+  // para não criar outro igual. Só aparece quando algum bate com o valor ou o nome está na descrição.
+  const empRelevantes = () => st.emp.filter((x) => x.igual || x.nomeNoBanco);
+  const caixaEmprestimos = () => {
+    const L = empRelevantes();
+    if (!L.length) return "";
+    return `<section class="cs-box" style="border-color:#1f5fd1;background:#f4f8ff"><h4>Empréstimos Já Criados por Conciliar (${L.length})</h4>
+      <p class="t3-small" style="margin:0 0 6px">Para não duplicar: se esta saída pertence a um destes empréstimos, escolha-o — fica só ligado ao banco
+        (se já foi pago no Centro de Pagamentos, o pagamento não se repete). Só registe um novo se não for nenhum destes.</p>
+      <div class="fx2-tw"><table class="fx2-t cs-t"><thead><tr><th>Pedido</th><th>Beneficiário</th><th class="r">Valor</th><th class="r">Pago sem banco</th><th class="r">Por pagar</th><th></th></tr></thead><tbody>${L.map(
+        (o) => `<tr class="${o.igual ? "cs-prox" : ""}"><td><b>${esc(o.number)}</b>${o.igual ? ' <span class="fcal-pill fcal-pill--good">mesmo valor</span>' : ""}</td><td>${esc(o.terceiro || "—")}</td>
+          <td class="r">${fmt(o.total)}</td><td class="r">${o.regTotal > 0.005 ? fmt(o.regTotal) : "—"}</td><td class="r">${o.faltaPagar > 0.005 ? fmt(o.faltaPagar) : "—"}</td>
+          <td><button type="button" class="finance-btn finance-btn--sm" data-csemp="${esc(o.id)}">Selecionar</button></td></tr>`
+      ).join("")}</tbody></table></div></section>`;
+  };
+
   const desenhar = () => {
     if (!corpo) return;
     const parcBanner = contParc
@@ -268,13 +285,13 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     corpo.innerHTML = `
       ${parcBanner}
       <section class="cs-box cs-novo"><b>Ainda não está no Centro de Pagamentos?</b>
-        <a class="finance-btn finance-btn--primary" href="/Financeiro/novoPedido?movimento=${encodeURIComponent(m.id)}&returnTo=${encodeURIComponent(returnTo)}">＋ Registar o Pagamento e Conciliar</a>
+        <a class="finance-btn finance-btn--primary" data-csnovo href="/Financeiro/novoPedido?movimento=${encodeURIComponent(m.id)}&returnTo=${encodeURIComponent(returnTo)}">＋ Registar o Pagamento e Conciliar</a>
         <span class="fx2-mut t3-small">regista o pedido já pago e conciliado; só o comprovativo é obrigatório</span>
         ${contParc ? "" : `<button type="button" class="finance-btn" data-csdsc title="A saída foi uma despesa sem documento fiscal: regista a despesa sem comprovante e cria o pedido já pago e conciliado">${'<span class="material-symbols-outlined fx-ic" aria-hidden="true">receipt</span>'} Despesa sem Comprovante e Conciliar</button>`}</section>
       ${
         st.pick
           ? confirmar()
-          : `${caixaJaRegistado()}<section class="cs-box"><h4>Escolha o Pedido do Centro de Pagamentos</h4>
+          : `${caixaEmprestimos()}${caixaJaRegistado()}<section class="cs-box"><h4>Escolha o Pedido do Centro de Pagamentos</h4>
         <div class="t3-acts"><input type="search" class="finance-input cs-q" data-csq placeholder="Procurar por n.º, fornecedor, produto, data, valor…" value="${esc(st.q)}">
           <span class="t3-small">${st.todos ? "Todos os tipos de pedido" : "Só pedidos <b>PF — Pagamento a Fornecedor</b> por conciliar"} · <button type="button" class="t3-lnk cs-lnk" data-cstodos>${st.todos ? "só PF" : "mostrar todos os tipos"}</button></span></div>
         ${tabela()}
@@ -295,6 +312,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     try {
       const r = await apiRequest(`/purchase-orders/bank-candidates?movementId=${encodeURIComponent(m.id)}&q=${encodeURIComponent(st.q)}${st.todos ? "&todos=1" : ""}`);
       st.itens = r.items || [];
+      st.emp = r.emprestimos || [];
       if (typeof r.movementRemaining === "number" && r.movementRemaining > 0.005) {
         st.disp = r2(r.movementRemaining);
       }
@@ -418,6 +436,23 @@ Se a saída pertence a um deles, escolha-o na lista. Criar mesmo assim uma despe
       corpo.addEventListener("click", (e) => {
         const t = e.target;
         if (t.closest("[data-csdsc]")) return despesaEConciliar();
+        const ep = t.closest("[data-csemp]");
+        if (ep) {
+          st.pick = st.emp.find((x) => x.id === ep.dataset.csemp) || null;
+          st.multi = [];
+          st.aloc = {};
+          st.alOn = contParc;
+          st.registar = Boolean(st.pick) && st.pick.estado !== "Pago" && !(st.pick.regTotal > 0.005);
+          return desenhar();
+        }
+        const nv = t.closest("[data-csnovo]");
+        if (nv) {
+          const g = st.emp.filter((x) => x.igual);
+          if (g.length && !window.confirm(`Já existe ${g.map((x) => `${x.number} (${x.terceiro || ""})`).join(", ")} com ${fmt(st.disp)} por conciliar. Registar mesmo assim um pedido NOVO?`)) {
+            e.preventDefault();
+            return;
+          }
+        }
         const pk = t.closest("[data-cspick]");
         if (pk) {
           st.pick = st.itens[Number(pk.dataset.cspick)];

@@ -45,6 +45,7 @@ import { abrirRegras, abrirTipos, aplicarRegras } from "./extratoRegras.js";
 import { abrirConciliarSaida } from "./conciliarSaida.js";
 import { abrirConciliado } from "./conciliadoDetalhe.js";
 import { cpBotao, abrirComprovativos } from "./comprovativosMovimento.js";
+import { devolucaoCelula, devolvidaPor, abrirDevolucao } from "./devolucaoSaidas.js";
 /** Ícone da fonte Material Symbols (em vez de símbolos de texto). */
 const ic = (n, t = "") => `<span class="material-symbols-outlined fx-ic" aria-hidden="true"${t ? ` title="${t}"` : ""}>${n}</span>`;
 
@@ -130,6 +131,7 @@ export function conciliado(m) {
   if (!isIncoming(m) && m.reparticao?.partial) return false;
   if (!isIncoming(m) && m.purchaseOrderId) return true; // pago por um pedido do Centro de Pagamentos
   if (isIncoming(m)) {
+    if (m.refundLink) return true; // v734: devolução ligada às saídas
     if (m.movementType === "OUTRO") return false;
     if (m.movementType === "RECEBIMENTO_CLIENTE") return isReceiptLinked(m);
     return true;
@@ -351,7 +353,10 @@ function desenhar() {
             <td class="t2-desc" title="${esc(m.statement?.name || "")}">${esc(m.description || "")}</td>
             <td class="r t3-nowrap${v < 0 ? " fcal-out" : ""}"><b>${fmt(v)}</b></td>
             <td>${ed ? `<input class="finance-input t2-in t2-nota" data-mvnota="${esc(m.id)}" value="${esc(m.notes || "")}" placeholder="nota interna">` : esc(m.notes || "")}</td>
-            <td><div style="display:flex;align-items:center;gap:4px">${concCell(m, ed)}${cpBotao(m, ed)}</div></td>
+            <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${concCell(m, ed)}${devolucaoCelula(m, ed)}${(() => {
+              const dv = isIncoming(m) ? null : devolvidaPor(m, S.itens);
+              return dv ? `<span class="t3-small" style="color:#1f5fd1" title="Devolvida por ${esc(dv.entradas.map((e) => `${fmtData(e.movementDate)} ${fmt(e.amount)}`).join(", "))}">↩ devolvida ${fmt(dv.valor)}</span>` : "";
+            })()}${cpBotao(m, ed)}</div></td>
             <td class="t2-cc">${ccCell(m, ed)}</td></tr>`;
         }).join("")}</tbody></table></div>
         ${
@@ -555,6 +560,8 @@ export async function render() {
         returnTo: location.pathname + location.search,
       });
     }
+    const dvb = t.closest("[data-t2dev]");
+    if (dvb) return abrirDevolucao(S.itens.find((m) => m.id === dvb.dataset.t2dev), { ed: can("financeiro", "edit"), onSaved: carregar });
     const cp = t.closest("[data-t2cp]");
     if (cp) return abrirComprovativos(S.itens.find((m) => m.id === cp.dataset.t2cp), { ed: can("financeiro", "edit"), onChange: () => desenhar() });
     const hb = t.closest("[data-t2hist]");

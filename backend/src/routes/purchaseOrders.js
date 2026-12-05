@@ -391,8 +391,7 @@ purchaseRouter.get(
       return n.length >= 5 && /\d/.test(n) && movTexto.includes(n);
     };
 
-    const items = orders
-      .map((o) => {
+    const candidato = (o) => {
         const total = PT.orderTotals(o).total;
         const ja = conc.get(o.id)?.valor || 0;
         const pago = PT.paidAmount(o);
@@ -439,7 +438,9 @@ purchaseRouter.get(
           naDescricao: numNoBanco(o.number),
           dias: o.dueDate ? Math.abs(new Date(o.dueDate) - new Date(mov.movementDate)) / 86400000 : 999,
         };
-      })
+      };
+    const items = orders
+      .map(candidato)
       .filter((o) => {
         if (!q) return o.falta > 0.5;
         if (qParsed) {
@@ -454,7 +455,27 @@ purchaseRouter.get(
       })
       .sort((a, b) => Number(b.naDescricao) - Number(a.naDescricao) || Number(b.proximo) - Number(a.proximo) || a.dias - b.dias)
       .slice(0, 40);
-    return res.json({ items, movementRemaining: valor });
+    // v738: empréstimos já criados e ainda por conciliar (pagos sem banco ou por pagar) — primeiro, para não duplicar
+    const soAlnumDesc = String(mov.description || "").toLowerCase();
+    const empRows = await prisma.purchaseOrder.findMany({
+        where: { deletedAt: null, requestType: "EMPRESTIMO", status: { in: [...ESTADOS_CONCILIAVEIS, ...AD.POR_APROVAR] } },
+        include: { items: true, paymentPlan: { include: { installments: true } }, supplier: { select: { name: true } }, requisition: { include: { attachments: { select: { id: true, fileName: true } } } } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      });
+    const concE = await conciliadoDoPedido(empRows.filter((o) => !conc.has(o.id)).map((o) => o.id));
+    concE.forEach((v, k) => conc.set(k, v));
+    const emprestimos = empRows
+      .map((o) => ({ ...candidato(o), terceiro: o.typeData?.por || o.typeData?.benefNome || o.supplierName || o.supplier?.name || null }))
+      .filter((x) => x.falta > 0.5);
+    const benefDe = (x) => String(x.terceiro || "").toLowerCase();
+    emprestimos.forEach((x) => {
+      x.terceiro = x.terceiro || "—";
+      x.igual = Math.abs(x.falta - valor) <= 0.5 || Math.abs(x.regTotal - valor) <= 0.5 || Math.abs(x.faltaPagar - valor) <= 0.5;
+      x.nomeNoBanco = benefDe(x).split(/[\s,.-]+/).filter((w) => w.length >= 3).some((w) => soAlnumDesc.includes(w));
+    });
+    emprestimos.sort((p, q2) => Number(q2.igual) * 10 + Number(q2.nomeNoBanco) * 3 - (Number(p.igual) * 10 + Number(p.nomeNoBanco) * 3));
+    return res.json({ items, movementRemaining: valor, emprestimos: emprestimos.slice(0, 20) });
   })
 );
 

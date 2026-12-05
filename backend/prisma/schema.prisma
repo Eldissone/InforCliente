@@ -2537,6 +2537,9 @@ model BankMovement {
   /// Protótipo v732/v750/v752: comprovativos deste movimento (cada saída / entrada com o seu)
   /// — [{ url, nome, tipo: "Comprovativo de Pagamento" | "Comprovativo de Recebimento", tam, por, em, pedidoId? }]
   attachments       Json              @default("[]")
+  /// Protótipo v734: numa entrada de devolução, as saídas que ela devolve —
+  /// { saidas: [{ id, valor }], excesso, nota, por, em } (a saída lê-se ao contrário: quem a devolveu)
+  refundLink        Json?
 
   statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
   card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)
