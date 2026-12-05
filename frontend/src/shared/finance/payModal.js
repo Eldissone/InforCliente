@@ -112,7 +112,7 @@ export function openPayModal(item, { onSaved, cards = [] } = {}) {
           <label class="finance-label" for="pay_card">Conta de saída</label>
           <select id="pay_card" class="finance-select">
             <option value="">— escolher conta —</option>
-            ${cards.map((c) => `<option value="${esc(c.id)}" data-label="${esc([c.bank, c.label].filter(Boolean).join(" "))}"${c.id === defaultCardId ? " selected" : ""}>${esc([c.bank, c.label, c.lastDigits ? `•${c.lastDigits}` : ""].filter(Boolean).join(" "))}</option>`).join("")}
+            ${cards.map((c) => `<option value="${esc(c.id)}" data-tipo="${esc(c.type || "")}" data-label="${esc([c.bank, c.label].filter(Boolean).join(" "))}"${c.id === defaultCardId ? " selected" : ""}>${esc([c.bank, c.label, c.lastDigits ? `•${c.lastDigits}` : ""].filter(Boolean).join(" "))}</option>`).join("")}
           </select>
         </div>
         <div class="finance-field">
@@ -122,14 +122,27 @@ export function openPayModal(item, { onSaved, cards = [] } = {}) {
               : ""
         }
         ${needsProof || isExtra || isOrder ? fileField("pay_proof", "Comprovativo", { required: needsProof }) : ""}
+        ${isOrder ? `<p class="pay-note" id="pay_ccNote" style="display:none;grid-column:1/-1"><span class="material-symbols-outlined">credit_card</span><span>Cartão de crédito: o comprovativo é o extrato do cartão (não é preciso anexar).${item.temFatura || item.semFaturaOk ? "" : " <b>Anexe a fatura</b> — sem fatura (só proforma ou nenhum documento) o pagamento com cartão de crédito não se regista."}</span></p>` : ""}
         ${isCost || isOrder ? fileField("pay_invoice", "Fatura final", { hint: "Opcional — pode anexar mais tarde." }) : ""}
       </div>`,
+    onRender: ({ panel }) => {
+      const sel = panel.querySelector("#pay_card");
+      const nota = panel.querySelector("#pay_ccNote");
+      const ver = () => nota && (nota.style.display = sel?.selectedOptions?.[0]?.dataset?.tipo === "CREDITO" ? "" : "none");
+      sel?.addEventListener("change", ver);
+      ver();
+    },
     primaryLabel: "Confirmar pagamento",
     onPrimary: async ({ btn, close, panel }) => {
       const amount = Number(panel.querySelector("#pay_amount").value);
       if (!amount || amount <= 0) return toast("Indique o valor pago.", { type: "error" });
       const proof = panel.querySelector("#pay_proof")?.files?.[0] || null;
       if (needsProof && !proof) return toast("Anexe o comprovativo do pagamento.", { type: "error" });
+      // Protótipo v720: com cartão de crédito exige-se a fatura (o comprovativo é o extrato do cartão)
+      const credito = isOrder && panel.querySelector("#pay_card")?.selectedOptions?.[0]?.dataset?.tipo === "CREDITO";
+      if (credito && !item.temFatura && !item.semFaturaOk && !panel.querySelector("#pay_invoice")?.files?.[0]) {
+        return toast("Pagamento com cartão de crédito: anexe a fatura (o documento do pedido é só proforma ou não há documento).", { type: "error" });
+      }
       if (amount > due + 0.005 && !window.confirm(`O valor é superior ao que está por pagar (${money(due, cur)}). Continuar?`)) return;
 
       setButtonLoading(btn, true);

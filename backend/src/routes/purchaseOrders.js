@@ -2598,8 +2598,11 @@ purchaseRouter.patch(
     const reference = req.body?.reference !== undefined ? String(req.body.reference || "").trim() : null;
     if (!(amount > 0)) return res.status(400).json({ error: "INVALID_AMOUNT", message: "Indique um valor maior que zero." });
 
+    // a ligação ao banco («Já registado · Movimento bancário <id>») nunca se perde ao editar
+    const ligacao = (String(inst.notes || "").match(/(?:Já registado · )?Movimento bancário \S+/) || [])[0] || "";
     const notesParts = [cardLabel, reference].filter(Boolean);
-    const nextNotes = notesParts.length ? notesParts.join(" · ") : inst.notes;
+    const nextNotes = notesParts.length ? [...notesParts, ligacao].filter(Boolean).join(" · ") : inst.notes;
+    const movLigado = (ligacao.match(/Movimento bancário (\S+)/) || [])[1] || null;
 
     await prisma.purchasePaymentInstallment.update({
       where: { id: inst.id },
@@ -2616,7 +2619,39 @@ purchaseRouter.patch(
         const cr = await prisma.purchaseRequisition.create({ data: { purchaseOrderId: order.id } });
         reqId = cr.id;
       }
-      await savePurchaseDoc(order.id, reqId, req.file, "comprovativo", req.user);
+      const novo = await savePurchaseDoc(order.id, reqId, req.file, "comprovativo", req.user);
+      // v727: o comprovativo deste pagamento substitui-se no próprio pedido e passa para o banco
+      // (o movimento ligado) e para os outros pedidos pagos pela mesma transferência.
+      if (movLigado && novo?.url) {
+        const m = await prisma.bankMovement.findUnique({ where: { id: movLigado }, select: { id: true, attachments: true, purchaseOrderId: true } });
+        if (m) {
+          const antigos = CPM.anexosDe(m).filter((a) => a.pedidoId === order.id && a.url !== novo.url);
+          if (antigos.length) {
+            // os ficheiros antigos deste pagamento saem do pedido (o novo fica no lugar deles)
+            await prisma.purchaseAttachment.deleteMany({ where: { purchaseRequisitionId: reqId, url: { in: antigos.map((a) => a.url) } } });
+          }
+          const fica = CPM.anexosDe(m).filter((a) => !(a.pedidoId === order.id && a.url !== novo.url));
+          const lista = CPM.juntarAnexo(fica, { url: novo.url, nome: novo.fileName || "comprovativo", tipo: CPM.TIPO_PAG, tam: novo.size || null, por: req.user?.name || null, em: new Date().toISOString(), pedidoId: order.id });
+          await prisma.bankMovement.update({ where: { id: m.id }, data: { attachments: lista } });
+          await HC.registar(prisma, m.id, { a: "Comprovativo anexado", t: `Comprovativo substituído no pedido ${order.number}`, por: HC.quem(req) });
+          // os outros pedidos da mesma transferência (repartição) recebem o mesmo comprovativo
+          const rep = (await loadConcReparticoes())[m.id];
+          const outros = [...new Set([m.purchaseOrderId, ...Object.keys(rep?.aloc || {})].filter((id) => id && id !== order.id))];
+          for (const oid of outros) {
+            const o2 = await prisma.purchaseOrder.findUnique({ where: { id: oid }, select: { id: true, number: true, status: true, requisition: { select: { id: true } } } });
+            if (!o2) continue;
+            const r2 = o2.requisition?.id || (await prisma.purchaseRequisition.create({ data: { purchaseOrderId: o2.id } })).id;
+            // o comprovativo antigo da mesma transferência (mesmo ficheiro, carregado para cada pedido) sai também
+            const antigosAqui = await prisma.purchaseAttachment.findMany({ where: { purchaseRequisitionId: r2 }, select: { id: true, fileName: true, size: true } });
+            const velhos = antigosAqui.filter((x) => antigos.some((a) => a.nome === x.fileName && (!a.tam || a.tam === x.size)));
+            if (velhos.length) await prisma.purchaseAttachment.deleteMany({ where: { id: { in: velhos.map((x) => x.id) } } });
+            const ja = await prisma.purchaseAttachment.findFirst({ where: { purchaseRequisitionId: r2, url: novo.url } });
+            if (ja) continue;
+            await prisma.purchaseAttachment.create({ data: { purchaseRequisitionId: r2, fileName: novo.fileName, mimeType: novo.mimeType, size: novo.size, url: novo.url, uploadedById: req.user?.sub || null, uploadedByName: req.user?.name || null } });
+            await prisma.purchaseHistoryLog.create({ data: { purchaseOrderId: o2.id, action: "COMPROVATIVO_ANEXADO", fromStatus: o2.status, toStatus: o2.status, userId: req.user?.sub || null, userName: req.user?.name || null, notes: `Comprovativo da transferência substituído no pedido ${order.number}` } });
+          }
+        }
+      }
     }
 
     const refreshedPlan = await prisma.purchasePaymentPlan.findUnique({

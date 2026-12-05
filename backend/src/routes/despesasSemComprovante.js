@@ -353,13 +353,17 @@ router.post(
     const novas = lines.filter((l) => l.link === "novo" && !l.purchaseOrderItemId);
     if (!novas.length) return res.status(400).json({ error: "SEM_LINHAS", message: "Não há linhas sem pedido nesta despesa." });
     const total = D.totalDespesa(novas);
-    const pago = await podePagar(req);
+    // Protótipo v705: a despesa já foi paga pelo fundo de maneio — o pedido criado a partir dela fica
+    // logo pago, sem aprovação, seja quem for que o cria. Conciliar com o banco continua a pedir a
+    // permissão de registar pagamentos.
+    const podeConciliar = await podePagar(req);
+    const pago = true;
 
     // Vindo da conciliação: a saída do banco que pagou a despesa.
     const movementId = req.body?.movementId ? String(req.body.movementId) : null;
     let mov = null;
     if (movementId) {
-      if (!pago) return res.status(403).json({ error: "FORBIDDEN_BY_PERMISSION", message: "Conciliar pede permissão para registar pagamentos." });
+      if (!podeConciliar) return res.status(403).json({ error: "FORBIDDEN_BY_PERMISSION", message: "Conciliar pede permissão para registar pagamentos." });
       mov = await prisma.bankMovement.findUnique({ where: { id: movementId }, include: { card: { select: { id: true, bank: true, label: true, lastDigits: true } } } });
       if (!mov) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
       if (mov.direction !== "SAIDA") return res.status(400).json({ error: "SO_SAIDAS", message: "Só uma saída do banco paga uma despesa." });
@@ -373,7 +377,16 @@ router.post(
 
     const number = await generateOrderNumber();
     const dataPag = mov ? mov.effectiveDate || mov.movementDate : d.date;
-    const conta = mov?.card ? [mov.card.bank, mov.card.label].filter(Boolean).join(" ") + (mov.card.lastDigits ? ` •${mov.card.lastDigits}` : "") : null;
+    // sem movimento: o cartão de fundo de maneio entregue na obra (ou à pessoa) que fez a despesa
+    let fmCard = null;
+    if (!mov) {
+      const al = await prisma.cardAllocation.findMany({ where: { endDate: null }, include: { card: { select: { id: true, bank: true, label: true, lastDigits: true, active: true } } }, orderBy: { startDate: "desc" } });
+      const norm = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+      const a = al.find((x) => d.projectId && x.projectId === d.projectId && x.card?.active) || al.find((x) => d.responsible && norm(x.responsible) === norm(d.responsible) && x.card?.active);
+      fmCard = a?.card || null;
+    }
+    const cartao = mov?.card || fmCard;
+    const conta = cartao ? [cartao.bank, cartao.label].filter(Boolean).join(" ") + (cartao.lastDigits ? ` •${cartao.lastDigits}` : "") : null;
     const items = novas.map((l, i) =>
       PT.itemRowForDb({ name: String(l.description || "").toUpperCase(), quantity: Number(l.qty) || 1, unit: l.unit || "UN", unitPrice: Number(l.unitPrice) || 0, vatPercent: 0, withholdingPercent: 0, docException: "DSC", code: l.code || null, notes: l.obs || null }, i)
     );
@@ -425,7 +438,7 @@ router.post(
         await registarPagamentoPedido(tx, order, {
           paidAmount: total,
           now: new Date(dataPag),
-          cardId: mov?.cardId || null,
+          cardId: mov?.cardId || fmCard?.id || null,
           cardLabel: conta,
           reference: `DSC ${d.number}`,
           user: req.user,

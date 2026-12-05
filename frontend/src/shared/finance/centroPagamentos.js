@@ -191,6 +191,9 @@ function allRows() {
         sourceId: o.id,
         source: "PEDIDO_COMPRA",
         sourceLabel: "Requisição de pagamento",
+        // v720: pago com cartão de crédito pede a fatura (a não ser despesa sem comprovante / autofaturação)
+        temFatura: attsOf("fatura").length > 0,
+        semFaturaOk: Boolean(o.documents?.exceptions?.all),
         stage: "A_PAGAR",
         status: o.status,
         onHold: o.onHold,

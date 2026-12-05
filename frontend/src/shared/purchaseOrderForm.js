@@ -71,7 +71,67 @@ const ST = {
   movimento: null,
   /** Protótipo v749: criado com o comprovativo de pagamento — fica pago, sem aprovação nem cotação. */
   jaPago: false,
+  /** Protótipo v701: várias viaturas / equipamentos num pedido de Frota — { modo: "pct"|"val", L: [{ v, x }] } */
+  vt: null,
 };
+
+// ── v701: várias viaturas / equipamentos (repartir em % ou valor) ──
+function renderViaturas() {
+  const btn = $("rqVtMaisBtn");
+  const vi = $("ccPedidoViatura");
+  let w = $("rqVtWrap");
+  if (!ST.vt) {
+    w?.remove();
+    if (btn) btn.textContent = "+ Várias viaturas / equipamentos";
+    if (vi) vi.disabled = false;
+    return;
+  }
+  if (!w) {
+    w = document.createElement("div");
+    w.id = "rqVtWrap";
+    w.className = "rq-vt";
+    w.style.cssText = "grid-column:1/-1;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc";
+    $("cc_rowFrota")?.appendChild(w);
+    w.addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.dataset.vtv != null) ST.vt.L[+t.dataset.vtv].v = t.value;
+      if (t.dataset.vtx != null) ST.vt.L[+t.dataset.vtx].x = t.value;
+      resumoViaturas();
+    });
+    w.addEventListener("click", (e) => {
+      const t = e.target.closest("button");
+      if (!t) return;
+      if (t.dataset.vtadd != null) ST.vt.L.push({ v: "", x: "" });
+      if (t.dataset.vtdel != null) ST.vt.L.splice(+t.dataset.vtdel, 1);
+      if (t.dataset.vtmodo) ST.vt.modo = t.dataset.vtmodo;
+      renderViaturas();
+    });
+  }
+  if (btn) btn.textContent = "× Só uma viatura";
+  if (vi) vi.disabled = true;
+  const pct = ST.vt.modo === "pct";
+  w.innerHTML = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b class="rq-muted" style="font-size:12px">Repartir por viatura / equipamento</b>
+      <span style="margin-left:auto"></span>${[["pct", "Em %"], ["val", "Em valor"]].map(([k, l]) => `<button type="button" class="rq-btn${ST.vt.modo === k ? " rq-pri" : ""}" data-vtmodo="${k}" style="padding:2px 10px">${l}</button>`).join("")}</div>
+    ${ST.vt.L.map((r, i) => `<div style="display:grid;grid-template-columns:1fr 140px 28px;gap:6px;margin-bottom:4px"><input class="rq-in" data-vtv="${i}" value="${esc(r.v)}" placeholder="matrícula ou equipamento"><input class="rq-in rq-r" type="number" step="any" min="0" data-vtx="${i}" value="${esc(r.x)}" placeholder="${pct ? "%" : "valor"}"><button type="button" class="rq-btn" data-vtdel="${i}" title="Tirar"${ST.vt.L.length <= 2 ? " disabled" : ""}>×</button></div>`).join("")}
+    <div style="display:flex;justify-content:space-between;align-items:center"><button type="button" class="rq-lnk" data-vtadd>+ Viatura / equipamento</button><span class="rq-muted" id="rqVtRes" style="font-size:12px"></span></div>`;
+  resumoViaturas();
+}
+function resumoViaturas() {
+  const r = $("rqVtRes");
+  if (!r || !ST.vt) return;
+  const s = ST.vt.L.reduce((a, x) => a + N(x.x), 0);
+  const alvo = ST.vt.modo === "pct" ? 100 : totalAPagar();
+  const ok = Math.abs(s - alvo) <= (ST.vt.modo === "pct" ? 0.01 : 0.5);
+  r.innerHTML = `Total: <b style="color:${ok ? "#15803d" : "#b45309"}">${fmt(s)}${ST.vt.modo === "pct" ? " %" : ""}</b> de ${fmt(alvo)}${ST.vt.modo === "pct" ? " %" : ""}`;
+}
+function viaturasRepartidas() {
+  if (!ST.vt) return null;
+  const tot = totalAPagar();
+  return ST.vt.L.filter((r) => String(r.v || "").trim()).map((r) => {
+    const x = N(r.x);
+    return ST.vt.modo === "pct" ? { viatura: r.v.trim(), pct: x, valor: Math.round(tot * x) / 100 } : { viatura: r.v.trim(), valor: x, pct: tot > 0 ? Math.round((x / tot) * 10000) / 100 : 0 };
+  });
+}
 
 /** v749: o pedido é criado com o comprovativo de pagamento (sem cotação; não se pede a aprovação). */
 export function marcarJaPago(on) {
@@ -1012,7 +1072,11 @@ async function loadImpostoTipos() {
 }
 
 function collectTypeData(type) {
-  if (type === "FROTA") return { viatura: val("ccPedidoViatura"), natureza: val("rqFrotaNatureza") };
+  if (type === "FROTA") {
+    const vts = viaturasRepartidas();
+    if (vts) return { viatura: vts.map((v) => v.viatura).join(" + "), viaturas: vts, viaturasModo: ST.vt.modo, natureza: val("rqFrotaNatureza") };
+    return { viatura: val("ccPedidoViatura"), natureza: val("rqFrotaNatureza") };
+  }
   if (type === "IMPOSTOS") {
     const catId = Number($("ccImpTipo")?.selectedOptions[0]?.dataset.catId) || null;
     return {
@@ -1042,6 +1106,11 @@ function collectTypeData(type) {
 
 function missingTypeData(type, d) {
   if (type === "FROTA") {
+    if (d.viaturas) {
+      if (d.viaturas.length < 2) return "Indique pelo menos duas viaturas / equipamentos (ou volte a «só uma viatura»).";
+      if (d.viaturasModo === "pct" && Math.abs(d.viaturas.reduce((s, v) => s + v.pct, 0) - 100) > 0.01) return "A repartição pelas viaturas tem de somar 100 %.";
+      if (d.viaturasModo === "val" && Math.abs(d.viaturas.reduce((s, v) => s + v.valor, 0) - totalAPagar()) > 0.5) return "A repartição pelas viaturas tem de somar o total do pedido.";
+    }
     if (!d.viatura) return "Indique a viatura ou o equipamento.";
     if (!d.natureza) return "Escolha a natureza do custo da frota.";
   }
@@ -1071,7 +1140,9 @@ function fillTypeData(order) {
   };
   if (d.dataPedido) set("rqDataPedido", d.dataPedido);
   if (type === "FROTA") {
-    set("ccPedidoViatura", d.viatura || "");
+    set("ccPedidoViatura", Array.isArray(d.viaturas) && d.viaturas.length > 1 ? "" : d.viatura || "");
+    ST.vt = Array.isArray(d.viaturas) && d.viaturas.length > 1 ? { modo: d.viaturasModo === "val" ? "val" : "pct", L: d.viaturas.map((v) => ({ v: v.viatura, x: d.viaturasModo === "val" ? v.valor : v.pct })) } : null;
+    renderViaturas();
     const sel = $("rqFrotaNatureza");
     if (d.natureza && sel && ![...sel.options].some((o) => o.value === d.natureza)) sel.add(new Option(d.natureza, d.natureza));
     set("rqFrotaNatureza", d.natureza || "");
@@ -1449,6 +1520,8 @@ export function resetPedidoForm() {
   ST.dist = [{ cc: "", pct: 100, val: "" }];
   ST.distM = "pct";
   ST.parcelas = [];
+  ST.vt = null;
+  renderViaturas();
   ST.lockProject = false;
   setMais(false);
   modoCriarTerceiro(false);
@@ -1588,6 +1661,15 @@ export function initPurchaseOrderForm({ showToast, apiError } = {}) {
     }
   });
   $("rqMaisBtn")?.addEventListener("click", () => setMais(!ST.mais));
+  // v701: várias viaturas / equipamentos — também quando já há uma viatura escolhida
+  $("rqVtMaisBtn")?.addEventListener("click", () => {
+    if (ST.vt) ST.vt = null;
+    else {
+      const v = val("ccPedidoViatura");
+      ST.vt = { modo: "pct", L: [{ v, x: v ? 50 : "" }, { v: "", x: v ? 50 : "" }] };
+    }
+    renderViaturas();
+  });
   $("btnCCAddItem")?.addEventListener("click", () => addItemRow());
   $("ccItemsTable")?.addEventListener("input", refreshTotals);
   $("ccItemsTable")?.addEventListener("change", refreshTotals);
