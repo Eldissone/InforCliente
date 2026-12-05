@@ -4037,6 +4037,7 @@ financeRoutes.get(
         valor: taxOrderTotals(o).total,
         pago: (o.paymentPlan?.installments || []).filter((i) => i.status === "PAGO").reduce((s, i) => s + toNumber(i.amount), 0),
         devolvido: toNumber(td.devolvido),
+        devolucoes: Array.isArray(td.devolucoes) ? td.devolucoes : [],
         fim: td.fim || null,
         data: o.createdAt,
       };
@@ -4156,6 +4157,85 @@ financeRoutes.post(
     if (!o || o.requestType !== "EMPRESTIMO") return res.status(404).json({ error: "NOT_FOUND" });
     await prisma.purchaseOrder.update({ where: { id: o.id }, data: { typeData: { ...(o.typeData || {}), devolvido: b.devolvido } } });
     return res.json({ ok: true });
+  })
+);
+
+/**
+ * E2 › Encontro de Contas a partir de um empréstimo concedido (protótipo v6xx
+ * «⇄ Encontro de Contas»): a entidade que deve à MBT tem uma fatura de serviço por
+ * pagar — o pedido dessa fatura fica pago por compensação e o empréstimo devolvido
+ * nesse valor. Nada passa pelo banco.
+ */
+const PAGAVEIS = ["APROVADO", "EM_PAGAMENTO"];
+financeRoutes.get(
+  "/financings/granted/:orderId/offset-candidates",
+  view,
+  asyncHandler(async (req, res) => {
+    const loan = await prisma.purchaseOrder.findUnique({ where: { id: String(req.params.orderId) }, select: { id: true, requestType: true, typeData: true, supplierName: true } });
+    if (!loan || loan.requestType !== "EMPRESTIMO") return res.status(404).json({ error: "NOT_FOUND" });
+    const ent = String(loan.typeData?.por || loan.supplierName || "").trim().toLowerCase();
+    const q = String(req.query.q || "").trim();
+    const L = await prisma.purchaseOrder.findMany({
+      where: {
+        deletedAt: null,
+        id: { not: loan.id },
+        requestType: { not: "EMPRESTIMO" },
+        status: { in: PAGAVEIS },
+        ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { supplierName: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }] } : {}),
+      },
+      include: { items: true, paymentPlan: { include: { installments: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 80,
+    });
+    const items = L.map((o) => {
+      const total = PT.orderTotals(o).total;
+      const falta = round2(Math.max(0, total - PT.paidAmount(o)));
+      const nome = String(o.supplierName || o.typeData?.benefNome || "").trim();
+      return { id: o.id, number: o.number, terceiro: nome || "—", descricao: o.description || "", total, falta, mesmaEntidade: Boolean(ent && nome && nome.toLowerCase() === ent) };
+    })
+      .filter((x) => x.falta > 0.5)
+      .sort((a, b) => Number(b.mesmaEntidade) - Number(a.mesmaEntidade));
+    return res.json({ items });
+  })
+);
+
+financeRoutes.post(
+  "/financings/granted/:orderId/offset",
+  edit,
+  asyncHandler(async (req, res) => {
+    const b = z.object({ pedidoId: z.string().min(1), valor: z.number().positive(), data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), obs: z.string().max(300).optional().nullable() }).parse(req.body);
+    const [loan, pedido] = await Promise.all([
+      prisma.purchaseOrder.findUnique({ where: { id: String(req.params.orderId) }, include: { items: true, paymentPlan: { include: { installments: true } } } }),
+      prisma.purchaseOrder.findUnique({ where: { id: b.pedidoId }, include: { items: true, paymentPlan: { include: { installments: true } } } }),
+    ]);
+    if (!loan || loan.requestType !== "EMPRESTIMO") return res.status(404).json({ error: "NOT_FOUND" });
+    if (!pedido || pedido.deletedAt || pedido.requestType === "EMPRESTIMO" || !PAGAVEIS.includes(pedido.status)) {
+      return res.status(400).json({ error: "PEDIDO", message: "Escolha um pedido aprovado e por pagar." });
+    }
+    const td = loan.typeData || {};
+    const saldo = round2(PT.paidAmount(loan) - toNumber(td.devolvido));
+    const totalPed = PT.orderTotals(pedido).total;
+    const falta = round2(totalPed - PT.paidAmount(pedido));
+    const valor = round2(Math.min(b.valor, saldo, falta));
+    if (!(valor > 0.005)) return res.status(400).json({ error: "VALOR", message: `Nada a compensar: em dívida à MBT ${saldo.toFixed(2)}, falta pagar no pedido ${falta.toFixed(2)}.` });
+    const ref = `Encontro de contas com o empréstimo ${loan.number}`;
+    await prisma.$transaction(async (tx) => {
+      await registarPagamentoPedido(tx, pedido, {
+        paidAmount: valor,
+        now: new Date(`${b.data}T12:00:00Z`),
+        reference: ref,
+        user: req.user,
+        totalOrder: totalPed,
+        extra: { compensacao: true, emprestimo: loan.number },
+        historyNote: `Pago por encontro de contas com o empréstimo concedido ${loan.number} (${valor.toFixed(2)})${b.obs ? ` — ${b.obs}` : ""}`,
+      });
+      const devolucoes = [...(Array.isArray(td.devolucoes) ? td.devolucoes : []), { data: b.data, valor, tipo: "encontro", pedido: pedido.number, pedidoId: pedido.id, obs: b.obs || null, por: req.user?.name || req.user?.email || null, em: new Date().toISOString() }];
+      await tx.purchaseOrder.update({ where: { id: loan.id }, data: { typeData: { ...td, devolvido: round2(toNumber(td.devolvido) + valor), devolucoes } } });
+      await tx.purchaseHistoryLog.create({
+        data: { purchaseOrderId: loan.id, action: "ENCONTRO_CONTAS", userId: req.user?.sub || null, userName: req.user?.name || null, notes: `Devolvido ${valor.toFixed(2)} por encontro de contas com o pedido ${pedido.number}` },
+      });
+    });
+    return res.json({ ok: true, valor });
   })
 );
 

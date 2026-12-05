@@ -304,7 +304,7 @@ export async function render() {
   const acts = document.getElementById("financePageActions");
   if (acts && podeEditar()) {
     acts.innerHTML = `<button type="button" class="finance-btn finance-btn--primary" data-impnovo>${ic("add")} Novo Processo</button>`;
-    acts.querySelector("[data-impnovo]").onclick = () => S.L && abrirProcesso(null);
+    acts.querySelector("[data-impnovo]").onclick = () => (S.L ? abrirProcesso(null) : toast(S.erro || "Ainda a carregar — tente daqui a um instante.", { type: "error" }));
   }
   const el = root();
   el.addEventListener("click", (e) => {

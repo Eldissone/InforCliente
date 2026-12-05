@@ -119,7 +119,11 @@ function vistaE2() {
               const venc = c.fim && c.fim < hoje && emDiv > 0.5;
               return `<tr><td><b>${esc(c.numero)}</b></td><td>${esc(c.beneficiario)}</td><td class="r">${fmt(c.valor)}</td><td class="r">${fmt(c.pago)}</td><td class="r">${fmt(c.devolvido)}</td>
                 <td class="r"><b>${fmt(emDiv)}</b></td><td${venc ? ' class="f0-neg"' : ""}>${c.fim ? fmtData(c.fim) : "—"}${venc ? ' <span class="fcal-pill fcal-pill--bad">vencido</span>' : ""}</td>
-                <td>${podeEditar() ? `<button type="button" class="finance-btn finance-btn--sm" data-e2dev="${esc(c.id)}">Devolvido…</button>` : ""}</td></tr>`;
+                <td style="white-space:nowrap">${(c.devolucoes || []).length ? `<button type="button" class="finance-btn finance-btn--sm" data-e2hist="${esc(c.id)}">${ic("history")} Histórico</button> ` : ""}${
+                  podeEditar()
+                    ? `${emDiv > 0.5 ? `<button type="button" class="finance-btn finance-btn--sm" data-e2enc="${esc(c.id)}" title="Abater o empréstimo com uma fatura de serviço desta entidade">${ic("sync_alt")} Encontro de Contas</button> ` : ""}<button type="button" class="finance-btn finance-btn--sm" data-e2dev="${esc(c.id)}">Devolvido…</button>`
+                    : ""
+                }</td></tr>`;
             })
             .join("")}</tbody></table></div>`
         : vazio("Sem empréstimos concedidos. Criam-se como pedido de pagamento do tipo «Empréstimo» (+ Concedido).")
@@ -280,6 +284,111 @@ function formFin(x) {
   });
 }
 
+/** Histórico das devoluções de um empréstimo concedido (as feitas por encontro de contas). */
+function historicoEmprestimo(c) {
+  if (!c) return;
+  openModal({
+    title: `Histórico · ${esc(c.numero)} · ${esc(c.beneficiario)}`,
+    width: 720,
+    primaryLabel: null,
+    secondaryLabel: "Fechar",
+    contentHtml: `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Data</th><th>Como</th><th>Pedido</th><th class="r">Valor</th><th>Por</th></tr></thead><tbody>${(c.devolucoes || [])
+      .map((d) => `<tr><td>${fmtData(d.data)}</td><td>${d.tipo === "encontro" ? "Encontro de contas" : esc(d.tipo || "Devolução")}</td><td>${esc(d.pedido || "—")}</td><td class="r">${fmt(d.valor)}</td><td class="fx2-mut">${esc(d.por || "")}</td></tr>`)
+      .join("")}</tbody></table></div>
+      <p class="t3-small" style="margin:8px 0 0">Pago pela MBT ${fmt(c.pago)} · devolvido ${fmt(c.devolvido)} · <b>em dívida à MBT ${fmt(Math.max(0, c.pago - c.devolvido))}</b></p>`,
+  });
+}
+
+/** «⇄ Encontro de Contas»: abater o empréstimo com uma fatura de serviço por pagar da mesma entidade. */
+async function encontroEmprestimo(c) {
+  if (!c) return;
+  const saldo = Math.max(0, c.pago - c.devolvido);
+  const { abrirLateral } = await import("./janelaLateral.js");
+  const st = { q: "", L: null, pick: null, valor: saldo, data: new Date().toISOString().slice(0, 10), obs: "" };
+  let corpo = null;
+  const buscar = async () => {
+    try {
+      st.L = (await apiRequest(`/finance/financings/granted/${encodeURIComponent(c.id)}/offset-candidates?q=${encodeURIComponent(st.q)}`)).items || [];
+    } catch (e) {
+      st.L = [];
+      toast(e.message || "Não foi possível procurar os pedidos.", { type: "error" });
+    }
+    desenharE();
+  };
+  const desenharE = () => {
+    const p = st.pick;
+    const max = p ? Math.min(saldo, p.falta) : saldo;
+    corpo.innerHTML = `
+      <section class="dsr-sec"><div class="p4-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="p4-kpi"><span>Emprestado (pago)</span><b>${fmt(c.pago)}</b></div><div class="p4-kpi"><span>Já devolvido</span><b>${fmt(c.devolvido)}</b></div><div class="p4-kpi p4-kpi--bad"><span>Em dívida à MBT</span><b>${fmt(saldo)}</b></div></div></section>
+      <section class="dsr-sec"><h3 class="f0-h3">Pedido de pagamento do serviço (fatura da entidade)</h3>
+        <input type="search" class="finance-input" data-eeq placeholder="Procurar n.º do pedido, entidade, descrição…" value="${esc(st.q)}" style="margin-bottom:6px">
+        <div class="dsr-pklist" style="max-height:300px">${
+          st.L === null
+            ? '<p class="fx2-mut t3-small">A procurar…</p>'
+            : st.L.length
+              ? st.L.map((x) => `<button type="button" class="dsr-pk${p?.id === x.id ? " on" : ""}" data-eepick="${esc(x.id)}"><b>${esc(x.number)}</b> · ${esc(x.terceiro)}${x.mesmaEntidade ? ' <span class="fcal-pill fcal-pill--good">mesma entidade</span>' : ""} <span class="dsr-pkv">falta ${fmt(x.falta)}</span><span class="fx2-mut">${esc(x.descricao)}</span></button>`).join("")
+              : '<p class="fx2-mut t3-small">Nenhum pedido aprovado e por pagar encontrado.</p>'
+        }</div></section>
+      <section class="dsr-sec"><div class="dsr-g">
+        <label><span>Valor a compensar (máx. ${fmt(max)})</span><input class="finance-input" type="number" step="any" min="0" data-eek="valor" value="${esc(Math.min(st.valor || max, max))}"></label>
+        <label><span>Data</span><input class="finance-input" type="date" data-eek="data" value="${esc(st.data)}"></label>
+        <label class="dsr-w2"><span>Observações</span><input class="finance-input" data-eek="obs" value="${esc(st.obs)}"></label></div>
+        <p class="fx2-mut t3-small" style="margin:4px 0 0">O pedido fica pago por compensação (sem passar pelo banco) e o empréstimo devolvido nesse valor. Fica no histórico dos dois.</p></section>
+      <p class="dsr-err" data-eeerr></p>
+      <div class="dsr-foot"><button type="button" class="finance-btn" data-jlx>Cancelar</button><button type="button" class="finance-btn finance-btn--primary" data-eeok${p ? "" : " disabled"}>Registar Encontro de Contas</button></div>`;
+  };
+  abrirLateral({
+    kicker: "Encontro de contas",
+    titulo: `${c.numero} · ${c.beneficiario}`,
+    subtitulo: "Abater o empréstimo concedido com a fatura de serviço por pagar desta entidade.",
+    largura: "min(860px, 66vw)",
+    corpo: "<div data-eebody></div>",
+    onRender: ({ panel, close }) => {
+      corpo = panel.querySelector("[data-eebody]");
+      desenharE();
+      buscar();
+      let tq = null;
+      corpo.addEventListener("input", (e) => {
+        if (e.target.dataset.eeq === undefined) return;
+        st.q = e.target.value;
+        clearTimeout(tq);
+        tq = setTimeout(async () => {
+          await buscar();
+          const n = corpo.querySelector("[data-eeq]");
+          n?.focus();
+          n?.setSelectionRange(st.q.length, st.q.length);
+        }, 300);
+      });
+      corpo.addEventListener("change", (e) => {
+        const k = e.target.dataset.eek;
+        if (k) st[k] = k === "valor" ? Number(e.target.value) : e.target.value;
+      });
+      corpo.addEventListener("click", async (e) => {
+        const pk = e.target.closest("[data-eepick]");
+        if (pk) {
+          st.pick = st.L.find((x) => x.id === pk.dataset.eepick);
+          st.valor = Math.min(saldo, st.pick?.falta || 0);
+          return desenharE();
+        }
+        const ok = e.target.closest("[data-eeok]");
+        if (!ok || !st.pick) return;
+        if (!window.confirm(`Registar o encontro de contas de ${fmt(st.valor)} entre o empréstimo ${c.numero} e o pedido ${st.pick.number}?`)) return;
+        ok.disabled = true;
+        try {
+          const r = await apiRequest(`/finance/financings/granted/${encodeURIComponent(c.id)}/offset`, { method: "POST", body: { pedidoId: st.pick.id, valor: Number(st.valor), data: st.data, obs: st.obs || null } });
+          toast(`Encontro de contas registado: ${fmt(r.valor)}.`, { type: "success" });
+          close();
+          await carregar();
+        } catch (er) {
+          corpo.querySelector("[data-eeerr]").textContent = er.data?.message || er.message || "Não foi possível registar.";
+          ok.disabled = false;
+        }
+      });
+    },
+  });
+}
+
 function devolvido(c) {
   openModal({
     title: `Devolvido · ${c.numero}`,
@@ -323,6 +432,10 @@ export async function render(meta) {
     }
     const ed = t.closest("[data-e1ed]");
     if (ed) return formFin(S.d.itens.find((x) => x.id === ed.dataset.e1ed));
+    const hs = t.closest("[data-e2hist]");
+    if (hs) return historicoEmprestimo(S.d.concedidos.find((c) => c.id === hs.dataset.e2hist));
+    const en = t.closest("[data-e2enc]");
+    if (en) return encontroEmprestimo(S.d.concedidos.find((c) => c.id === en.dataset.e2enc));
     const dv = t.closest("[data-e2dev]");
     if (dv) return devolvido(S.d.concedidos.find((c) => c.id === dv.dataset.e2dev));
     const ab = t.closest("[data-e1ab]");

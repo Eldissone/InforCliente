@@ -168,6 +168,10 @@ app.use("/finance/despesas-sc", require("./routes/despesasSemComprovante").despe
 app.use("/finance/imobilizado", require("./routes/imobilizado").imobilizadoRoutes);
 // I1 Importações
 app.use("/finance/importacoes", require("./routes/importacoes").importacoesRoutes);
+// D1 Gestão Documental (X-Soft) e D4 Arquivo de Documentos
+app.use("/finance/documentos", require("./routes/documentos").documentosRoutes);
+// AU1 Autorizações e AU2 Matriz de Aprovação
+app.use("/finance/autorizacoes", require("./routes/autorizacoes").autorizacoesRoutes);
 app.use("/finance", financeRoutes);
 // Área Compras e Stock (base de preços, compromissos, conta corrente de fornecedores, stock)
 app.use("/compras-stock", comprasStockRoutes);

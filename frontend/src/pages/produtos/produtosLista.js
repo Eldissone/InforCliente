@@ -42,7 +42,95 @@ const pct = (v) => (v == null || v === "" ? "—" : `${Number(v).toLocaleString(
 
 let allProducts = [];
 let cats = [];
-const state = { page: 1, pageSize: 25, search: "", kind: "", category: "", active: "1", sort: "name_asc" };
+const state = { page: 1, pageSize: 25, search: "", kind: "", category: "", active: "1", sort: "name_asc", modo: "", dups: null };
+
+// ─── RG1 (protótipo v675): Catálogo · Por Validar · Possíveis Duplicados ─────
+const icone = (n) => `<span class="material-symbols-outlined" style="font-size:16px;vertical-align:-3px" aria-hidden="true">${n}</span>`;
+const porValidar = () => allProducts.filter((p) => p.provisional && p.active !== false);
+
+function renderModos() {
+  const blk = document.querySelector(".pl-blk");
+  let host = el("productsModos");
+  if (!host && blk) {
+    host = document.createElement("div");
+    host.id = "productsModos";
+    blk.parentNode.insertBefore(host, blk);
+  }
+  if (!host) return;
+  const gere = can("materiais", "manage");
+  const n = porValidar().length;
+  const chip = (k, ic, l, v) => `<button type="button" class="pl-btn${state.modo === k ? " on" : ""}" data-modo="${k}">${icone(ic)} ${l} <b>${v}</b></button>`;
+  const barra = `<div class="pl-seg" style="margin:0 0 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      ${chip("", "inventory_2", "Catálogo", allProducts.filter((p) => p.active !== false).length)}
+      ${chip("prov", "pending", "Por Validar", n)}
+      ${chip("dup", "join", "Possíveis Duplicados", state.dups ? state.dups.length : "…")}
+      <span class="fx2-mut" style="margin-left:auto">${gere ? "Só as Compras validam produtos e resolvem duplicados." : "Os produtos novos criados nos pedidos ficam provisórios até as Compras validarem."}</span></div>`;
+  if (blk) blk.style.display = state.modo ? "none" : "";
+  document.querySelectorAll(".pl-pag, #productsPagingText").forEach((x) => (x.style.display = state.modo ? "none" : ""));
+  if (!state.modo) return (host.innerHTML = barra);
+  if (state.modo === "prov") {
+    const L = porValidar();
+    host.innerHTML = `${barra}<section class="fx2-blk pl-blk" style="display:block">${
+      L.length
+        ? `<table class="fx2-t pl-t"><thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Un.</th><th>Criado por</th><th>Em</th><th>Parecidos no catálogo</th><th></th></tr></thead><tbody>${L.map((p) => {
+            const parecidos = allProducts
+              .filter((x) => x.id !== p.id && x.active !== false && !x.provisional)
+              .map((x) => ({ x, s: parecenca(p.name, x.name) }))
+              .filter((z) => z.s >= 0.5)
+              .sort((a, b) => b.s - a.s)
+              .slice(0, 3);
+            return `<tr><td><b>${escapeHtml(p.sku || "")}</b> <span class="fcal-pill fcal-pill--warn">prov.</span></td><td style="white-space:normal">${escapeHtml(p.name)}</td><td class="fx2-mut">${p.kind === "SERVICO" ? "Serviço" : "Produto"}</td><td>${escapeHtml(unidade(p.unit))}</td>
+              <td>${escapeHtml(p.provisionalBy || "—")}</td><td>${escapeHtml(String(p.provisionalAt || p.createdAt || "").slice(0, 10).split("-").reverse().join("/"))}</td>
+              <td style="white-space:normal">${parecidos.map((z) => `<a class="t3-lnk" href="/registos/produtos?id=${encodeURIComponent(z.x.id)}">${escapeHtml(z.x.sku || "")} ${escapeHtml(z.x.name)}</a>`).join("<br>") || '<span class="fx2-mut">—</span>'}</td>
+              <td style="white-space:nowrap">${
+                gere
+                  ? `<button type="button" class="pl-btn" data-validar="${p.id}">${icone("check")} Validar</button> <button type="button" class="pl-btn" data-recusar="${p.id}" style="color:#b91c1c">${icone("close")} Recusar</button>`
+                  : ""
+              } <a class="pl-ico" href="/registos/produtos?id=${encodeURIComponent(p.id)}" title="Abrir a ficha"><span class="material-symbols-outlined">edit</span></a></td></tr>`;
+          }).join("")}</tbody></table>`
+        : '<div class="finance-empty">Não há produtos por validar.</div>'
+    }</section>`;
+    return;
+  }
+  const D = state.dups;
+  host.innerHTML = `${barra}<section class="fx2-blk pl-blk" style="display:block">${
+    !D
+      ? '<div class="finance-empty">A procurar…</div>'
+      : D.length
+        ? `<table class="fx2-t pl-t"><thead><tr><th>Produto A</th><th>Produto B</th><th class="c">Semelhança</th><th></th></tr></thead><tbody>${D.map(
+            (d) => `<tr><td><a class="t3-lnk" href="/registos/produtos?id=${encodeURIComponent(d.a.id)}"><b>${escapeHtml(d.a.sku || "")}</b></a> ${escapeHtml(d.a.name)}</td>
+              <td><a class="t3-lnk" href="/registos/produtos?id=${encodeURIComponent(d.b.id)}"><b>${escapeHtml(d.b.sku || "")}</b></a> ${escapeHtml(d.b.name)}</td>
+              <td class="c">${d.mesmoCodigo ? "mesmo código" : `${Math.round(d.s * 100)}%`}</td>
+              <td style="white-space:nowrap">${
+                gere
+                  ? `<button type="button" class="pl-btn" data-desativar="${d.b.id}" title="Fica só o produto A">${icone("block")} Desativar B</button> <button type="button" class="pl-btn" data-desativar="${d.a.id}" title="Fica só o produto B">${icone("block")} Desativar A</button> <button type="button" class="pl-btn" data-naodup="${d.a.id}|${d.b.id}">${icone("call_split")} Não são duplicados</button>`
+                  : ""
+              }</td></tr>`
+          ).join("")}</tbody></table>`
+        : '<div class="finance-empty">Não há possíveis duplicados.</div>'
+  }<p class="fx2-mut" style="margin:8px 0 0">Desativar não apaga: o produto deixa de aparecer nas escolhas, e o histórico (pedidos, stock) fica.</p></section>`;
+}
+
+/** Semelhança de dois nomes (palavras em comum, sem acentos) — a mesma regra do servidor. */
+function parecenca(a, b) {
+  const w = (s) => new Set(String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter((x) => x.length > 1));
+  const A = w(a);
+  const B = w(b);
+  if (!A.size || !B.size) return 0;
+  let c = 0;
+  for (const x of A) if (B.has(x)) c++;
+  return c / (A.size + B.size - c);
+}
+
+async function carregarDuplicados() {
+  try {
+    state.dups = (await apiRequest("/products/duplicados")).items || [];
+  } catch (e) {
+    state.dups = [];
+    toast(e?.message || "Não foi possível procurar duplicados.", { type: "error" });
+  }
+  renderModos();
+}
 
 function renderKinds() {
   const host = el("productsKinds");
@@ -75,7 +163,7 @@ function renderRow(item) {
   const iva = item.vatPercent == null || item.vatPercent === "" ? "" : Number(item.vatPercent) === 0 ? "Isento" : pct(item.vatPercent);
   return `
     <tr data-row="${item.id}" title="Clique para abrir a ficha completa"${item.active === false ? ` class="is-off"` : ""}>
-      <td style="white-space:nowrap"><b>${escapeHtml(item.sku || "—")}</b></td>
+      <td style="white-space:nowrap"><b>${escapeHtml(item.sku || "—")}</b>${item.provisional ? ' <span class="fcal-pill fcal-pill--warn" title="Por validar pelas Compras">prov.</span>' : ""}</td>
       <td style="white-space:normal">${escapeHtml(item.name)}${alias ? `<div class="fx2-mut">${escapeHtml(alias)}</div>` : ""}</td>
       <td class="fx2-mut">${serv ? "Serviço" : "Produto"}</td>
       <td>${escapeHtml(unidade(item.unit))}</td>
@@ -112,6 +200,7 @@ function getFilteredProducts() {
 }
 
 function renderTable() {
+  renderModos();
   renderKinds();
   const tbody = el("productsTbody");
   if (!tbody) return;
@@ -342,6 +431,49 @@ async function init() {
   wireLogout();
   wireUsersNav();
   bindEvents();
+  document.addEventListener("click", async (e) => {
+    const t = e.target;
+    let b;
+    if ((b = t.closest("[data-modo]"))) {
+      state.modo = b.dataset.modo;
+      if (state.modo === "dup" && !state.dups) carregarDuplicados();
+      return renderModos();
+    }
+    const acao = async (url, body, ok) => {
+      try {
+        await apiRequest(url, { method: "POST", body });
+        toast(ok, { type: "success" });
+        state.dups = null;
+        await loadProducts();
+        if (state.modo === "dup") carregarDuplicados();
+      } catch (er) {
+        toast(er?.message || "Não foi possível gravar.", { type: "error" });
+      }
+    };
+    if ((b = t.closest("[data-validar]"))) return acao(`/products/${b.dataset.validar}/validar`, {}, "Produto validado.");
+    if ((b = t.closest("[data-recusar]"))) {
+      const motivo = window.prompt("Recusar este produto? Fica inativo (os pedidos que o usam não mudam). Motivo:", "");
+      if (motivo == null) return;
+      return acao(`/products/${b.dataset.recusar}/recusar`, { motivo }, "Produto recusado.");
+    }
+    if ((b = t.closest("[data-naodup]"))) {
+      const [a, c] = b.dataset.naodup.split("|");
+      return acao("/products/duplicados/ignorar", { a, b: c }, "Marcados como produtos diferentes.");
+    }
+    if ((b = t.closest("[data-desativar]"))) {
+      const p = allProducts.find((x) => x.id === b.dataset.desativar);
+      if (!window.confirm(`Desativar «${p?.name || ""}»? Deixa de aparecer nas escolhas; o histórico fica.`)) return;
+      try {
+        await apiRequest(`/products/${b.dataset.desativar}`, { method: "PATCH", body: { active: false } });
+        toast("Produto desativado.", { type: "success" });
+        state.dups = null;
+        await loadProducts();
+        carregarDuplicados();
+      } catch (er) {
+        toast(er?.message || "Não foi possível desativar.", { type: "error" });
+      }
+    }
+  });
   await loadProducts();
 }
 

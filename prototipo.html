@@ -5386,7 +5386,7 @@ function prodNextCod(){const m=FX.prod.reduce((a,p)=>Math.max(a,parseInt(String(
 function prodFind(cod,desc){const c=String(cod||"").trim(),d=fxNorm(desc);return(c&&FX.prod.find(p=>p.codigo===c))||(d&&FX.prod.find(p=>fxNorm(p.desc)===d))||null}
 function prodPreco(p){try{prSub();const x=PRECOS.filter(z=>fxNorm(z.desc)===fxNorm(p.desc)).sort((a,b)=>(b.data||"")<(a.data||"")?-1:1)[0];return x||null}catch(e){return null}}
 V.cprod=()=>{fxSub();prodCatsLoad();try{cotReady()}catch(e){}const F=PRF,cats=prodCats(),q=fxNorm(F.q);
-  const L=FX.prod.filter(p=>(!F.t||(F.t==="S")===(p.tipo==="serv"))&&(!F.cat||p.cat===F.cat)&&(!F.sub||p.sub===F.sub)&&(F.so==="inativos"?p.ativo===false:p.ativo!==false)&&(!q||fxNorm([p.codigo,p.desc,p.descExtra,p.cat,p.sub,p.forn].join(" ")).includes(q))).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)));
+  const L=FX.prod.filter(p=>(!F.t||(F.t==="S")===(p.tipo==="serv"))&&(!F.cat||p.cat===F.cat)&&(!F.sub||p.sub===F.sub)&&(F.so==="inativos"?p.ativo===false:p.ativo!==false)&&(!q||(t=>q.split(/\s+/).filter(Boolean).every(w=>t.includes(w)))(fxNorm([p.codigo,p.desc,p.descExtra,p.cat,p.sub,p.forn,p.classe,p.marca,p.modelo].join(" "))))).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)));
   const usos=p=>FX.rp.reduce((s,r)=>s+((r.itens||[]).some(i=>i.prodId===p.id||(i.cod&&i.cod===p.codigo))?1:0),0);
   return head("RG1","Produtos e serviços","Registo único de produtos e serviços da MBT, usado em toda a aplicação (orçamentos, compras e pedidos de pagamento). A categoria e a subcategoria definem-se aqui, ao criar o produto.")+`
   <div class="fxflt"><span class="prseg">${(()=>{const at=FX.prod.filter(p=>F.so==="inativos"?p.ativo===false:p.ativo!==false);return[["","Todos","T",at.length],["P","Produtos","P",at.filter(p=>p.tipo!=="serv").length],["S","Serviços","S",at.filter(p=>p.tipo==="serv").length]].map(([k,l,kb,n])=>`<button type="button" class="btn${F.t===k?" pri":""}" data-fxo="prodtipo|${k}" title="Atalho de teclado: ${kb}">${l} (${n})</button>`).join("")})()}</span><input class="in w3" type="search" id="prodQ" placeholder="Procurar código, descrição, categoria…" value="${esc(F.q)}"><select class="in" data-prf="cat"><option value="">Todas as categorias</option>${cats.filter(c=>!F.t||c===F.cat||!fcatRows().some(x=>x.cat===c)||fcatTipo(c)===F.t).map(c=>`<option${F.cat===c?" selected":""}>${esc(c)}</option>`).join("")}</select>${F.cat?`<select class="in" data-prf="sub"><option value="">Todas as subcategorias</option>${prodSubs(F.cat).map(c=>`<option${F.sub===c?" selected":""}>${esc(c)}</option>`).join("")}</select>`:""}<select class="in" data-prf="so"><option value="">Ativos</option><option value="inativos"${F.so==="inativos"?" selected":""}>Inativos</option></select><span class="small muted">${L.length} de ${FX.prod.length} produto(s)</span><span style="margin-left:auto"></span><label class="btn">Importar Excel<input type="file" hidden accept=".xlsx,.xls,.csv" data-prodimp="1"></label><button type="button" class="btn" data-fxo="prodcats">Categorias</button><button type="button" class="btn" data-fxo="produn">Unidades</button><button type="button" class="btn pri" data-fxo="prodnew">+ Novo produto / serviço</button></div>
@@ -6731,7 +6731,7 @@ function alocLoc(a){if(!a)return"";if(a.obraId==="__multi"){const C=(a.obras||[]
 function alocForm(a,pre){return Object.assign({contaId:"",ini:isoToday(),fim:"",obraId:"",local:"",resp:"",obs:""},a?JSON.parse(JSON.stringify(a)):{},pre||{})}
 FXDRAW.aloc=()=>{const o=FXD.o,E=FXD.err||[],fun=(typeof funcAtivos==="function"?funcAtivos():[]);
   return fxHead(o.id?"ALOCAÇÃO":"NOVA ALOCAÇÃO","Alocação de cartão / conta","Indique quem fica com o cartão, onde, e de quando a quando. Ao entregar um cartão a outra pessoa, a alocação anterior fecha-se sozinha na data de entrega.")
-  +`<section class="fxsec"><div class="fxg"><label><span>Cartão / conta <b class="rq">*</b></span><select class="in" data-fx="contaId"><option value="">— escolher —</option>${FX.banco.filter(b=>(b.ativo!==false&&isFMc(b))||b.id===o.contaId).sort((a,b)=>contaCod(a).localeCompare(contaCod(b))).map(b=>`<option value="${esc(b.id)}"${b.id===o.contaId?" selected":""}>${esc(contaCod(b))}${b.ult4?" · •••• "+esc(b.ult4):""}</option>`).join("")}</select></label>
+  +`<section class="fxsec"><div class="fxg"><label><span>Cartão / conta <b class="rq">*</b></span><select class="in" data-fx="contaId"><option value="">— escolher —</option>${FX.banco.filter(b=>(b.ativo!==false&&(isFMc(b)||b.tipo==="CARTAO"&&b.ctipo==="CP"))||b.id===o.contaId).sort((a,b)=>contaCod(a).localeCompare(contaCod(b))).map(b=>`<option value="${esc(b.id)}"${b.id===o.contaId?" selected":""}>${esc(contaCod(b))}${b.ult4?" · •••• "+esc(b.ult4):""}</option>`).join("")}</select></label>
    ${fxIn("ini","Data de entrega",{t:"date",req:1})}${fxIn("fim","Data de devolução",{t:"date",hint:"vazio = ainda está com a pessoa"})}
    <label><span>Obra</span><select class="in" data-fx="obraId" data-fxr="1"><option value="">— não está em obra (N/A) —</option><option value="__multi"${o.obraId==="__multi"?" selected":""}>Várias obras (cartão híbrido)</option>${(OBRAS||[]).filter(x=>!/conclu|cancel/i.test(x.estado||"")||x.id===o.obraId).map(x=>`<option value="${esc(x.id)}"${x.id===o.obraId?" selected":""}>${esc(x.codigo+" · "+x.nome)}</option>`).join("")}</select></label>
    ${o.obraId==="__multi"?`<label class="w2"><span>Obras onde o cartão é usado <b class="rq">*</b></span><span style="display:flex;gap:6px 14px;flex-wrap:wrap">${(OBRAS||[]).filter(x=>!/conclu|cancel/i.test(x.estado||"")||(o.obras||[]).includes(x.id)).map(x=>`<label class="small" style="display:inline-flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" data-alob="${esc(x.id)}"${(o.obras||[]).includes(x.id)?" checked":""}> ${esc(x.codigo+" · "+x.nome)}</label>`).join("")}</span></label>`:o.obraId?"":fxIn("local","Localização (se não for obra)",{ph:"ex.: SNG - R. Sul · Viagem ao Cunene"})}
@@ -6741,7 +6741,7 @@ async function alocSave(){const o=FXD.o,E=[];o.resp=String(o.resp||"").trim();o.
   if(!o.id){const ab=(FX.aloc||[]).filter(a=>a.contaId===o.contaId&&!a.fim&&a.ini<=o.ini);for(const a of ab)await fxPut("aloc",Object.assign({},a,{fim:o.ini}))}
   const ob=o.obraId&&(OBRAS||[]).find(x=>x.id===o.obraId);o.obraCod=ob?ob.codigo:o.obraId==="__multi"?"VÁRIAS":"";if(ob||o.obraId==="__multi")o.local="";await fxPut("aloc",o);toast("Alocação gravada.");fxClose()}
 V.faloc=()=>{fxSub();const F=FXF.faloc||(FXF.faloc={c:"",so:"",q:""}),q=fxNorm(F.q||""),hoje=isoToday(),A=(FX.aloc||[]),L=A.filter(a=>(!F.c||a.contaId===F.c)&&(!F.so||!a.fim||a.fim>=hoje)&&(!q||fxNorm([contaCod(FX.banco.find(b=>b.id===a.contaId)),a.resp,alocLoc(a),a.obs].join(" ")).includes(q))).sort((a,b)=>{const ca=contaCod(FX.banco.find(x=>x.id===a.contaId)),cb=contaCod(FX.banco.find(x=>x.id===b.contaId));return ca.localeCompare(cb,"pt",{numeric:true})||String(a.ini).localeCompare(String(b.ini))});
-  const CT=FX.banco.filter(b=>b.ativo!==false&&isFMc(b)).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true})),disp=CT.filter(b=>!alocAtual(b)),aloc=CT.filter(b=>alocAtual(b));
+  const CT=FX.banco.filter(b=>b.ativo!==false&&(isFMc(b)||b.tipo==="CARTAO"&&b.ctipo==="CP")).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true})),disp=CT.filter(b=>!alocAtual(b)),aloc=CT.filter(b=>alocAtual(b));
   return`<div class="vh"><div><div class="num">T6</div><h2>Alocação de Cartões</h2></div><div class="acts"><button type="button" class="btn pri" data-fxo="alocnew">+ Nova alocação</button></div></div><p class="lead">Só os cartões de fundo de maneio (as contas principais não se distribuem). Quando um cartão é devolvido, volta a estar disponível na Área Financeira para ser alocado a outra obra.</p>
   <div class="fxkp"><div class="fxk good"><span>Cartões disponíveis (na Área Financeira)</span><b>${disp.length}</b><span>de ${CT.length} cartão(ões)</span></div><div class="fxk neu"><span>Cartões alocados</span><b>${aloc.length}</b><span>em obras ou com pessoas</span></div></div>
   <section class="blk"><h3>Cartões Disponíveis</h3>${disp.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${disp.map(b=>`<div class="fxdk" style="min-width:210px;display:flex;align-items:center;gap:10px;justify-content:space-between;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px"><span><b>${esc(contaCod(b))}</b>${b.ult4?` <span class="small muted">•••• ${esc(b.ult4)}</span>`:""}${b.validade?`<div class="small${b.validade<isoToday().slice(0,7)?"":" muted"}"${b.validade<isoToday().slice(0,7)?' style="color:var(--bad)"':""}>val. ${esc(b.validade.split("-").reverse().join("/"))}</div>`:""}</span><button type="button" class="btn sm pri" data-fxo="alocnewc|${esc(b.id)}">Alocar</button></div>`).join("")}</div>`:`<p class="small muted" style="margin:0">${CT.length?"Todos os cartões estão alocados.":"Ainda não há cartões de fundo de maneio. Crie-os em Contas e Saldos com a validade ou os últimos 4 dígitos do cartão."}</p>`}</section>
@@ -9117,10 +9117,10 @@ empMovSave=(function(S0){return async function(){try{if(FXD&&FXD.o&&FXD.o.cat===
 document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!FXD||!FXD.o)return;if((t.dataset.fx==="terc"&&FXD.k==="empmov")||(t.dataset.fx==="entidade"&&FXD.k==="emp"&&FXD.o.inf))setTimeout(()=>{try{fxDraw()}catch(_){}},0)},true);
 /* v364: Alocação de Cartões — uma linha por cartão (disponível ou com quem está); histórico em baixo, recolhido */
 V.faloc=function(){fxSub();try{if(typeof funcSub==="function")funcSub()}catch(e){}const F=FXF.fal2=Object.assign({e:"",q:"",o:""},FXF.fal2||{}),naObra=(a,id)=>!!a&&(id==="__sem"?!a.obraId:a.obraId===id||(a.obraId==="__multi"&&(a.obras||[]).includes(id))),hoje=isoToday(),q=fxNorm(F.q||"");
-  const CT=FX.banco.filter(b=>b.ativo!==false&&isFMc(b)).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true}));
+  const CT=FX.banco.filter(b=>b.ativo!==false&&(isFMc(b)||b.tipo==="CARTAO"&&b.ctipo==="CP")).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true}));
   const R=CT.map(b=>{const a=alocAtual(b);return{b,a,est:a?"Alocado":"Disponível",venc:b.validade&&b.validade<hoje.slice(0,7)}}).filter(x=>(!F.e||x.est===F.e)&&(!F.o||naObra(x.a,F.o))&&(!q||fxNorm([contaCod(x.b),x.b.ult4,x.a&&x.a.resp,x.a&&alocLoc(x.a),x.a&&x.a.obs].join(" ")).includes(q)));
   const H=(FX.aloc||[]).filter(a=>a.fim&&a.fim<hoje&&(!F.o||naObra(a,F.o))).sort((a,b)=>String(b.fim).localeCompare(String(a.fim)));
-  return`<div class="vh"><div><div class="num">T6</div><h2>Alocação de Cartões</h2></div><div class="acts"><button type="button" class="btn pri" data-fxo="alocnew">+ Nova Alocação</button></div></div><p class="lead">Cartões de fundo de maneio e de crédito: com quem está cada um e onde. Ao entregar o cartão a outra pessoa, a alocação anterior fecha-se sozinha.</p>
+  return`<div class="vh"><div><div class="num">T6</div><h2>Alocação de Cartões</h2></div><div class="acts"><button type="button" class="btn pri" data-fxo="alocnew">+ Nova Alocação</button></div></div><p class="lead">Cartões de fundo de maneio, de crédito e das contas principais: com quem está cada um e onde. Ao entregar o cartão a outra pessoa, a alocação anterior fecha-se sozinha.</p>
   <div class="fxflt" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label class="small">Pesquisar<input class="in" data-lf="fal2|q" value="${esc(F.q||"")}" placeholder="cartão, responsável, obra…" style="width:240px"></label><label class="small">Estado<select class="in" data-lf="fal2|e"><option value="">Todos (${CT.length})</option><option${F.e==="Alocado"?" selected":""}>Alocado</option><option${F.e==="Disponível"?" selected":""}>Disponível</option></select></label><label class="small">Obra<select class="in" data-lf="fal2|o"><option value="">Todas</option><option value="__sem"${F.o==="__sem"?" selected":""}>Sem obra (sede / outra localização)</option>${(()=>{const ids=new Set();(FX.aloc||[]).forEach(a=>{if(a.obraId&&a.obraId!=="__multi")ids.add(a.obraId);(a.obras||[]).forEach(i=>ids.add(i))});return(OBRAS||[]).filter(o=>ids.has(o.id)).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo))).map(o=>`<option value="${esc(o.id)}"${F.o===o.id?" selected":""}>${esc(o.codigo+" · "+o.nome)}</option>`).join("")})()}</select></label>${F.q||F.e||F.o?`<button type="button" class="btn sm" data-lfx="fal2">✕ Limpar filtros</button>`:""}<span class="small muted" style="align-self:center">${CT.filter(b=>alocAtual(b)).length} alocado(s) · ${CT.filter(b=>!alocAtual(b)).length} disponível(eis)</span></div>
   <section class="blk" style="padding:0">${R.length?`<div class="tw" style="border:0"><table class="g frc" style="font-size:13px"><colgroup><col style="width:14%"><col style="width:9%"><col style="width:22%"><col><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup><thead><tr><th>Cartão</th><th>Validade</th><th>Responsável</th><th>Obra / Localização</th><th>Desde</th><th>Estado</th><th></th></tr></thead><tbody>${R.map(x=>`<tr${x.a?` class="frc-r" data-fxo="alocedit|${esc(x.a.id)}" title="Clique para editar"`:""}><td><b>${esc(contaCod(x.b))}</b>${x.b.ult4?` <span class="small muted">•••• ${esc(x.b.ult4)}</span>`:""}</td><td class="small"${x.venc?' style="color:var(--bad)"':""}>${x.b.validade?esc(x.b.validade.split("-").reverse().join("/")):"—"}</td><td style="white-space:normal">${x.a?`<b>${esc(x.a.resp||"")}</b>`:'<span class="muted">—</span>'}</td><td style="white-space:normal">${x.a?esc(alocLoc(x.a)||"N/A")+(x.a.obs?`<div class="small muted">${esc(x.a.obs)}</div>`:""):'<span class="muted">Área Financeira</span>'}</td><td class="small">${x.a?fmtD(x.a.ini):"—"}</td><td><span class="pill ${x.a?"warn":"good"}">${x.est}</span></td><td class="r">${x.a?`<button type="button" class="btn sm" data-fxo="alocdev|${esc(x.a.id)}">Devolução</button>`:`<button type="button" class="btn sm pri" data-fxo="alocnewc|${esc(x.b.id)}">Alocar</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="padding:14px">${CT.length?"Nenhum cartão com estes filtros.":"Ainda não há cartões de fundo de maneio. Crie-os em Contas Bancárias / Cartões."}</p>`}</section>
   ${H.length?`<details class="blk"><summary class="small" style="cursor:pointer"><b>Histórico de alocações anteriores (${H.length})</b></summary><table class="g" style="font-size:13px;margin-top:8px"><thead><tr><th>Cartão</th><th>Responsável</th><th>Obra / Localização</th><th>Período</th></tr></thead><tbody>${H.map(a=>`<tr class="frc-r" data-fxo="alocedit|${esc(a.id)}"><td><b>${esc(contaCod(FX.banco.find(b=>b.id===a.contaId))||"?")}</b></td><td>${esc(a.resp||"")}</td><td>${esc(alocLoc(a)||"N/A")}</td><td class="small">${fmtD(a.ini)} → ${fmtD(a.fim)}</td></tr>`).join("")}</tbody></table></details>`:""}`};
@@ -9164,8 +9164,8 @@ V.fcban=function(){fxSub();const F=FXF.lcb=Object.assign({q:"",b:"",t:"",e:"A"},
   <section class="blk" style="padding:0">${L.length?`<div class="tw" style="border:0"><table class="g frc" style="font-size:13px"><colgroup><col style="width:17%"><col style="width:9%"><col style="width:13%"><col><col style="width:13%"><col style="width:9%"><col style="width:8%"></colgroup><thead><tr><th>Conta / Cartão</th><th>Banco</th><th>Tipo</th><th>Responsável</th><th class="r">Saldo</th><th>Último mov.</th><th class="r">Por conciliar</th></tr></thead><tbody>${L.map(c=>{const s=contaSaldo(c),a=alocAtual(c),u=FX.mov.filter(m=>m.contaId===c.id).reduce((x,m)=>m.data>x?m.data:x,""),p=FX.mov.filter(m=>m.contaId===c.id&&movConc(m)==="pend").length;
     return`<tr class="frc-r" data-fxo="contaedit|${esc(c.id)}"${c.ativo===false?' style="opacity:.55"':""}><td class="fxel" title="${esc(contaCod(c)+(c.iban?" · "+c.iban:""))}"><b>${esc(contaCod(c))}</b>${c.ult4?` <span class="small muted">•••• ${esc(c.ult4)}</span>`:""}</td><td class="small" title="${esc(bancoLbl(c.banco)||"")}"><b>${esc((bancoLbl(c.banco)||"—").split(" — ")[0])}</b></td><td>${tkxPill(c)}</td><td class="fxel small" title="${esc(a?a.resp+" · "+(alocLoc(a)||""):"")}">${a?`${esc(a.resp)} <span class="muted">· ${esc(alocLocCurta(a)||"")}</span>`:'<span class="muted">—</span>'}</td><td class="r"${s<0?' style="color:var(--bad)"':""}><b>${isCartaoCr(c)&&s<0?"dívida "+fmtN(-s,2):fmtN(s,2)}</b></td><td class="small">${u?fmtD(u):"—"}</td><td class="r">${p?`<b style="color:var(--warn)">${p}</b>`:'<span class="muted">0</span>'}</td></tr>`}).join("")}<tr class="tot"><td colspan="4">Total (${L.length})</td><td class="r">${fmtN(L.reduce((s,c)=>s+saldoCaixa(c),0),2)}</td><td colspan="2"></td></tr></tbody></table></div>`:`<p class="muted" style="padding:14px">Nenhuma conta com estes filtros.</p>`}</section>`};
 /* ---- T6 Alocação: linhas finas, filtro por tipo de cartão ---- */
-V.faloc=(function(V0){return function(){const F=FXF.fal2=Object.assign({},FXF.fal2||{}),sv=FX.banco;let h;try{if(F.tc)FX.banco=sv.filter(b=>!isFMc(b)||tkx(b)===F.tc);h=V0()}finally{FX.banco=sv}
-  const seg=`<span class="empseg" style="align-self:end">${[["","Todos os cartões"],["FM","Fundo de Maneio"],["CC","Cartão de Crédito"]].map(([k,l])=>`<button type="button" class="${(F.tc||"")===k?"on":""}" data-lfv="fal2|tc|${k}">${l}</button>`).join("")}</span>`;
+V.faloc=(function(V0){return function(){const F=FXF.fal2=Object.assign({},FXF.fal2||{}),sv=FX.banco;let h;try{if(F.tc)FX.banco=sv.filter(b=>!(isFMc(b)||b.tipo==="CARTAO"&&b.ctipo==="CP")||tkx(b)===F.tc);h=V0()}finally{FX.banco=sv}
+  const seg=`<span class="empseg" style="align-self:end">${[["","Todos os Cartões"],["FM","Fundo de Maneio"],["CC","Cartão de Crédito"],["CP","Contas Principais"]].map(([k,l])=>`<button type="button" class="${(F.tc||"")===k?"on":""}" data-lfv="fal2|tc|${k}">${l}</button>`).join("")}</span>`;
   h=h.replace('<label class="small">Pesquisar<input class="in" data-lf="fal2|q"',seg+'<label class="small">Pesquisar<input class="in" data-lf="fal2|q"');
   h=h.replace('<colgroup><col style="width:14%"><col style="width:9%"><col style="width:22%"><col><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup>','<colgroup><col style="width:13%"><col style="width:7%"><col style="width:19%"><col><col style="width:8%"><col style="width:8%"><col style="width:9%"></colgroup>');
   h=h.replace(/<td><b>([^<]*)<\/b>(?: <span class="small muted">•••• (\d+)<\/span>)?<\/td><td class="small"/g,(s0,n,u)=>`<td class="fxel" title="${n}${u?" •••• "+u:""}"><b>${n}</b>${u?` <span class="small muted">${u}</span>`:""}</td><td class="small"`);
@@ -9757,7 +9757,7 @@ render=(function(R0){return function(){const x=R0.apply(this,arguments);try{fext
 /* ===================== v394: «Criar pedido» a partir da conciliação — só o essencial; resumo mensal de encargos bancários ===================== */
 FXDRAW.rpf=(function(D0){return function(){const r=FXD&&FXD.o;if(!(r&&FXD.fromMov))return D0();if(!r.modo)r.modo="FORN";if(!r.cotSel)r.cotSel="N";r.requerCot="";if(!r.cond||r.cond!=="PRONTO")r.cond="PRONTO";let h=D0();try{const isIt=isItT(r.tipo);
   const terc=isIt?`<section class="fxsec"><h3>Terceiro</h3><div style="display:flex;gap:6px;align-items:center;max-width:620px"><input class="in" style="flex:1" data-fx="forn" data-fxr="1" list="fxForn" placeholder="nome do fornecedor / beneficiário" value="${esc(r.forn||"")}"><button type="button" class="btn sm" data-fxo="tercquick|forn">+ Criar terceiro</button></div></section>`:"";
-  h=h.replace(/<section class="fxsec"><h3>Dados da Requisição<\/h3>[\s\S]*?<\/section>/,terc);
+  if(isIt)h=h.replace(/<section class="fxsec"><h3>Dados da Requisição<\/h3>[\s\S]*?<\/section>/,terc);
   h=h.replace(/<section class="fxsec"><h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Condições de Pagamento[\s\S]*?<\/section>/,"");
   h=h.replace(/<label class="small rpdt">[\s\S]*?<\/label>/,`<span class="small muted">Pago a ${fmtD(r.data)} · já sai do banco, fica pago e conciliado</span>`);
   {const i=h.indexOf('<section class="fxsec"><h3>Documentos</h3>');if(i>=0){const j=h.indexOf("</section>",i);let d=h.slice(i,j);d=d.replace(/<p class="small muted" style="margin:0 0 8px">Anexe aqui os documentos[\s\S]*?<\/p>/,"").replace(/<label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" data-fx="semFatura"[\s\S]*?<\/label>/,"").replace(/<div class="fxnote" style="margin:0 0 8px">Pedido de um pagamento já feito:[\s\S]*?<\/div>/,"").replace(/ ?<button type="button" class="btn" data-fxo="fatadd\|faturas"[^>]*>\+ Documento sem ficheiro<\/button>/,"").replace(/<div style="height:10px"><\/div>/,"");h=h.slice(0,i)+d+h.slice(j)}}}catch(e){console.warn(e)}return h}})(FXDRAW.rpf);
@@ -16692,7 +16692,7 @@ FXDRAW.rpf=(function(D0){return function(){const r=FXD&&FXD.o;try{if(r&&r.docs){
   try{const R=anxRows(r),parts=h.split('<div class="anxr">');if(parts.length-1===R.length){for(let j=1;j<parts.length;j++){const x=R[j-1];if(x.t!=="P")continue;const path=x.src==="pf"?"docs.proforma.num":x.src==="out"?`docs.outros.${x.i}.num`:"";if(!path)continue;
       parts[j]=parts[j].replace(/(× Retirar<\/button><\/div>)/,`$1<div class="fxg anxd">${fxIn(path,"N.º da proforma",{ph:"ex.: PP 847"})}</div>`)}h=parts.join('<div class="anxr">')}}catch(e){console.warn("v579 rpf",e)}return h}})(FXDRAW.rpf);
 rpSave=(function(S0){return async function(){try{const r=FXD&&FXD.o;if(r&&r.docs){pfList(r).forEach(a=>{if(a.num!=null)a.num=String(a.num).trim().toUpperCase()});if(r.docs.proforma&&r.docs.proforma.num)r.pfNum=r.docs.proforma.num}
-    if(r&&r.tipo==="EMPRESTIMO"&&r.emp&&(r.emp.modo||"Transferência")==="Transferência"&&!String(r.emp.iban||"").trim()){FXD.err=["escolha a conta do terceiro (IBAN) para o pagamento"];fxDraw();return}}catch(e){}return S0.apply(this,arguments)}})(rpSave);
+    if(r&&r.tipo==="EMPRESTIMO"&&!(FXD&&FXD.fromMov)&&r.emp&&(r.emp.modo||"Transferência")==="Transferência"&&!String(r.emp.iban||"").trim()){FXD.err=["escolha a conta do terceiro (IBAN) para o pagamento"];fxDraw();return}}catch(e){}return S0.apply(this,arguments)}})(rpSave);
 FXDRAW.rpd=(function(D0){return function(){let h=D0.apply(this,arguments);try{const r=FX.rp.find(x=>x.id===FXD.id);if(!r)return h;const P=pfList(r);if(!P.length)return h;
   const cell=`<div><span>Proforma${P.length>1?"s":""}</span><b class="pfnl">${P.map(a=>`<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.nome||"")}">📎 ${esc(pfNumOf(r,a)||a.nome||"proforma")}</a>`).join(" · ")}</b></div>`;
   h=h.replace('<section class="fxsec"><div class="fpg">','<section class="fxsec"><div class="fpg">'+cell)}catch(e){console.warn("v579 rpd",e)}try{const r=FX.rp.find(x=>x.id===FXD.id);if(r&&["CREDITO","PARCIAL"].includes(r.cond)){let v="";try{v=rpVenc(r)}catch(e){}const vc=v&&v<isoToday();h=h.replace(/<span class="pill[^"]*"([^>]*)>(Atrasado|Em aberto)<\/span>/,`<span class="pill ${vc?"crbad":"crok"}"$1>A crédito</span>`)}}catch(e){}return h}})(FXDRAW.rpd);
@@ -21970,7 +21970,7 @@ let OKV=false;setInterval(async()=>{if(OKV||!LOGIN||!(FX.rp||[]).length||!(FX.ds
   for(const r of (FX.rp||[]).filter(precisa)){const d=dscById(r.dscOrig.id);if(!d)continue;const dono=r.porId?r.porId===LOGIN.id:d.criadoPorId===LOGIN.id;if(dono)await marcaPago(r)}}catch(e){console.warn("v705 sweep",e)}finally{OKV=false}},20000);
 // ---------- estado de ligação ao Centro de Pagamentos e à conciliação
 const movsDe=id=>{try{return rpMovs(id)}catch(e){return[]}};
-function concLinha(l){const r=l.rpId&&rpById(l.rpId);if(!r)return null;let alvo=r;if(l.lig!=="novo"){const it=(r.itens||[])[l.itIdx];if(it&&it.fmRp){alvo=rpById(it.fmRp)||null}else if(r.modo==="FM"&&!r.fmCompra)alvo=null}
+function concLinha(l){const r=l.rpId&&rpById(l.rpId);if(!r)return null;let alvo=r;{const it=(r.itens||[])[l.itIdx];if(it&&it.fmRp){alvo=rpById(it.fmRp)||null}else if(l.lig!=="novo"&&r.modo==="FM"&&!r.fmCompra)alvo=null}
   if(!alvo)return{ok:false};const M=movsDe(alvo.id);return M.length?{ok:true,m:M[0].m||M[0]}:{ok:false}}
 function estCP(d){const L=d.L||[];if(!L.length)return{k:"falta",t:"—"};const sem=L.filter(l=>!l.rpId).length;const R=[...new Set(L.map(l=>l.rpId&&(rpById(l.rpId)||{}).num).filter(Boolean))];return sem?{k:"falta",t:"Falta "+sem+" linha(s)",R}:{k:"ok",t:"✓ Ligada CP",R}}
 function estCon(d){const L=(d.L||[]).filter(l=>l.rpId);if(!L.length)return{k:"na",t:"—"};const C=L.map(concLinha).filter(Boolean),ok=C.filter(c=>c.ok);
@@ -22648,4 +22648,656 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;cons
   if(open&&!t.closest(".mm731")){open=false;render(true)}},true);
 })();
 </script>
+<script>
+/* v732: conciliação agrupada (várias saídas → um pedido) — cada comprovativo fica no seu movimento bancário, o pagamento guarda todos,
+   e o visualizador mostra todos os comprovativos do mesmo pagamento (barra «1 · 2 · 3 …») */
+(function(){
+const MES={JAN:1,FEV:2,FEB:2,MAR:3,ABR:4,APR:4,MAI:5,MAY:5,JUN:6,JUL:7,AGO:8,AUG:8,SET:9,SEP:9,OUT:10,OCT:10,NOV:11,DEZ:12,DEC:12};
+const cpOf=p=>[p&&p.comp,...((p&&p.comps)||[])].filter(a=>a&&a.url);
+const uniq=A=>{const s=new Set();return A.filter(a=>a&&a.url&&!s.has(a.url)&&(s.add(a.url),true))};
+const ctC=id=>{try{return contaCod((FX.banco||[]).find(b=>b.id===id))}catch(e){return"?"}};
+function nmInfo(n){n=String(n||"").toUpperCase().replace(/\.[A-Z0-9]{2,5}$/,"").trim();let d="",v=null;
+  const M=n.match(/(\d{1,2})\s*(JAN|FEV|FEB|MAR|ABR|APR|MAI|MAY|JUN|JUL|AGO|AUG|SET|SEP|OUT|OCT|NOV|DEZ|DEC)\s*(\d{2,4})$/);if(M){const y=M[3].length===2?"20"+M[3]:M[3];d=y+"-"+String(MES[M[2]]).padStart(2,"0")+"-"+M[1].padStart(2,"0")}
+  const V=n.match(/_(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})(?=_)/g);if(V){const t=V[V.length-1].slice(1);v=N(t.replace(/\./g,"").replace(",","."))}return{d,v}}
+function mapCp(L,A){const out=new Map(),used=new Set(),I=A.map(a=>Object.assign({a},nmInfo(a.nome))),av=m=>Math.abs(N(m.valor));
+  const pass=f=>L.forEach(m=>{if(out.has(m.id))return;const c=I.filter(x=>!used.has(x.a.url)&&f(x,m));if(c.length===1){out.set(m.id,c[0].a);used.add(c[0].a.url)}});
+  pass((x,m)=>x.d&&(x.d===m.data||x.d===m.dataEf)&&x.v!=null&&Math.abs(x.v-av(m))<0.5);
+  pass((x,m)=>x.d&&(x.d===m.data||x.d===m.dataEf));
+  pass((x,m)=>!x.d&&x.v!=null&&Math.abs(x.v-av(m))<0.5);
+  return out}
+// grava: pagamento com todos os comprovativos; cada movimento só com o seu (quando se identifica sem dúvida)
+async function fixGrupo(r,L,p,A){if(!r||!p||!L||L.length<2||A.length<2)return false;if(Math.abs(N(p.valor)-L.reduce((q,m)=>q+Math.abs(N(m.valor)),0))>0.5)return false;const M=mapCp(L,A);
+  const ord=A.slice().sort((a,b)=>{const ma=L.find(m=>M.get(m.id)===a),mb=L.find(m=>M.get(m.id)===b);return((ma&&ma.data)||nmInfo(a.nome).d||"9").localeCompare((mb&&mb.data)||nmInfo(b.nome).d||"9")});
+  const first=p.comp&&p.comp.url?p.comp:ord[0],rest=ord.filter(a=>a.url!==first.url);
+  if(cpOf(p).length!==ord.length||rest.some(a=>!(p.comps||[]).some(b=>b&&b.url===a.url))){p.comp=first;p.comps=rest;await fxPut("rp",r)}
+  for(const m of L){const a=M.get(m.id);if(!a)continue;const cur=(m.comps||[]).filter(x=>x&&x.url);if(cur.length===1&&cur[0].url===a.url)continue;
+    if(cur.every(x=>A.some(y=>y.url===x.url))){m.comps=[a];await fxPut("mov",m)}}
+  return true}
+window.__cpGrupo={nmInfo,mapCp,fixGrupo};
+// 1) pedido criado a partir de várias saídas
+rpFromMovDone=(function(D0){return async function(r,ids){const res=await D0.apply(this,arguments);try{const L=(ids||[]).map(id=>FX.mov.find(z=>z.id===id)).filter(Boolean),P=r&&r.pagamentos||[],p=P[P.length-1];
+  if(L.length>1&&p){const d=r.docs||{};await fixGrupo(r,L,p,uniq([...cpOf(p),d.comprovativo,...(d.comps||[]),...L.flatMap(m=>m.comps||[])]))}}catch(e){console.warn("v732 rpFromMovDone",e)}return res}})(rpFromMovDone);
+// 2) «Pagamentos associados à saída» com várias saídas
+asAlloc=(function(A0){return async function(L,Rs,S,aD){const res=await A0.apply(this,arguments);try{if(L&&L.length>1&&Rs&&Rs.length===1){const r=Rs[0],P=r.pagamentos||[],p=P[P.length-1];if(p){const d=r.docs||{};await fixGrupo(r,L,p,uniq([...cpOf(p),d.comprovativo,...(d.comps||[]),...L.flatMap(m=>m.comps||[])]))}}}catch(e){console.warn("v732 asAlloc",e)}return res}})(asAlloc);
+// 3) conciliar várias saídas com um pedido já existente (só o pagamento acabado de registar)
+concOk=(function(C0){return async function(){let L=[],n0=null,rid=null;try{L=concMovs();const o=FXD&&FXD.o||{},C=concCands(concVirt(L),o.q),x=C[o.pick];if(x&&x.k==="rp"){rid=x.x.r.id;n0=(x.x.r.pagamentos||[]).length}}catch(e){}
+  const res=await C0.apply(this,arguments);
+  try{if(L.length>1&&rid){const r=(FX.rp||[]).find(q=>q.id===rid),P=r&&r.pagamentos||[];if(r&&P.length>n0&&L.every(m=>m.lig&&m.lig.k==="rp"&&[m.lig.id,...(m.lig.rps||[])].includes(rid))){const p=P[P.length-1];await fixGrupo(r,L,p,uniq([...cpOf(p),...L.flatMap(m=>m.comps||[])]))}}}catch(e){console.warn("v732 concOk",e)}return res}})(concOk);
+
+// 4) visualizador: todos os comprovativos do mesmo pagamento, com barra para passar de um para outro
+function sibs(url){if(!url)return null;
+  const g=(FX.mov||[]).find(z=>z.lig&&Array.isArray(z.lig.grupo)&&z.lig.grupo.length>1&&(z.comps||[]).some(a=>a&&a.url===url));
+  if(g){const L=uniq(g.lig.grupo.map(id=>(FX.mov||[]).find(z=>z.id===id)).filter(Boolean).flatMap(z=>(z.comps||[])));if(L.length>1)return{L,r:(FX.rp||[]).find(q=>q.id===g.lig.id)||null}}
+  for(const r of FX.rp||[]){if(["Rejeitado","Anulado"].includes(r.estado))continue;const P=r.pagamentos||[];
+    for(const p of P){const C=cpOf(p);if(C.length>1&&C.some(a=>a.url===url))return{L:C,r}}
+    const d=r.docs||{},D=uniq([d.comprovativo,...(d.comps||[]),...(P.length===1?cpOf(P[0]):[])]);if(D.length>1&&D.some(a=>a.url===url)&&P.length<=1)return{L:D,r}}
+  const m=(FX.mov||[]).find(z=>(z.comps||[]).filter(a=>a&&a.url).length>1&&z.comps.some(a=>a&&a.url===url));if(m)return{L:m.comps.filter(a=>a&&a.url),m};return null}
+function lbl(a,r){const m=(FX.mov||[]).find(z=>z.lig&&(!r||[z.lig.id,...(z.lig.rps||[])].includes(r.id))&&(z.comps||[]).filter(x=>x&&x.url).length===1&&z.comps.find(x=>x&&x.url).url===a.url);
+  if(m)return fmtD(m.data).slice(0,5)+" · "+fmtN(Math.abs(N(m.valor)),2);const i=nmInfo(a.nome);return(i.d?fmtD(i.d).slice(0,5):"")+(i.v!=null?" · "+fmtN(i.v,2):"")||"documento"}
+const movDoc=(a,r)=>(FX.mov||[]).find(z=>z.lig&&(!r||[z.lig.id,...(z.lig.rps||[])].includes(r.id))&&(z.comps||[]).filter(x=>x&&x.url).length===1&&z.comps.find(x=>x&&x.url).url===a.url);
+const dk=(a,r)=>{const m=movDoc(a,r);return(m&&m.data)||nmInfo(a.nome).d||"9"};
+const A0=anxVer;
+anxVer=function(url,nome){const res=A0.apply(this,arguments);try{const S=sibs(url),w=document.getElementById("anxv");if(S)S.L=S.L.slice().sort((a,b)=>dk(a,S.r).localeCompare(dk(b,S.r)));if(S&&w){const k=S.L.findIndex(a=>a.url===url),hd=w.querySelector(".uiask-b>div");
+  if(hd){const bar=document.createElement("div");bar.style.cssText="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 8px";
+    bar.innerHTML=`<span class="small muted">${S.L.length} comprovativos${S.r?" do pedido "+esc(S.r.num||""):""}:</span>`+S.L.map((a,i)=>`<button type="button" class="btn sm${i===k?" pri":""}" data-av732="${i}" title="${esc(a.nome||"")}">${i+1}. ${esc(lbl(a,S.r))}</button>`).join("")+(k>=0&&k<S.L.length-1?`<button type="button" class="btn sm" data-av732="${k+1}">Seguinte ›</button>`:"");
+    hd.after(bar);bar.addEventListener("click",e=>{const b=e.target.closest("[data-av732]");if(!b)return;e.stopPropagation();const a=S.L[+b.dataset.av732];if(a)anxVer(a.url,a.nome||"Comprovativo")})}}}catch(e){console.warn("v732 anxVer",e)}return res};
+
+// 5) «Documentos do Pedido»: cada comprovativo de um pagamento agrupado mostra a sua saída do banco
+FXDRAW.rpd=(function(D0){return function(){let h=D0.apply(this,arguments);try{const r=(FX.rp||[]).find(q=>q.id===(FXD&&FXD.id));if(!r)return h;const s=h.indexOf('data-rpdoc724="1"');if(s<0)return h;const e=h.indexOf("</section>",s);
+  const MV=(FX.mov||[]).filter(z=>z.lig&&[z.lig.id,...(z.lig.rps||[])].includes(r.id)&&(z.comps||[]).filter(x=>x&&x.url).length===1);if(MV.length<2)return h;
+  const sec=h.slice(s,e).replace(/<tr><td class="small"><b>Comprovativo de pagamento<\/b><\/td><td>([\s\S]*?)<\/td><td class="small">[\s\S]*?<\/tr>/g,(row,lk)=>{const m=MV.find(z=>{const u=z.comps.find(x=>x&&x.url).url;return lk.indexOf(esc(u))>=0||lk.indexOf(u)>=0});if(!m)return row;
+    return`<tr><td class="small"><b>Comprovativo de pagamento</b></td><td>${lk}</td><td class="small">${fmtD(m.data)} · ${esc(ctC(m.contaId))}</td><td class="r">${fmtN(Math.abs(N(m.valor)),2)}</td><td><span class="pill good">✓ ${esc(ctC(m.contaId))} ${fmtD(m.data).slice(0,5)}</span></td></tr>`});
+  h=h.slice(0,s)+sec+h.slice(e)}catch(e){console.warn("v732 rpd",e)}return h}})(FXDRAW.rpd);
+})();
+</script>
+
+<script>
+/* v733: quem não tem acesso ao extrato de um banco pode na mesma escolhê-lo nos formulários (recibos, pagamentos, devoluções…):
+   todas as contas bancárias aparecem nas listas «Conta», mas o extrato, os movimentos e os saldos dessas contas continuam ocultos */
+(function(){
+const ALL=()=>(typeof FXALLB!=="undefined"&&FXALLB&&FXALLB.length)?FXALLB:[];
+const isBank=b=>!!b&&b.ativo!==false&&(b.ctipo==="CP"||(b.tipo&&b.tipo!=="CARTAO"));
+const getP=(o,p)=>String(p||"").split(".").reduce((a,k)=>a==null?a:a[k],o);
+function addBancos(){try{if(!FXD||typeof finUserRestr!=="function"||!finUserRestr())return;const A=ALL();if(!A.length)return;const byId=new Map(A.map(b=>[b.id,b])),vis=new Set((FX.banco||[]).map(b=>b.id));
+  const miss=A.filter(b=>isBank(b)&&!vis.has(b.id)).sort((a,b)=>String(contaCod(a)).localeCompare(String(contaCod(b)),"pt",{numeric:true}));if(!miss.length)return;
+  const host=document.getElementById("drawerHost");if(!host)return;
+  host.querySelectorAll("select").forEach(sel=>{if(sel.dataset.b733)return;const V=[...sel.options].map(o=>o.value).filter(Boolean);if(!V.length||!V.every(v=>byId.has(v))||!V.some(v=>isBank(byId.get(v))))return;
+    const falta=miss.filter(b=>!V.includes(b.id));if(!falta.length)return;sel.dataset.b733="1";
+    const g=document.createElement("optgroup");g.label="Outros bancos (sem acesso ao extrato)";
+    falta.forEach(b=>{const o=document.createElement("option");o.value=b.id;o.textContent=(contaCod(b)||b.nome||"")+(b.nome&&b.nome!==contaCod(b)?" · "+b.nome:"");g.appendChild(o)});sel.appendChild(g);
+    const cur=sel.dataset.fx?getP(FXD.o,sel.dataset.fx):null;if(cur&&falta.some(b=>b.id===cur))sel.value=cur})}catch(e){console.warn("v733",e)}}
+fxDraw=(function(D0){return function(){const r=D0.apply(this,arguments);addBancos();return r}})(fxDraw);
+})();
+</script>
+
+<script>
+/* v734: devolução ligada a VÁRIAS saídas (picar várias) e devolução MAIOR do que as saídas — a diferença fica registada com justificação */
+(function(){
+const ctc=id=>{try{return contaCod((typeof FXALLB!=="undefined"&&FXALLB.length?FXALLB:FX.banco).find(b=>b.id===id)||FX.banco.find(b=>b.id===id))}catch(e){return""}};
+const restOf=(s,dId)=>Math.max(0,Math.abs(N(s.valor))-(s.dev||[]).filter(x=>x.id!==dId).reduce((a,x)=>a+N(x.valor),0));
+function picks(){const o=FXD&&FXD.o||{};if(!Array.isArray(o.picks))o.picks=o.pick?[o.pick]:[];return o.picks}
+function calc(d){const P=picks().map(id=>FX.mov.find(q=>q.id===id)).filter(Boolean).sort((a,b)=>(a.data||"").localeCompare(b.data||""));let rem=N(d.valor);const A=P.map(s=>{const r=restOf(s,d.id),v=Math.min(r,Math.max(0,rem));rem-=v;return{s,r,v}});
+  const S=A.reduce((a,x)=>a+x.r,0);return{A,S,exc:Math.round((N(d.valor)-S)*100)/100}}
+FXDRAW.devlink=(function(D0){return function(){let h=D0.apply(this,arguments);try{const d=FX.mov.find(q=>q.id===FXD.id);if(!d)return h;const P=picks(),o=FXD.o;
+  h=h.replace(/<input type="radio" name="devp" value="([^"]+)"( checked)?>/g,(x,id)=>`<input type="checkbox" name="devp" value="${id}"${P.includes(id)?" checked":""}>`);
+  h=h.replace("Escolha a saída a que esta devolução corresponde.","Pique a(s) saída(s) a que esta devolução corresponde — pode escolher várias.");
+  const c=calc(d);let sum="";
+  if(c.A.length){sum=`<section class="fxsec" style="border-color:#1f5fd1;background:#f4f8ff"><h3>Saídas Escolhidas (${c.A.length})</h3><div class="tw"><table class="g"><thead><tr><th>Data</th><th>Conta</th><th>Descrição</th><th class="r">Valor da saída</th><th class="r">Fica devolvido</th><th></th></tr></thead><tbody>${c.A.map(x=>`<tr><td>${fmtD(x.s.data)}</td><td>${esc(ctc(x.s.contaId))}</td><td class="small">${esc(x.s.desc||"")}</td><td class="r">${fmtN(x.r,2)}</td><td class="r">${fmtN(x.v,2)}</td><td><button type="button" class="btn sm" data-dv734x="${x.s.id}" title="Tirar">×</button></td></tr>`).join("")}
+    <tr class="tot"><td colspan="3"><b>Total das saídas</b></td><td class="r"><b>${fmtN(c.S,2)}</b></td><td class="r"><b>${fmtN(Math.min(c.S,N(d.valor)),2)}</b></td><td></td></tr></tbody></table></div>
+    <p class="small" style="margin:6px 0 0">Devolução recebida: <b>${fmtN(N(d.valor),2)}</b> · Saídas: <b>${fmtN(c.S,2)}</b> · ${c.exc>0.5?`<b style="color:var(--warn)">Devolvido a mais: ${fmtN(c.exc,2)}</b>`:c.exc<-0.5?`Fica por devolver: <b>${fmtN(-c.exc,2)}</b> (a justificar com faturas)`:`<b style="color:var(--good)">✓ valores iguais</b>`}</p>
+    ${c.exc>0.5?`<div style="margin-top:8px"><label class="small"><b>Justificação da diferença de ${fmtN(c.exc,2)}</b> <b class="rq">*</b></label><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><input class="in" style="flex:1;min-width:260px" data-fx="excNota" value="${esc(o.excNota||"")}" placeholder="ex.: ficou no cartão de fundo de maneio">${["Ficou no cartão de fundo de maneio","Devolvido a mais pelo terceiro"].map(t=>`<button type="button" class="btn sm" data-dv734n="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`:""}</section>`}
+  const k=h.indexOf('<section class="fxsec">',h.indexOf('name="devp"')>=0?h.indexOf('</table>'):0);const j=h.indexOf('<div class="nvft">');
+  const at=(()=>{const i=h.lastIndexOf('<section class="fxsec">',j);return i>0?i:j})();if(sum&&at>0)h=h.slice(0,at)+sum+h.slice(at)}catch(e){console.warn("v734",e)}return h}})(FXDRAW.devlink);
+// picar / tirar
+window.addEventListener("change",e=>{const r=e.target;if(!r||r.name!=="devp"||!FXD||FXD.k!=="devlink")return;e.stopImmediatePropagation();const P=picks(),id=r.value;if(r.checked){if(!P.includes(id))P.push(id)}else P.splice(P.indexOf(id),1);FXD.o.pick=P[0]||"";fxDraw()},true);
+window.addEventListener("click",e=>{if(!FXD||FXD.k!=="devlink")return;const x=e.target.closest&&e.target.closest("[data-dv734x],[data-dv734n]");if(!x)return;e.preventDefault();e.stopPropagation();
+  if(x.dataset.dv734x){const P=picks();P.splice(P.indexOf(x.dataset.dv734x),1);FXD.o.pick=P[0]||""}else FXD.o.excNota=x.dataset.dv734n;fxDraw()},true);
+// gravar: várias saídas e/ou devolução a mais
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest('[data-fxo="devok"]');if(!b||!FXD||FXD.k!=="devlink")return;const d=FX.mov.find(q=>q.id===FXD.id);if(!d)return;const c=calc(d);
+  if(c.A.length<=1&&c.exc<=0.5)return; // um só movimento e sem excesso: segue o caminho de sempre
+  e.preventDefault();e.stopImmediatePropagation();const st=document.getElementById("fxst"),msg=t=>{if(st)st.textContent=t;else toast(t)};
+  if(!c.A.length)return msg("Pique a(s) saída(s).");
+  if(c.exc>0.5&&!String(FXD.o.excNota||"").trim())return msg("Escreva a justificação da diferença de "+fmtN(c.exc,2)+".");
+  const nc=((FXD.o&&FXD.o.comps)||[]).filter(a=>a&&a.url);if(!nc.length&&!(d.comps||[]).some(a=>a&&a.url))return msg("Anexe o comprovativo da devolução.");
+  if(c.exc<-0.5&&c.A.some(x=>x.v<=0.005))return msg("A devolução não chega a todas as saídas picadas — tire as que não correspondem.");
+  if(nc.length)d.comps=[...(d.comps||[]),...nc.filter(a=>!(d.comps||[]).some(z=>z.url===a.url))];
+  const cd=ctc(d.contaId),U=c.A.filter(x=>x.v>0.005),fm=U.some(x=>{try{return isFMc(FX.banco.find(z=>z.id===x.s.contaId))}catch(_){return false}})||(()=>{try{return isFMc(FX.banco.find(z=>z.id===d.contaId))}catch(_){return false}})();
+  d.lig=Object.assign({k:"dev",id:U[0].s.id,ids:U.length>1?U.map(x=>x.s.id):null,valor:N(d.valor),t:(fm?"Devolução FM · ":"Devolução / Anulação · ")+U.map(x=>ctc(x.s.contaId)+" "+fmtD(x.s.data)).join(" + "),por:meNome(),em:isoToday()},c.exc>0.5?{exc:c.exc,excNota:String(FXD.o.excNota).trim()}:{});
+  d.origem=d.origem||ctc(U[0].s.contaId);
+  FX.busy=true;try{await fxPut("mov",d);for(const x of U){x.s.dev=[...(x.s.dev||[]).filter(z=>z.id!==d.id),{id:d.id,valor:Math.round(x.v*100)/100,conta:cd,data:d.data}];await fxPut("mov",x.s)}}finally{FX.busy=false}
+  fxClose();toast("Devolução ligada a "+U.length+" saída(s)"+(c.exc>0.5?" · diferença de "+fmtN(c.exc,2)+" registada: "+d.lig.excNota:"")+".");render(true)},true);
+// desfazer a ligação: limpa também as outras saídas
+desExec=(function(E0){return async function(P){const m=P&&P.m,ids=m&&m.lig&&m.lig.k==="dev"&&Array.isArray(m.lig.ids)?m.lig.ids.slice():null;const res=await E0.apply(this,arguments);
+  try{if(ids)for(const id of ids.filter(x=>x!==m.lig.id)){const s=FX.mov.find(q=>q.id===id);if(s&&(s.dev||[]).some(x=>x.id===m.id)){s.dev=s.dev.filter(x=>x.id!==m.id);await fxPut("mov",s)}}}catch(e){console.warn("v734 des",e)}return res}})(desExec);
+// coluna «Devolução» no extrato: várias saídas e o excesso
+devCell=(function(C0){return function(m){try{if(m&&m.lig&&m.lig.k==="dev"&&(m.lig.ids||m.lig.exc)){const S=(m.lig.ids||[m.lig.id]).map(id=>FX.mov.find(q=>q.id===id)).filter(Boolean);
+  return`<span class="small" title="${esc(S.map(s=>s.desc||"").join(" | ")+(m.lig.excNota?" — diferença: "+m.lig.excNota:""))}">↩ ${S.length>1?S.length+" saídas ":"saída "}${esc(ctc(S[0]&&S[0].contaId))} · ${S.map(s=>fmtD(s.data).slice(0,5)).join(", ")}${m.lig.exc?` <b style="color:var(--warn)">+${fmtN(m.lig.exc,2)}</b>`:""}</span>`}}catch(e){}return C0.apply(this,arguments)}})(devCell);
+})();
+</script>
+
+<script>
+/* v736: IVA — Taxas e Regimes (registo editável), fornecedor prevalece sobre o produto, IVA dedutível por subcategoria,
+   classificação fiscal das viaturas, alerta de IVA nos produtos novos; Por Validar com as colunas do catálogo; nomes uniformes */
+(function(){
+const low=["de","da","do","das","dos","e"];
+const nomeP=s=>String(s||"").trim().toLowerCase().split(/\s+/).filter(Boolean).map((w,i)=>i&&low.includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(" ");
+window.nomeP=nomeP;
+const meU=()=>{try{return(USERS||[]).find(x=>x.id===(LOGIN&&LOGIN.id))||LOGIN||null}catch(e){return null}};
+const isAdm=()=>{try{const u=meU();return(typeof ISADMIN!=="undefined"&&ISADMIN)||!!(u&&u.perfil==="Administrador")}catch(e){return false}};
+const isFisc=()=>{const u=meU();return isAdm()||!!(u&&u.fiscal===true)};
+const isPV=()=>{const u=meU();return isAdm()||!!(u&&(u.compResp===true||u.prodVal===true))};
+window.isFiscUser=isFisc;
+const PRV=p=>p&&p.estado==="PROV";
+// ---------------- registo de IVA
+const CFG=()=>(FX.cfg||[]).find(d=>d.id==="ivacfg")||{id:"ivacfg"};
+const TX0=[{id:"t14",pct:14,desc:"Taxa normal",ativo:true},{id:"t7",pct:7,desc:"Taxa reduzida",ativo:true},{id:"t5",pct:5,desc:"Taxa reduzida",ativo:true},{id:"tis",pct:0,isento:true,desc:"Isento / sem IVA",motivo:"",ativo:true}];
+const taxas=()=>{const t=CFG().taxas;return t&&t.length?t:TX0};
+const regLiq=nome=>{if(!nome)return true;const m=(CFG().regimes||{})[nome];if(m!=null)return m!==false;return /geral|14/i.test(nome)};
+const prodTx=p=>{if(!p)return null;const T=taxas();if(p.ivaTx){const t=T.find(x=>x.id===p.ivaTx);if(t)return t}const iz=p.isento||(!isBlank(p.iva)&&N(p.iva)===0);return iz?T.find(x=>x.isento)||null:T.find(x=>!x.isento&&N(x.pct)===N(p.iva))||null};
+const txUso=t=>(FX.prod||[]).filter(p=>p.ativo!==false&&prodTx(p)===t).length;
+async function cfgPut(ch,msg){const c=JSON.parse(JSON.stringify(Object.assign({id:"ivacfg"},CFG())));ch(c);c.hist=(c.hist||[]).concat([{d:new Date().toISOString(),por:(meU()||{}).nome||"",t:msg}]).slice(-300);await fxPut("cfg",c)}
+window.ivaTaxas=taxas;window.ivaRegLiq=regLiq;
+// IVA dedutível pela subcategoria
+const KWN=/ALOJAMENTO|ESTADIA|HOTEL|ALIMENTA|REFEI|BEBIDA|TABACO|CONVIDAD|RECEP[CÇ]|ALMO[CÇ]O|JANTAR|CATERING|COFFEE|LANCHE|ALIMENTOS|AGUA POTAVEL|ÁGUA POTÁVEL/;
+const sugDed=(cat,sub)=>{const t=String((sub||"")+" "+(cat||"")).toUpperCase();if(/ARRENDAMENTO|ESCRIT/.test(t)&&!/ALOJAMENTO|ESTADIA/.test(t))return"";return KWN.test(t)?"N":""};
+const dedOf=(cat,sub)=>{try{const r=fcatFind(cat,sub);const v=r&&r.ivaDed;return v==="N"||v==="C"?v:"S"}catch(e){return"S"}};
+const dedLbl=v=>v==="N"?'<span class="pill bad" title="IVA não dedutível: entra no custo">Não</span>':v==="C"?'<span class="pill warn" title="A confirmar pela Contabilidade (tratado como não dedutível)">A confirmar</span>':'<span class="pill good" title="IVA dedutível: não entra no custo">Sim</span>';
+window.ivaDedOf=dedOf;
+// viaturas
+const FCLS=[["","A confirmar"],["TRAB","Viatura de trabalho / mercadorias — IVA dedutível"],["TUR","Viatura de turismo — IVA não dedutível"]];
+window.viatDed=v=>!v?null:v.classFiscal==="TRAB"?"S":v.classFiscal==="TUR"?"N":"C";
+
+// ---------------- ecrã «Taxas e Regimes de IVA»
+FXDRAW.ivacfg=()=>{const o=FXD.o,ed=isFisc(),tab=o.tab||"tx";
+  const tabs=[["tx","Taxas de IVA"],["reg","Regimes do Fornecedor"],["sub","IVA Dedutível por Subcategoria"],["imp","Impostos"]];
+  let body="";
+  if(tab==="tx"){if(!o.T)o.T=JSON.parse(JSON.stringify(taxas()));
+    body=`<section class="fxsec"><p class="small muted" style="margin:0 0 6px">A taxa de cada produto vem desta tabela. Mudar a percentagem de uma taxa em uso pergunta se os produtos devem passar para a nova percentagem. Uma taxa em uso não se apaga: desativa-se (deixa de aparecer para escolher, mas os produtos mantêm-na).</p>
+    <div class="tw"><table class="g fxcp"><thead><tr><th>Descrição</th><th class="r" style="width:80px">%</th><th class="c" style="width:70px">Isento</th><th>Motivo de isenção (base legal)</th><th class="r" style="width:80px">Produtos</th><th class="c" style="width:90px">Estado</th><th style="width:120px"></th></tr></thead><tbody>${o.T.map((t,i)=>{const n=txUso(taxas().find(x=>x.id===t.id)||t);return`<tr${t.ativo===false?' style="opacity:.55"':""}><td><input class="in w" data-ivt="${i}|desc" value="${esc(t.desc||"")}"${ed?"":" disabled"}></td><td><input class="in r" type="number" step="any" data-ivt="${i}|pct" value="${esc(t.isento?0:t.pct)}"${ed&&!t.isento?"":" disabled"}></td><td class="c"><input type="checkbox" data-ivt="${i}|isento"${t.isento?" checked":""}${ed?"":" disabled"}></td><td><input class="in w" data-ivt="${i}|motivo" value="${esc(t.motivo||"")}"${ed&&t.isento?"":" disabled"} placeholder="${t.isento?"ex.: Isento — art. 12.º CIVA":""}"></td><td class="r">${n||"—"}</td><td class="c">${t.ativo===false?'<span class="pill">Inativa</span>':'<span class="pill good">Ativa</span>'}</td><td style="text-align:right;white-space:nowrap">${ed?(n?`<button type="button" class="lnk small" data-ivx="tog|${i}">${t.ativo===false?"Ativar":"Desativar"}</button>`:`<button type="button" class="lnk small" data-ivx="tog|${i}">${t.ativo===false?"Ativar":"Desativar"}</button> · <button type="button" class="lnk small" style="color:var(--bad)" data-ivx="del|${i}">Apagar</button>`):""}</td></tr>`}).join("")}</tbody></table></div>
+    ${ed?`<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn sm" data-ivx="new">+ Nova Taxa</button><span style="margin-left:auto"></span><button type="button" class="btn sm pri" data-ivx="savetx">Gravar Alterações</button></div>`:'<p class="small muted">Só a Contabilidade ou o Administrador alteram as taxas.</p>'}</section>`}
+  if(tab==="reg"){const L=(reglLoad().regIva||[]),F=COT.forn||[];
+    body=`<section class="fxsec"><p class="small muted" style="margin:0 0 6px"><b>Regra:</b> o regime do fornecedor prevalece sobre o produto. Se o regime <b>não liquida IVA</b>, as linhas dos pedidos desse fornecedor ficam com IVA 0 %, seja qual for o produto (as faturas só dão direito a dedução quando emitidas por fornecedores do regime geral).</p>
+    <div class="tw"><table class="g fxcp"><thead><tr><th>Regime de IVA</th><th class="c" style="width:200px">Liquida IVA nas faturas?</th><th class="r" style="width:110px">Fornecedores</th></tr></thead><tbody>${L.map(nm=>{const n=F.filter(f=>f.regIva===nm).length,lq=regLiq(nm);return`<tr><td>${esc(nm)}</td><td class="c">${ed?`<select class="in" data-ivreg="${esc(nm)}"><option value="S"${lq?" selected":""}>Sim — usa a taxa do produto</option><option value="N"${!lq?" selected":""}>Não — IVA 0 %</option></select>`:(lq?"Sim":"Não")}</td><td class="r">${n||"—"}</td></tr>`}).join("")}
+    <tr><td><span class="muted">Sem regime indicado</span></td><td class="c small muted">Usa a taxa do produto</td><td class="r">${F.filter(f=>!f.regIva).length||"—"}</td></tr></tbody></table></div>
+    <div style="margin-top:8px"><button type="button" class="btn sm" data-fxo="regl|regIva">✎ Editar os Nomes dos Regimes</button></div></section>`}
+  if(tab==="sub"){const q=fxNorm(o.q||""),R=fcatRows().filter(r=>r.sub),cnt={};(FX.prod||[]).forEach(p=>{if(p.ativo===false)return;const k=fxNorm(p.cat)+"|"+fxNorm(p.sub);cnt[k]=(cnt[k]||0)+1});
+    const L=R.filter(r=>!q||q.split(/\s+/).every(w=>fxNorm(r.cat+" "+r.sub).includes(w))).filter(r=>!o.so||(o.so==="N"?r.ivaDed==="N":o.so==="C"?r.ivaDed==="C":o.so==="sug"?(sugDed(r.cat,r.sub)&&r.ivaDed!==sugDed(r.cat,r.sub)):true)).sort((a,b)=>(a.cat+a.sub).localeCompare(b.cat+b.sub,"pt"));
+    const nSug=R.filter(r=>sugDed(r.cat,r.sub)&&r.ivaDed!==sugDed(r.cat,r.sub)).length;
+    body=`<section class="fxsec"><p class="small muted" style="margin:0 0 6px">O IVA dedutível decide-se aqui, uma vez por subcategoria. Os produtos herdam e ninguém precisa de o preencher no produto. <b>Não</b> = o IVA entra no custo (alojamento, alimentação, bebidas, receções, tabaco). <b>A confirmar</b> = tratado como não dedutível até a Contabilidade decidir. As despesas de viaturas seguem a classificação fiscal da viatura (Frota).</p>
+    <div class="fxflt" style="margin:0 0 8px"><input class="in w3" type="search" data-ivq="1" placeholder="Procurar categoria ou subcategoria…" value="${esc(o.q||"")}"><select class="in" data-ivso="1">${[["","Todas"],["N","Só não dedutíveis"],["C","Só a confirmar"],["sug","Sugestões por aplicar ("+nSug+")"]].map(([k,l])=>`<option value="${k}"${(o.so||"")===k?" selected":""}>${l}</option>`).join("")}</select>${ed&&nSug?`<button type="button" class="btn sm" data-ivx="sug">Aplicar as ${nSug} sugestões</button>`:""}<span class="small muted">${L.length} subcategoria(s)</span></div>
+    <div class="tw" style="max-height:58vh;overflow:auto"><table class="g fxcp"><thead><tr><th>Categoria</th><th>Subcategoria</th><th class="r" style="width:80px">Produtos</th><th class="c" style="width:120px">Sugestão</th><th class="c" style="width:170px">IVA Dedutível</th></tr></thead><tbody>${L.map(r=>{const v=r.ivaDed==="N"||r.ivaDed==="C"?r.ivaDed:"S",sg=sugDed(r.cat,r.sub);return`<tr><td class="small">${esc(r.cat)}</td><td>${esc(r.sub)}</td><td class="r">${cnt[fxNorm(r.cat)+"|"+fxNorm(r.sub)]||"—"}</td><td class="c small">${sg&&sg!==v?'<span class="pill warn">Não dedutível?</span>':""}</td><td class="c">${ed?`<select class="in" data-ivsub="${esc(r.id)}"><option value="S"${v==="S"?" selected":""}>Sim</option><option value="N"${v==="N"?" selected":""}>Não</option><option value="C"${v==="C"?" selected":""}>A confirmar</option></select>`:dedLbl(v)}</td></tr>`}).join("")||'<tr><td colspan="5" class="muted">Nenhuma subcategoria.</td></tr>'}</tbody></table></div></section>`}
+  if(tab==="imp"){const L=(IMP_TIPOS||[]).filter(t=>!/^PPP/.test(t));
+    body=`<section class="fxsec"><p class="small muted" style="margin:0 0 6px">Tipos de imposto usados em Impostos e nos movimentos «PE». Para editar, renomear ou apagar use o botão abaixo. Ao renomear, os impostos, movimentos e pedidos já registados passam para o novo nome.</p>
+    <div class="tw"><table class="g fxcp"><thead><tr><th>Imposto</th><th class="r" style="width:110px">Registos</th></tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t)}</td><td class="r">${(FX.fisc||[]).filter(f=>f.imp===t||(f.linhas||[]).some(l=>l.imp===t)).length||"—"}</td></tr>`).join("")}</tbody></table></div>
+    <div style="margin-top:8px">${ed?`<button type="button" class="btn sm pri" data-ivx="impgo">✎ Editar, Renomear ou Apagar Impostos</button>`:'<span class="small muted">Só a Contabilidade ou o Administrador alteram os impostos.</span>'}</div></section>`}
+  const H=(CFG().hist||[]).slice().reverse();
+  return fxHead("IVA","Taxas e Regimes de IVA","Registo único das taxas, dos regimes dos fornecedores e do IVA dedutível — usado nos produtos, nos pedidos e nos centros de custo.")
+   +`<section class="fxsec"><div class="fxtipos">${tabs.map(([k,l])=>`<button type="button" class="fxtipo${tab===k?" on":""}" data-ivtab="${k}">${l}</button>`).join("")}</div></section>${body}
+   ${H.length?`<details class="fxsec"><summary class="small"><b>Histórico de alterações (${H.length})</b></summary><div class="small" style="max-height:200px;overflow:auto">${H.map(x=>`<div>${esc(String(x.d).slice(0,16).replace("T"," "))} · ${esc(nomeP(x.por))} · ${esc(x.t)}</div>`).join("")}</div></details>`:""}
+   <div class="nvft"><span id="fxst" class="small" style="color:var(--warn)"></span><button type="button" class="btn" data-fxo="close">Fechar</button></div>`};
+const red=()=>{const p=document.querySelector("#fxdw .pan"),y=p?p.scrollTop:0;fxDraw();const q=document.querySelector("#fxdw .pan");if(q)q.scrollTop=y};
+document.addEventListener("click",async e=>{if(!FXD||FXD.k!=="ivacfg")return;const t=e.target.closest&&e.target.closest("[data-ivtab],[data-ivx]");if(!t)return;e.preventDefault();e.stopPropagation();const o=FXD.o,st=()=>document.getElementById("fxst");
+  if(t.dataset.ivtab){o.tab=t.dataset.ivtab;o.T=null;return fxDraw()}
+  const[a,i]=t.dataset.ivx.split("|");if(!isFisc())return toast("Só a Contabilidade ou o Administrador alteram o IVA.");
+  if(a==="new"){o.T.push({id:"t"+Date.now().toString(36),pct:"",desc:"",ativo:true});return red()}
+  if(a==="tog"){o.T[+i].ativo=o.T[+i].ativo===false;return red()}
+  if(a==="del"){const x=o.T[+i];if(!await uiConfirm("Apagar a taxa «"+(x.desc||x.pct+"%")+"»?"))return;o.T.splice(+i,1);return red()}
+  if(a==="savetx"){const T=o.T,old=taxas();for(const x of T){x.desc=String(x.desc||"").trim();if(!x.isento&&!(N(x.pct)>0)){st().textContent="Indique a percentagem de cada taxa (ou marque Isento).";return}if(!x.desc)x.desc=x.isento?"Isento":fmtN(N(x.pct),0)+"%";if(x.isento)x.pct=0;else x.pct=N(x.pct)}
+    const dupP=T.filter(x=>!x.isento&&x.ativo!==false).map(x=>x.pct).filter((v,k,A)=>A.indexOf(v)!==k);if(dupP.length){st().textContent="Há duas taxas ativas com "+dupP[0]+"%.";return}
+    const ch=[];for(const x of T){const y=old.find(z=>z.id===x.id);if(y&&!y.isento&&!x.isento&&N(y.pct)!==N(x.pct)){const P=(FX.prod||[]).filter(p=>!p.isento&&N(p.iva)===N(y.pct));if(P.length&&await uiConfirm(P.length+" produto(s) estão a "+y.pct+"%. Passá-los para "+x.pct+"%?"))ch.push([P,x.pct])}}
+    const dif=T.map(x=>{const y=old.find(z=>z.id===x.id);return!y?"nova «"+x.desc+"» "+(x.isento?"isento":x.pct+"%"):JSON.stringify([y.desc,y.pct,!!y.isento,y.motivo||"",y.ativo!==false])!==JSON.stringify([x.desc,x.pct,!!x.isento,x.motivo||"",x.ativo!==false])?"«"+x.desc+"» alterada":""}).filter(Boolean).concat(old.filter(y=>!T.some(x=>x.id===y.id)).map(y=>"«"+y.desc+"» apagada"));
+    await cfgPut(c=>{c.taxas=T},"Taxas de IVA: "+(dif.join("; ")||"sem alterações"));
+    for(const[P,v]of ch)for(const p of P)await fxPut("prod",Object.assign({},p,{iva:v,hist:(p.hist||[]).concat([{d:new Date().toISOString(),por:(meU()||{}).nome||"",t:"IVA alterado para "+v+"% (taxa de IVA alterada)"}])}));
+    o.T=null;toast("Taxas de IVA gravadas.");return fxDraw()}
+  if(a==="sug"){const R=fcatRows().map(r=>{const s=r.sub?sugDed(r.cat,r.sub):"";return s&&r.ivaDed!==s?Object.assign({},r,{ivaDed:s}):r});const n=R.filter((r,k)=>r!==fcatRows()[k]).length;if(!await uiConfirm("Marcar "+n+" subcategoria(s) como «IVA não dedutível»?"))return;await fcatsSave(R);await cfgPut(()=>{},"IVA dedutível: aplicadas "+n+" sugestões");return fxDraw()}
+  if(a==="impgo"){const sv=FXD;FXD=null;return fxOpen("subtipos",{t:"PE"},{saved:sv})}
+},true);
+document.addEventListener("input",e=>{const t=e.target;if(!FXD||FXD.k!=="ivacfg"||!t.dataset)return;if(t.dataset.ivt){const[i,k]=t.dataset.ivt.split("|");const x=FXD.o.T[+i];if(k==="isento"){x.isento=t.checked;if(x.isento)x.pct=0;return red()}x[k]=k==="pct"?t.value:t.value}
+  if(t.dataset.ivq!=null){FXD.o.q=t.value;const p=t.selectionStart;fxDraw();const n=document.querySelector("[data-ivq]");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}}},true);
+document.addEventListener("change",async e=>{const t=e.target;if(!FXD||FXD.k!=="ivacfg"||!t.dataset)return;
+  if(t.dataset.ivt&&t.type==="checkbox"){const[i]=t.dataset.ivt.split("|");FXD.o.T[+i].isento=t.checked;if(t.checked)FXD.o.T[+i].pct=0;return red()}
+  if(t.dataset.ivso!=null){FXD.o.so=t.value;return fxDraw()}
+  if(!isFisc())return;
+  if(t.dataset.ivreg){const nm=t.dataset.ivreg,v=t.value==="S";await cfgPut(c=>{c.regimes=Object.assign({},c.regimes,{[nm]:v})},"Regime «"+nm+"»: liquida IVA = "+(v?"Sim":"Não"));toast("Regime gravado.");return red()}
+  if(t.dataset.ivsub){const id=t.dataset.ivsub,v=t.value,R=fcatRows().map(r=>r.id===id?Object.assign({},r,{ivaDed:v==="S"?"":v}):r),r0=fcatRows().find(r=>r.id===id);await fcatsSave(R);await cfgPut(()=>{},"IVA dedutível de «"+(r0?r0.cat+" › "+r0.sub:id)+"»: "+(v==="N"?"Não":v==="C"?"A confirmar":"Sim"));return red()}},true);
+// renomear um imposto: os impostos registados (Fiscal) passam também para o novo nome
+movSubSave=(function(S0){return async function(t,L){const old=t==="PE"?(IMP_TIPOS||[]).slice():null;const r=await S0.apply(this,arguments);
+  try{if(old&&L.length===old.length){const k=old.findIndex((v,j)=>v!==L[j]);if(k>=0&&old.filter((v,j)=>v!==L[j]).length===1){const a=old[k],b=L[k];for(const f of (FX.fisc||[]).filter(f=>f.imp===a||(f.linhas||[]).some(l=>l.imp===a))){const c=JSON.parse(JSON.stringify(f));if(c.imp===a)c.imp=b;(c.linhas||[]).forEach(l=>{if(l.imp===a)l.imp=b});await fxPut("fisc",c)}}}}catch(e){console.warn("v736 imp",e)}return r}})(movSubSave);
+
+// ---------------- produtos: catálogo (coluna IVA Dedutível, botão Taxas de IVA) e Por Validar
+const simT=s=>fxNorm(String(s||"").replace(/²/g,"2")).replace(/(\d)\s*[x×]\s*(\d)/g,"$1x$2").replace(/[^a-z0-9x]+/g," ").trim().split(" ").filter(w=>w.length>=2);
+const simil=(a,b)=>{const A=simT(a),B=simT(b);if(!A.length||!B.length)return 0;return A.filter(w=>B.includes(w)).length/Math.max(A.length,B.length)};
+const ivaTxt=p=>p.isento||(!isBlank(p.iva)&&N(p.iva)===0)?"Isento":isBlank(p.iva)?"":fmtN(N(p.iva),0)+"%";
+const precoTxt=p=>{try{const pr=p.pu?{pu:p.pu}:prodPreco(p);return pr&&N(pr.pu)?fmtN(N(pr.pu),2):"—"}catch(e){return"—"}};
+V.cprod=(function(V0){return function(){let h=V0.apply(this,arguments);try{
+  h=h.replace('<button type="button" class="btn" data-fxo="prodcats">Categorias</button>','<button type="button" class="btn" data-fxo="prodcats">Categorias</button><button type="button" class="btn" data-ivopen="tx">Taxas de IVA</button>');
+  const M=FXF.cprodM||"";
+  if(M===""){h=h.replace(/<colgroup>[\s\S]*?<\/colgroup>/,'<colgroup><col style="width:9%"><col style="width:23%"><col style="width:7%"><col style="width:5%"><col style="width:15%"><col style="width:14%"><col style="width:5%"><col style="width:7%"><col style="width:5%"><col style="width:8%"><col style="width:2%"></colgroup>').replace('<th class="r">IVA</th>','<th class="r">IVA</th><th class="c">IVA Ded.</th>');
+    h=h.replace(/<tr data-fxo="prodedit\|([^"]+)"[\s\S]*?<\/tr>/g,(row,id)=>{const p=(FX.prod||[]).find(x=>x.id===id);if(!p)return row;const T=row.split("</td>");if(T.length<8)return row;T[6]=T[6]+'</td><td class="c">'+dedLbl(dedOf(p.cat,p.sub)).replace("</span>","</span>");return T.join("</td>")})}
+  if(M==="prov"){const q=fxNorm(PRF.q||""),W=q.split(/\s+/).filter(Boolean);const L=(FX.prod||[]).filter(PRV).filter(p=>!W.length||W.every(w=>fxNorm([p.codigo,p.desc,p.descExtra,p.cat,p.sub,p.forn,p.criadoPor].join(" ")).includes(w))).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)));
+    const C=(FX.prod||[]).filter(x=>x.ativo!==false&&!PRV(x));
+    const tab=`<div class="fxflt"><input class="in w3" type="search" id="prodQ" placeholder="Procurar código, descrição, categoria, quem criou…" value="${esc(PRF.q||"")}"><span class="small muted">${L.length} produto(s) por validar</span></div>
+    <section class="blk" style="padding:0">${L.length?`<div class="tw" style="border:0"><table class="g fxcp" style="table-layout:fixed;width:100%"><colgroup><col style="width:8%"><col style="width:15%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:10%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:9%"><col style="width:7%"><col style="width:12%"></colgroup><thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Un.</th><th>Categoria</th><th>Subcategoria</th><th class="r">IVA</th><th class="c">IVA Ded.</th><th class="c">Ret. Fonte</th><th class="r">Preço Ref.</th><th>Criado por</th><th class="c">Em</th><th>Parecidos</th></tr></thead><tbody>${L.map(p=>{const S=C.map(x=>({x,s:simil(p.desc+" "+(p.descExtra||""),x.desc+" "+(x.descExtra||""))})).filter(z=>z.s>=0.5).sort((a,b)=>b.s-a.s).slice(0,3);const kw=KWN.test(String(p.desc||"").toUpperCase())&&dedOf(p.cat,p.sub)==="S";
+      return`<tr data-fxo="prodedit|${p.id}" style="cursor:pointer" title="Clique para validar, juntar ou recusar"><td><b>${esc(p.codigo)}</b></td><td style="white-space:normal">${esc(p.desc)}${p.descExtra?`<div class="small muted">${esc(p.descExtra)}</div>`:""}${kw||p.ivaChk?`<div class="small" style="color:var(--warn)">⚠ verificar IVA: parece alojamento / alimentação</div>`:""}</td><td class="small">${p.tipo==="serv"?"Serviço":"Produto"}</td><td>${esc(p.un||"")}</td><td class="small" style="white-space:normal">${esc(p.cat||"")||'<span class="muted">—</span>'}</td><td class="small" style="white-space:normal">${esc(p.sub||"")||'<span class="muted">—</span>'}</td><td class="r">${ivaTxt(p)}</td><td class="c">${dedLbl(dedOf(p.cat,p.sub))}</td><td class="c">${p.tipo==="serv"?(p.retFonte||"—"):'<span class="muted">—</span>'}</td><td class="r">${precoTxt(p)}</td><td class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(nomeP(p.criadoPor||""))}">${esc(nomeP(p.criadoPor||""))}</td><td class="c small">${p.criadoEm?fmtD(String(p.criadoEm).slice(0,10)):""}</td><td class="small" style="overflow:hidden">${S.length?S.map(z=>`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(z.x.codigo+" · "+z.x.desc)}"><span class="pill warn">${esc(z.x.codigo)}</span> ${esc(z.x.desc)}</div>`).join(""):'<span class="muted">nenhum</span>'}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="muted" style="padding:14px">${W.length?"Nenhum produto por validar corresponde à pesquisa.":"✓ Não há produtos por validar."}</p>`}</section>`;
+    const k=h.indexOf('<section class="blk" style="padding:0">');if(k>=0){const e2=h.indexOf("</section>",k);h=h.slice(0,k)+tab+h.slice(e2+10)}}
+  }catch(e){console.warn("v736 cprod",e)}return h}})(V.cprod);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ivopen]");if(!b)return;e.preventDefault();e.stopPropagation();fxOpen("ivacfg",{tab:b.dataset.ivopen})},true);
+// ficha do produto: taxas do registo e IVA dedutível herdado
+FXDRAW.prod=(function(D0){return function(){let h=D0.apply(this,arguments);try{const p=FXD.o,T=taxas();const cur=p._iva;
+  h=h.replace(/(<select[^>]*data-fx="_iva"[^>]*>)[\s\S]*?(<\/select>)/,(m,a,b)=>{const ops=[["","— escolher —"]].concat(T.filter(t=>t.ativo!==false||(t.isento?String(cur).startsWith("ISENTO"):String(cur)===String(t.pct))).map(t=>[t.isento?"ISENTO|"+t.id:String(t.pct),t.isento?(t.desc||"Isento")+(t.motivo?" — "+t.motivo:""):fmtN(N(t.pct),0)+"%"+(t.desc?" — "+t.desc:"")]));
+    const curV=String(cur||"").startsWith("ISENTO")?(cur==="ISENTO"?"ISENTO|"+((T.find(t=>t.id===p.ivaTx&&t.isento)||T.find(t=>t.isento)||{}).id||""):cur):String(cur||"");
+    return a+ops.map(([v,l])=>`<option value="${esc(v)}"${v===curV?" selected":""}>${esc(l)}</option>`).join("")+b});
+  const d=dedOf(p.cat,p.sub);h=h.replace(/(<select[^>]*data-fx="_iva"[^>]*>[\s\S]*?<\/select>\s*<\/label>)/,`$1<label><span>IVA Dedutível</span><span style="padding:6px 0">${dedLbl(d)} <span class="small muted">pela subcategoria${isFisc()?' · <button type="button" class="lnk small" data-ivopen="sub">alterar</button>':""}</span></span></label>`);
+  if(KWN.test(String(p.desc||"").toUpperCase())&&d==="S")h=h.replace('<section class="fxsec pform">','<div class="small" style="background:#fff7e6;border:1px solid #f0c36d;border-radius:8px;padding:6px 10px;margin:0 0 8px">⚠ A descrição parece <b>alojamento, alimentação ou bebidas</b>, mas a subcategoria escolhida tem IVA dedutível. Confirme a subcategoria — estas despesas têm IVA não dedutível.</div><section class="fxsec pform">')}catch(e){console.warn("v736 prod",e)}return h}})(FXDRAW.prod);
+prodSave=(function(S0){return async function(){try{const p=FXD&&FXD.o;if(p&&String(p._iva||"").startsWith("ISENTO|")){p.ivaTx=p._iva.split("|")[1];p._iva="ISENTO"}else if(p&&p._iva&&p._iva!=="ISENTO")p.ivaTx=(taxas().find(t=>!t.isento&&String(t.pct)===String(p._iva))||{}).id||"";
+    if(p&&KWN.test(String(p.desc||"").toUpperCase())&&dedOf(p.cat,p.sub)==="S"){if(isPV()){if(!await uiConfirm("A descrição parece alojamento / alimentação, mas a subcategoria «"+(p.sub||p.cat||"")+"» tem IVA dedutível. Gravar mesmo assim?"))return}else p.ivaChk=true}else if(p)delete p.ivaChk}catch(e){}return S0.apply(this,arguments)}})(prodSave);
+// ---------------- regra: o regime do fornecedor prevalece sobre o produto
+const fornDe=r=>(COT.forn||[]).find(x=>x.id===r.fornId)||(COT.forn||[]).find(x=>fxNorm(x.nome)===fxNorm(r.forn||""));
+fxAfter=(function(A0){return function(p){const res=A0.apply(this,arguments);try{if(FXD&&FXD.k==="rpf"){const r=FXD.o,f=fornDe(r);if(f&&f.regIva&&!regLiq(f.regIva)){const mi=/^itens\.(\d+)\.(cod|desc)$/.exec(p);if(p==="forn"||p==="fornId")(r.itens||[]).forEach(it=>{if(N(it.iva))it.iva=0});else if(mi){const it=r.itens[+mi[1]];if(it&&N(it.iva))it.iva=0}}}}catch(e){console.warn("v736 forn",e)}return res}})(fxAfter);
+FXDRAW.rpf=(function(D0){return function(){let h=D0.apply(this,arguments);try{const r=FXD.o,f=fornDe(r);if(f&&f.regIva&&!regLiq(f.regIva)){const com=(r.itens||[]).some(it=>N(it.iva)>0);
+  const nt=`<div class="small" style="background:${com?"#fff1f0":"#f3f6fa"};border:1px solid ${com?"#e8a39b":"#cfd8e3"};border-radius:8px;padding:6px 10px;margin:0 0 8px">ℹ O fornecedor <b>${esc(f.nome||"")}</b> está no «${esc(f.regIva)}»: as faturas dele não têm IVA dedutível — o IVA das linhas fica a 0 %.${com?" <b>Há linhas com IVA:</b> confirme com a fatura.":""}</div>`;const k=h.indexOf('<section class="fxsec"');if(k>=0)h=h.slice(0,k)+nt+h.slice(k)}}catch(e){}return h}})(FXDRAW.rpf);
+// ---------------- frota: classificação fiscal
+FXDRAW.frota=(function(D0){return function(){let h=D0.apply(this,arguments);try{const o=FXD.o,ed=isFisc();const fld=ed?fxIn("classFiscal","Classificação fiscal (IVA)",{t:"sel",opts:FCLS}):`<label><span>Classificação fiscal (IVA)</span><span style="padding:6px 0">${esc((FCLS.find(x=>x[0]===(o.classFiscal||""))||FCLS[0])[1])}</span></label>`;
+  h=h.replace(/(<section class="fxsec"><h3>Dados da viatura \/ máquina<\/h3><div class="fxg">)/,"$1"+fld)}catch(e){}return h}})(FXDRAW.frota);
+// ---------------- utilizador: papel de Contabilidade
+try{const DU=drawUser;drawUser=function(){const r=DU.apply(this,arguments);try{const H=document.getElementById("drawerHost"),x=typeof UEDIT!=="undefined"&&UEDIT;if(!H||!x||H.querySelector(".ufisc"))return r;const g=H.querySelector(".ucpap div");if(g)g.insertAdjacentHTML("beforeend",`<label class="ufisc"><input type="checkbox" data-ucp="fiscal"${x.fiscal===true?" checked":""}> Contabilidade — gere IVA e Impostos</label>`)}catch(e){}return r}}catch(e){}
+})();
+</script>
+
+<script>
+/* v737: empréstimo criado a partir de saídas do extrato — mostra os dados do empréstimo (terceiro, valor, finalidade) com o valor das saídas; sem IBAN obrigatório (o dinheiro já saiu do banco) */
+(function(){
+FXDRAW.rpf=(function(D0){return function(){try{const r=FXD&&FXD.o;if(r&&FXD.fromMov&&r.tipo==="EMPRESTIMO"){r.emp=r.emp||{};if(!N(r.emp.valor)){const L=(FXD.fromMov||[]).map(id=>FX.mov.find(z=>z.id===id)).filter(Boolean);const v=L.reduce((s,z)=>s+(typeof asRest==="function"?asRest(z):Math.abs(N(z.valor))),0);if(v>0)r.emp.valor=Math.round(v*100)/100}if(!r.emp.modo)r.emp.modo="Transferência";if(!r.venc)r.venc=r.data}}catch(e){}return D0.apply(this,arguments)}})(FXDRAW.rpf);
+})();
+</script>
+<script>
+/* v738: empréstimos na conciliação — primeiro os empréstimos já criados e ainda por conciliar (sem duplicar); várias saídas EMP vão direto para o separador Empréstimo */
+(function(){
+const ligDe=r=>(FX.mov||[]).filter(z=>z.lig&&z.lig.k==="rp"&&[z.lig.id,...(z.lig.rps||[])].includes(r.id)).reduce((s,z)=>s+(z.lig.rps&&z.lig.rps.length>1?0:Math.abs(N(z.lig.valor||z.valor))),0);
+// empréstimos concedidos ainda por conciliar: pagos no Centro de Pagamentos sem movimento do banco, ou aprovados e ainda por pagar
+function empPend(){return(FX.rp||[]).filter(r=>r.tipo==="EMPRESTIMO"&&!["Rejeitado","Anulado"].includes(r.estado)).map(r=>{const tot=rpTot(r).tot,pg=rpPago(r),lg=ligDe(r),livre=Math.max(0,pg-lg),falta=Math.max(0,tot-pg);return{r,tot,pg,lg,livre,falta,pend:livre+falta}}).filter(x=>x.pend>0.5)}
+window.empPend=empPend;
+const igual=(x,v)=>Math.abs(x.livre-v)<=0.5||Math.abs(x.falta-v)<=0.5||Math.abs(x.pend-v)<=0.5;
+const score=(x,v,desc)=>{let s=0;if(igual(x,v))s+=10;const b=fxNorm(rpBenef(x.r)||"").split(/[\s,.\-]+/).filter(w=>w.length>=3);if(b.some(w=>fxNorm(desc||"").includes(w)))s+=3;return s};
+const tbl=(L,v,desc,sel,attr)=>`<div class="tw" style="max-height:260px;overflow:auto"><table class="g fxcp"><thead><tr><th style="width:28px"></th><th>Pedido</th><th>Terceiro</th><th class="c">Data</th><th class="r">Valor</th><th class="r">Pago sem banco</th><th class="r">Por pagar</th><th></th></tr></thead><tbody>${L.map(x=>`<tr style="cursor:pointer${sel===x.r.id?";background:#eef7f1":""}" ${attr}="${esc(x.r.id)}"><td><input type="radio"${sel===x.r.id?" checked":""}></td><td><b>${esc(x.r.num||"")}</b></td><td class="small">${esc(rpBenef(x.r)||"")}</td><td class="c small">${fmtD(x.r.data||"")}</td><td class="r">${fmtN(x.tot,2)}</td><td class="r">${x.livre>0.5?fmtN(x.livre,2):"—"}</td><td class="r">${x.falta>0.5?fmtN(x.falta,2):"—"}</td><td class="small">${igual(x,v)?'<span class="pill good">✓ valor igual</span>':score(x,v,desc)>=3?'<span class="pill warn">mesmo terceiro</span>':""}</td></tr>`).join("")}</tbody></table></div>`;
+// 1) um movimento: ecrã «Empréstimo»
+FXDRAW.empmov=(function(D0){return function(){const o=FXD.o,m=FX.mov.find(z=>z.id===FXD.id);let L=[];try{if(m&&o.cat==="conc"&&N(m.valor)<0){const v=Math.abs(N(m.valor));L=empPend().sort((a,b)=>score(b,v,m.desc)-score(a,v,m.desc)||(b.r.data||"").localeCompare(a.r.data||""));
+    if(!o._auto){o._auto=1;const g=L.find(x=>igual(x,v));if(o.sel==null||o.sel==="__novo")o.sel=g?g.r.id:""}}}catch(e){console.warn("v738",e)}
+  let h=D0.apply(this,arguments);try{if(L.length&&m){const v=Math.abs(N(m.valor));
+    const sec=`<section class="fxsec" style="border-color:#1f5fd1;background:#f4f8ff"><h3>Empréstimos Já Criados por Conciliar (${L.length})</h3><p class="small" style="margin:0 0 6px">Para não duplicar: se esta saída pertence a um destes empréstimos, escolha-o — fica só ligado ao banco (se já foi pago no Centro de Pagamentos, o pagamento não se repete). Só crie um novo se não for nenhum destes.</p>${tbl(L,v,m.desc,o.sel,"data-emp738")}<div style="margin-top:6px"><button type="button" class="btn sm pri" data-emp738="__novo">＋ Novo Empréstimo</button></div></section>`;
+    const k=h.indexOf('<section class="fxsec"><h3>Empréstimo Concedido</h3>');if(k>=0){
+      const end=(()=>{let d=0;const re=/<\/?section\b/g;re.lastIndex=k;let mm;while((mm=re.exec(h))){if(mm[0]==="<section")d++;else{d--;if(d===0)return h.indexOf(">",mm.index)+1}}return h.length})();
+      let form=h.slice(k,end).replace(/<div class="fxg">\s*<label[^>]*>\s*<span>Empréstimo \(novo ou já existente\)[\s\S]*?<\/label>\s*<\/div>/,"");
+      const f0=h.lastIndexOf('<div class="nvft">'),foot=f0>end?h.slice(f0):"";const rest=f0>end?h.slice(end,f0):h.slice(end);
+      if(o.sel==="__novo"){const pop=`<div class="emp738pop" style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto"><div style="background:#fff;border-radius:12px;max-width:1000px;width:100%;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25)"><div style="display:flex;align-items:center;margin-bottom:8px"><h3 style="margin:0;flex:1">Novo Empréstimo Concedido · ${fmtN(v,2)}</h3><button type="button" class="btn sm" data-emp738="">✕ Fechar</button></div>${form.replace('<h3>Empréstimo Concedido</h3>','')}<div class="nvft"><span class="small" style="color:var(--warn)">${(FXD.err||[]).length?"Falta preencher: "+esc(FXD.err.join(", "))+".":""}</span><button type="button" class="btn" data-emp738="">Cancelar</button><button type="button" class="btn pri" data-empm="save">Gravar e Conciliar</button></div></div></div>`;
+        h=h.slice(0,k)+sec+(rest+foot).replace(/<button[^>]*data-empm="save"[^>]*>[\s\S]*?<\/button>/,"")+pop}
+      else if(!o.sel){h=h.slice(0,k)+sec+`<p class="small muted" style="margin:4px 2px 10px">Escolha na lista o empréstimo a que esta saída pertence, ou clique em «＋ Novo Empréstimo».</p>`+(rest+foot).replace(/<button[^>]*data-empm="save"[^>]*>[\s\S]*?<\/button>/,"")}
+      else h=h.slice(0,k)+sec+form+h.slice(end)}}}catch(e){console.warn("v738",e)}return h}})(FXDRAW.empmov);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-emp738]");if(!t||!FXD||FXD.k!=="empmov")return;e.preventDefault();e.stopPropagation();FXD.o.sel=t.dataset.emp738;FXD.err=null;fxDraw()},true);
+// novo empréstimo quando há um com o mesmo valor por conciliar: confirmar
+window.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest('[data-empm="save"]');if(!b||!FXD||FXD.k!=="empmov"||b.dataset.ok738)return;const o=FXD.o,m=FX.mov.find(z=>z.id===FXD.id);if(!m||o.cat!=="conc"||o.sel!=="__novo"||N(m.valor)>=0)return;const v=Math.abs(N(m.valor)),g=empPend().filter(x=>igual(x,v));if(!g.length)return;
+  e.preventDefault();e.stopImmediatePropagation();if(!await uiConfirm("Já existe "+g.map(x=>x.r.num+" ("+(rpBenef(x.r)||"")+")").join(", ")+" com "+fmtN(v,2)+" por conciliar. Criar mesmo assim um empréstimo NOVO?"))return;b.dataset.ok738="1";b.click();delete b.dataset.ok738},true);
+// 2) várias saídas EMP selecionadas: aviso com os empréstimos por conciliar + criar novo já no separador Empréstimo
+FXDRAW.conc=(function(D0){return function(){let h=D0.apply(this,arguments);try{const L=concMovs();if(L.length<2||!L.every(z=>z.tipo==="EMP"&&N(z.valor)<0&&!z.lig))return h;const v=Math.abs(L.reduce((s,z)=>s+N(z.valor),0)),desc=L.map(z=>z.desc||"").join(" "),P=empPend().sort((a,b)=>score(b,v,desc)-score(a,v,desc)),o=FXD.o||{};
+    const sel=(()=>{try{const C=concCands(concVirt(L),o.q),x=C[o.pick];return x&&x.k==="rp"?x.x.r.id:""}catch(e){return""}})();
+    const sec=`<section class="fxsec" style="border-color:#1f5fd1;background:#f4f8ff"><h3>Empréstimo — ${L.length} Saídas · ${fmtN(v,2)}</h3>${P.length?`<p class="small" style="margin:0 0 6px">Empréstimos já criados e ainda por conciliar. Se estas saídas pertencem a um deles, escolha-o (não se cria nada de novo).</p>${tbl(P,v,desc,sel,"data-emp738m")}`:`<p class="small muted" style="margin:0 0 6px">Não há empréstimos criados por conciliar.</p>`}<div style="margin-top:6px"><button type="button" class="btn sm pri" data-emp738new="1">＋ Novo Empréstimo com estas ${L.length} saídas</button></div></section>`;
+    const k=h.indexOf('<section class="fxsec"');h=k>=0?h.slice(0,k)+sec+h.slice(k):sec+h;{const a=h.indexOf("Ainda não está no Centro de Pagamentos?");if(a>=0){const i=h.lastIndexOf("<section",a),j=h.indexOf("</section>",a);if(i>=0&&j>0)h=h.slice(0,i)+h.slice(j+10)}}}catch(e){console.warn("v738 conc",e)}return h}})(FXDRAW.conc);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-emp738m],[data-emp738new]");if(!t||!FXD||FXD.k!=="conc")return;e.preventDefault();e.stopPropagation();const L=concMovs();
+  if(t.dataset.emp738new){const ids=L.map(z=>z.id);FXD=null;return rpfDeMovs(ids)}
+  try{const C=concCands(concVirt(L),FXD.o.q),i=C.findIndex(x=>x.k==="rp"&&x.x.r.id===t.dataset.emp738m);if(i<0){FXD.o.q=(FX.rp.find(r=>r.id===t.dataset.emp738m)||{}).num||"";const C2=concCands(concVirt(L),FXD.o.q),j=C2.findIndex(x=>x.k==="rp"&&x.x.r.id===t.dataset.emp738m);FXD.o.pick=j>=0?j:null}else FXD.o.pick=i}catch(err){console.warn(err)}fxDraw();setTimeout(()=>{const ok=document.querySelector("#drawerHost [data-alok]");if(ok)ok.scrollIntoView({block:"center"})},50)},true);
+// 3) pedido criado a partir de saídas que são todas EMP: abre logo no separador Empréstimo
+fxOpen=(function(O0){return function(k,o,x){try{if(k==="rpf"&&o&&x&&x.fromMov&&o.tipo!=="EMPRESTIMO"){const L=x.fromMov.map(id=>FX.mov.find(z=>z.id===id)).filter(Boolean);if(L.length&&L.every(z=>z.tipo==="EMP"&&N(z.valor)<0)){o.tipo="EMPRESTIMO";o.cc=RP_CC_DEF.EMPRESTIMO||"";o.emp=o.emp||{};o.venc=o.venc||o.data}}}catch(e){}return O0.apply(this,arguments)}})(fxOpen);
+})();
+</script>
+
+<script>
+/* v740 — Coerência das conciliações:
+   1) nenhuma gravação feita com dados desatualizados apaga ou troca a conciliação de um movimento (é reposta) — evita casos como o dos 20 000,00 do BCGA 07;
+   2) histórico de conciliação em cada movimento (quem conciliou / desconciliou e quando);
+   3) desconciliar desfaz tudo em todos os pedidos ligados (vários pedidos, fundo de maneio), com aviso claro; os registos criados pela própria conciliação são apagados;
+   4) despesa sem comprovante: mostra os movimentos bancários com que foi conciliada. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 740"}catch(e){}
+const rpById=id=>(FX.rp||[]).find(r=>r.id===id),dscById=id=>(FX.dsc||[]).find(d=>d.id===id);
+const J=x=>JSON.stringify(x==null?null:x);
+const sig=l=>l?J({k:l.k,id:l.id,key:l.key,multi:l.multi||null,grupo:l.grupo||null,valor:l.valor??null}):"";
+const dbOn=()=>typeof DB!=="undefined"&&!!DB;
+const srvGet=async id=>{if(!dbOn()||!id)return null;try{const sn=await DB.collection(FXC.mov).doc(id).get();return sn&&sn.exists?dbCl(sn.data()):null}catch(e){return null}};
+let UNL=0;// janela em que o utilizador está a desconciliar de propósito
+window.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-fxo^="desconc|"]');if(b)UNL=Date.now()+90000},true);
+// ---------- 1+2) guarda nas gravações de movimentos
+fxPut=(function(P0){return async function(k,o){
+  if(k!=="mov"||!o||!o.id||!dbOn())return P0.apply(this,arguments);
+  const prev=o.atualizado||"";const srv=await srvGet(o.id);
+  if(srv){const stale=!!(prev&&srv.atualizado&&srv.atualizado!==prev);
+    if(stale&&srv.lig&&sig(srv.lig)!==sig(o.lig)){
+      const novo=o.lig&&o.lig.em===isoToday()&&o.lig.por===meNome()&&sig(o.lig)!==sig(srv.lig)&&!(Date.now()<UNL);
+      if(novo){const L=(FX.mov||[]),i=L.findIndex(x=>x.id===o.id);if(i>=0)L[i]=Object.assign({},srv,{id:o.id});
+        throw new Error("este movimento já tinha sido conciliado por "+(srv.lig.por||"outro utilizador")+" ("+(srv.lig.t||"")+"). Os dados foram atualizados; verifique antes de voltar a conciliar.")}
+      if(!(Date.now()<UNL&&!o.lig)){o.lig=dbCl(srv.lig);if(!(o.comps&&o.comps.length)&&srv.comps&&srv.comps.length)o.comps=dbCl(srv.comps);
+        try{toast("⚠ O movimento de "+fmtD(o.data)+" ("+fmtN(N(o.valor),2)+") tinha sido alterado noutro computador — a conciliação foi mantida.")}catch(e){}}}
+    // histórico de conciliação
+    const a=sig(srv.lig),b=sig(o.lig);let H=Array.isArray(srv.ligHist)?srv.ligHist.slice():[];(o.ligHist||[]).forEach(x=>{if(!H.some(y=>y.d===x.d&&y.a===x.a))H.push(x)});
+    if(a!==b){H.push({d:new Date().toISOString(),por:meNome(),a:!o.lig?"Desconciliado":!srv.lig?"Conciliado":"Conciliação alterada",t:String((o.lig||srv.lig||{}).t||"").slice(0,160),v:N((o.lig||srv.lig||{}).valor)||Math.abs(N(o.valor))})}
+    if(H.length)o.ligHist=H.slice(-40)}
+  else if(o.lig&&!(o.ligHist&&o.ligHist.length))o.ligHist=[{d:new Date().toISOString(),por:meNome(),a:"Conciliado",t:String(o.lig.t||"").slice(0,160),v:N(o.lig.valor)||Math.abs(N(o.valor))}];
+  return P0.apply(this,arguments)}})(fxPut);
+// histórico de conciliação visível no detalhe do movimento (popup de desconciliação e gaveta do movimento)
+const histHtml=m=>{const H=(m&&m.ligHist)||[];if(!H.length)return"";return`<details class="hsacc" style="margin-top:8px"><summary class="small"><b>Histórico de Conciliação (${H.length})</b></summary><table class="g" style="margin-top:4px"><thead><tr><th class="c">Data</th><th>Utilizador</th><th>Ação</th><th>Ligação</th><th class="r">Valor</th></tr></thead><tbody>${H.slice().reverse().map(x=>`<tr><td class="c small">${fmtD(String(x.d).slice(0,10))} ${String(x.d).slice(11,16)}</td><td class="small">${esc(x.por||"")}</td><td class="small"><b>${esc(x.a||"")}</b></td><td class="small tcut" title="${esc(x.t||"")}">${esc(x.t||"")}</td><td class="r small">${fmtN(N(x.v),2)}</td></tr>`).join("")}</tbody></table></details>`};
+window.movLigHistHtml=histHtml;
+// ---------- 3) desconciliação completa
+const grpIds=P=>new Set((P.movs||[]).map(z=>z.id));
+const rpsDe=lg=>[...new Set([lg.id,...(lg.multi||[]),...Object.keys(lg.aloc||{}),...Object.keys(lg.vals||{})].filter(Boolean))].map(id=>rpById(id)).filter(Boolean);
+const criadoPelaConc=(r,ids)=>!!r&&/^Criado a partir do movimento bancário/.test(String(r.obs||""))&&(r.aprov||{}).auto==="débito bancário"&&(r.pagamentos||[]).every(p=>!p.movLig&&!p.movId||ids.has(p.movLig)||ids.has(p.movId));
+const DP0=desPlan;desPlan=function(m){const P=DP0.apply(this,arguments);try{const lg=m.lig||{};if(lg.k!=="rp")return P;const ids=grpIds(P),R=rpsDe(lg);P.rpsAll=R;
+  P.rpDel=R.filter(r=>criadoPelaConc(r,ids));P.dscDel=(FX.dsc||[]).filter(d=>d.rpOrig&&P.rpDel.some(r=>r.id===d.rpOrig.id));
+  const dscs=new Map();R.forEach(r=>{const o=r.fmOrig&&rpById(r.fmOrig.rp);[r,o].forEach(q=>{if(q&&q.dscOrig&&q.dscOrig.num)dscs.set(q.dscOrig.id,q.dscOrig.num);(q&&q.itens||[]).forEach(it=>{if(it.dscId&&it.dscNum)dscs.set(it.dscId,it.dscNum)})})});
+  P.dscKeep=[...dscs.entries()].filter(([id])=>!P.dscDel.some(d=>d.id===id)).map(([,n])=>n);
+  const outros=R.filter(r=>r!==P.r&&!P.rpDel.includes(r));
+  const ns=R.map(r=>r.num).filter(Boolean);
+  if(R.length>1)P.txt.push("Retira a ligação ao banco dos "+R.length+" pedidos ligados ("+(ns.length>4?ns.slice(0,3).join(", ")+" … "+ns[ns.length-1]:ns.join(", "))+")");
+  if(outros.some(r=>(r.pagamentos||[]).some(p=>ids.has(p.movId))))P.txt.push("Retira os pagamentos registados nesta conciliação");
+  if(P.rpDel.length)P.txt.push("Apaga "+(P.rpDel.length>1?"os pedidos ":"o pedido ")+P.rpDel.map(r=>r.num).join(", ")+", criado"+(P.rpDel.length>1?"s":"")+" nesta conciliação");
+  if(P.dscDel.length)P.txt.push("Apaga a despesa sem comprovante "+P.dscDel.map(d=>d.num).join(", ")+", criada nesta conciliação");
+  if(P.dscKeep.length)P.txt.push("A despesa sem comprovante "+P.dscKeep.join(", ")+" fica registada e volta a «Por conciliar»");
+  R.forEach(r=>{(r.pagamentos||[]).forEach(p=>{const U=new Set([...(P.movs||[]).flatMap(z=>(z.comps||[]).map(a=>a&&a.url))]);[p.comp,...(p.comps||[])].forEach(a=>{if(a&&a.url&&U.has(a.url)&&!P.docs.some(d=>d.a.url===a.url))P.docs.push({a,t:"Comprovativo de pagamento"})})})})
+ }catch(e){console.warn("v740 plan",e)}return P};
+const DE0=desExec;desExec=async function(P){
+  // antes de mexer: confirmar que ninguém alterou estes movimentos noutro computador
+  if(dbOn()){for(const z of P.movs||[]){const s=await srvGet(z.id);if(s&&s.atualizado&&z.atualizado&&s.atualizado!==z.atualizado){const L=FX.mov,i=L.findIndex(x=>x.id===z.id);if(i>=0)L[i]=Object.assign({},s,{id:z.id});throw new Error("o movimento de "+fmtD(z.data)+" foi alterado noutro computador. Os dados foram atualizados — abra de novo e repita.")}}}
+  UNL=Date.now()+90000;const ids=grpIds(P),U=new Set((P.docs||[]).map(d=>d.a.url));const m=P.m,lg=dbCl(m.lig||{});
+  const res=await DE0.apply(this,arguments);
+  try{if(P.r&&!(P.pag!=null&&P.pag>=0)){const H=P.r.hist||[],x=H[H.length-1];if(x&&/^Conciliação anulada \(/.test(x.t||"")){x.t="Conciliação bancária anulada ("+fmtD(m.data)+", "+fmtN(Math.abs(N(m.valor)),2)+"): ligação ao banco e comprovativos da conciliação retirados; o pagamento mantém-se";await fxPut("rp",P.r)}}}catch(e){}
+  try{if(lg.k==="rp"){const R=P.rpsAll||rpsDe(lg);
+    for(const r of R){if((P.rpDel||[]).includes(r))continue;const r0=J(r);
+      (r.faturas||[]).forEach(f=>{if(f.movs)f.movs=f.movs.filter(i=>!ids.has(i))});
+      if(r!==P.r){const n0=(r.pagamentos||[]).length;r.pagamentos=(r.pagamentos||[]).filter(p=>!(p.movId&&ids.has(p.movId)));if(r.pagamentos.length<n0&&rpPago(r)<rpTot(r).tot-0.5&&r.estado==="Pago")r.estado="Aprovado"}
+      (r.pagamentos||[]).forEach(p=>{if(p.comp&&p.comp.url&&U.has(p.comp.url))p.comp=null;if(p.comps)p.comps=p.comps.filter(a=>!(a&&a.url&&U.has(a.url)))});
+      if(r.docs&&r.docs.comprovativo&&U.has(r.docs.comprovativo.url))delete r.docs.comprovativo;
+      if(J(r)!==r0){if(r!==P.r)r.hist=(r.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Conciliação bancária anulada ("+fmtD(m.data)+"): ligação ao banco e comprovativos da conciliação retirados"}]);await fxPut("rp",r)}}
+    for(const d of P.dscDel||[])await fxDel("dsc",d.id);
+    for(const r of P.rpDel||[])await fxDel("rp",r.id);
+    // despesas sem comprovante mantidas: nota no histórico
+    for(const d of (FX.dsc||[]).filter(d=>(P.dscKeep||[]).includes(d.num))){d.hist=(d.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Conciliação bancária anulada ("+fmtD(m.data)+", "+fmtN(Math.abs(N(m.valor)),2)+") — volta a por conciliar"}]);await fxPut("dsc",d)}
+  }}catch(e){console.warn("v740 exec",e);toast("Atenção: a conciliação foi anulada mas houve um erro a limpar os pedidos ("+(e.message||e)+").")}
+  return res};
+desAsk=function(P){return new Promise(res=>{const m=P.m,w=document.createElement("div");w.className="uiask";
+  w.innerHTML=`<div class="uiask-b" style="max-width:640px;width:96vw"><p style="font-weight:700;margin:0 0 4px;color:#b52b27;font-size:15px">⚠ Tem a certeza que pretende desconciliar?</p><p class="small" style="margin:0 0 8px"><b>Vai perder tudo o que foi feito nesta conciliação.</b> Depois terá de conciliar outra vez.</p><div class="small" style="line-height:1.6">${fmtD(m.data)} · ${esc(contaCod(FX.banco.find(b=>b.id===m.contaId)))} · ${esc(m.desc||"")} · <b>${fmtN(N(m.valor),2)}</b><br>Conciliado com: <b>${esc(String(m.lig&&m.lig.t||"").slice(0,180))}</b>${m.lig&&m.lig.por?` <span class="muted">· por ${esc(m.lig.por)}${m.lig.em?" em "+fmtD(m.lig.em):""}</span>`:""}</div>
+  <div class="small" style="margin:10px 0 0"><b>O que vai acontecer:</b><ul style="margin:4px 0 0 18px;padding:0">${["O movimento volta a ficar por conciliar",...P.txt].map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>
+  ${P.docs.length?`<div class="small" style="margin-top:8px"><b>Documentos que saem do sistema (${P.docs.length}):</b><ul style="margin:4px 0 0 18px;padding:0;max-height:160px;overflow:auto">${P.docs.map(d=>`<li>${esc(d.t)} · ${anexoLink(d.a)}${xsGet(d.a.url)?` <b style="color:var(--bad)">· já enviado ao X-Soft</b>`:""}</li>`).join("")}</ul></div>`:""}
+  ${P.env.length?`<div style="margin-top:10px;padding:8px 10px;border:1px solid #d9534f;border-radius:8px;background:#fdf1f0" class="small"><b style="color:#b52b27">⚠ Atenção:</b> ${P.env.length} documento(s) já foram enviados para a Gestão Documental (X-Soft). Ao anular, deixam de estar no Info Gestor mas <b>continuam no X-Soft</b> — avise a gestão documental para os anular lá.</div>`:""}
+  ${histHtml(m)}
+  <div class="uiask-a" style="margin-top:12px"><button type="button" class="btn" data-a="0">Cancelar</button><button type="button" class="btn pri" data-a="1" style="background:#b52b27;border-color:#b52b27">Sim, Desconciliar e Desfazer Tudo</button></div></div>`;
+  w.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b&&e.target!==w)return;w.remove();res(!!b&&b.dataset.a==="1")});document.body.appendChild(w)})};
+// ---------- 4) despesa sem comprovante: movimentos bancários
+const alvoDe=l=>{const r=l.rpId&&rpById(l.rpId);if(!r)return null;const it=(r.itens||[])[l.itIdx];if(it&&it.fmRp)return rpById(it.fmRp)||null;const c=(FX.rp||[]).find(q=>q.fmOrig&&q.fmOrig.rp===r.id&&q.fmOrig.i===l.itIdx);return c||r};
+function dscMovs(d){const A=[...new Set((d.L||[]).map(alvoDe).filter(Boolean))],ids=new Set(A.map(r=>r.id)),M=new Map();
+  A.forEach(r=>rpMovs(r.id).forEach(m=>{const lg=m.lig||{};let parte;if(lg.vals){parte=Object.entries(lg.vals).filter(([k])=>ids.has(k)).reduce((s,[,v])=>s+N(v),0)}else parte=N(lg.valor)||Math.abs(N(m.valor));if(!M.has(m.id))M.set(m.id,{m,parte})}));
+  return{A,L:[...M.values()].sort((a,b)=>String(a.m.data).localeCompare(String(b.m.data))||N(a.m.ord)-N(b.m.ord))}}
+window.dscMovs=dscMovs;
+const DF=FXDRAW.dscf;FXDRAW.dscf=function(){let h=DF.apply(this,arguments);try{const o=FXD.o;if(!o||!o.id)return h;const{L}=dscMovs(o);
+  const tot=L.reduce((s,x)=>s+Math.abs(N(x.m.valor)),0),pt=L.reduce((s,x)=>s+x.parte,0),dt=N(o.total)||(o.L||[]).reduce((s,l)=>s+N(l.q)*N(l.pu),0);
+  const sec=`<section class="fxsec"><h3>Movimentos Bancários Conciliados <span class="small muted" style="font-weight:400">— ${L.length?L.length+" movimento(s)":"ainda por conciliar"}</span></h3>${L.length?`<div class="tw" style="border:0;max-height:320px;overflow:auto"><table class="g"><thead><tr><th class="c">Data</th><th>Conta</th><th>Descrição</th><th class="r">Movimento</th><th class="r">Parte desta Despesa</th><th>Conciliado por</th><th class="c">📎</th></tr></thead><tbody>${L.map(({m,parte})=>`<tr><td class="c">${fmtD(m.data)}</td><td class="small"><b>${esc(contaCod(FX.banco.find(b=>b.id===m.contaId))||"")}</b></td><td class="small tcut" title="${esc(m.desc||"")}">${esc(m.desc||"")}</td><td class="r">${fmtN(Math.abs(N(m.valor)),2)}</td><td class="r"><b>${fmtN(parte,2)}</b></td><td class="small">${esc((m.lig||{}).por||"")}${(m.lig||{}).em?" · "+fmtD(m.lig.em):""}</td><td class="c">${(m.comps||[]).filter(a=>a&&a.url).map(a=>anexoLink(a)).join(" ")}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="r"><b>${fmtN(tot,2)}</b></td><td class="r"><b>${fmtN(pt,2)}</b></td><td colspan="2"></td></tr></tfoot></table></div>${Math.abs(tot-dt)>0.5?`<p class="small" style="margin:6px 0 0;color:var(--warn)">Soma dos movimentos: <b>${fmtN(tot,2)}</b> · valor da despesa: <b>${fmtN(dt,2)}</b> · diferença: <b>${fmtN(tot-dt,2)}</b></p>`:""}`:`<p class="small muted" style="margin:0">Esta despesa ainda não foi conciliada com o banco. Concilie as saídas do cartão no extrato da conta.</p>`}</section>`;
+  const k=h.lastIndexOf('<div class="fxfoot');h=k>=0?h.slice(0,k)+sec+h.slice(k):h+sec}catch(e){console.warn("v740 dscf",e)}return h};
+// lista: coluna 📎 mostra também os comprovativos bancários da conciliação
+const VDL=V.fdsc;V.fdsc=function(){let h=VDL.apply(this,arguments);try{if(!/table class="g dsct"/.test(h))return h;
+  h=h.replace('<th class="c">📎</th>','<th class="c" title="Declaração anexada à despesa e comprovativos bancários da conciliação">📎</th>');
+  h=h.replace(/<tr data-dscopen="([^"]+)"[^>]*>[\s\S]*?<\/tr>/g,row=>{const id=(row.match(/data-dscopen="([^"]+)"/)||[])[1],d=id&&dscById(id);if(!d)return row;return row.replace(/<td class="c"><\/td><\/tr>$/,()=>{const{L}=dscMovs(d);const n=L.reduce((s,x)=>s+(x.m.comps||[]).filter(q=>q&&q.url).length,0);return`<td class="c small" title="${n} comprovativo(s) bancário(s) da conciliação">${n?"🏦 "+n:""}</td></tr>`})})}catch(e){console.warn("v740 lista",e)}return h};
+})();
+</script>
+
+<script>
+/* v741 — Conciliação: os pedidos ligados a um movimento aparecem num só botão «RP» (como o «CP» dos comprovativos).
+   Ao clicar: com um pedido abre-o logo; com vários abre a lista dos pedidos ligados, cada um clicável. Vale para todos os ecrãs que mostram a conciliação. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 741"}catch(e){}
+const st=document.createElement("style");st.textContent=`.c8.rp741{position:relative}.c8.rp741 sup{font-size:9px;font-weight:700;margin-left:2px}
+#rp741pop{position:absolute;z-index:96;background:var(--surface,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px;min-width:360px;max-width:520px}
+#rp741pop .hd{padding:4px 8px 6px;display:flex;gap:8px;align-items:center}#rp741pop .lst{max-height:340px;overflow:auto}
+#rp741pop button.ln{display:grid;grid-template-columns:110px 1fr auto auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:5px 8px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px}
+#rp741pop button.ln:hover{background:var(--soft,#eef5f1)}#rp741pop .tc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;document.head.appendChild(st);
+const rpById=id=>(FX.rp||[]).find(r=>r.id===id);
+function proc(root){(root.querySelectorAll?root:document).querySelectorAll(".cc8:not([data-rp741])").forEach(c=>{const B=[...c.querySelectorAll('button.c8.rp[data-fxo^="rpd|"]')];if(!B.length)return;c.dataset.rp741="1";
+  const nums=B.map(b=>b.textContent.trim());B.forEach(b=>{b.style.display="none";b.dataset.rp741o="1"});
+  const n=document.createElement("button");n.type="button";n.className="c8 rp rp741";n.dataset.rp741b="1";n.innerHTML=B.length>1?`RP<sup>${B.length}</sup>`:"RP";
+  n.title=B.length>1?B.length+" pedidos ligados: "+nums.join(", ")+" — clique para ver":(B[0].title||nums[0]);B[0].parentNode.insertBefore(n,B[0])})}
+const ob=new MutationObserver(ms=>{for(const m of ms)for(const x of m.addedNodes)if(x.nodeType===1)proc(x)});
+const start=()=>{proc(document);ob.observe(document.body,{childList:true,subtree:true})};if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
+const close=()=>{const p=document.getElementById("rp741pop");if(p)p.remove()};
+document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-rp741b]");
+  if(!b){if(!(e.target.closest&&e.target.closest("#rp741pop")))close();return}
+  e.preventDefault();e.stopPropagation();const c=b.closest(".cc8"),B=[...c.querySelectorAll("[data-rp741o]")];if(B.length===1){close();B[0].click();return}
+  close();const mid=(c.querySelector("[data-concver]")||{}).dataset?.concver,m=mid&&(FX.mov||[]).find(x=>x.id===mid),vals=(m&&m.lig&&m.lig.vals)||{};
+  const rows=B.map((x,i)=>{const id=x.dataset.fxo.split("|")[1],r=rpById(id),terc=r?(typeof rpTerc==="function"?rpTerc(r):r.forn||""):"";const v=vals[id]!=null?N(vals[id]):r?rpTot(r).tot:0;
+    return`<button type="button" class="ln" data-rp741i="${i}" title="Abrir o pedido ${esc(r?r.num:x.textContent)}"><b>${esc(r?r.num:x.textContent)}</b><span class="tc">${esc(terc)}${r&&r.itens&&r.itens[0]?" · "+esc(r.itens[0].desc||""):""}</span><span class="small muted">${r?esc(r.estado||""):""}</span><b style="text-align:right">${fmtN(v,2)}</b></button>`}).join("");
+  const tot=B.reduce((s,x)=>{const id=x.dataset.fxo.split("|")[1],r=rpById(id);return s+(vals[id]!=null?N(vals[id]):r?rpTot(r).tot:0)},0);
+  const p=document.createElement("div");p.id="rp741pop";p.innerHTML=`<div class="hd"><b>${B.length} Pedidos Ligados</b><span class="small muted">${m?fmtD(m.data)+" · "+fmtN(N(m.valor),2):""}</span><input class="in" type="search" placeholder="Pesquisar…" style="margin-left:auto;width:140px;height:26px" data-rp741q="1"></div><div class="lst">${rows}</div><div class="small" style="padding:6px 8px 2px;border-top:1px solid var(--line);display:flex"><span>Total</span><b style="margin-left:auto">${fmtN(tot,2)}</b></div>`;
+  document.body.appendChild(p);const rc=b.getBoundingClientRect();p.style.top=(window.scrollY+rc.bottom+4)+"px";p.style.left=Math.max(8,Math.min(window.scrollX+rc.left,window.scrollX+document.documentElement.clientWidth-p.offsetWidth-12))+"px";
+  p.addEventListener("click",ev=>{const l=ev.target.closest("[data-rp741i]");if(!l)return;const o=B[+l.dataset.rp741i];close();if(o)o.click()});
+  const q=p.querySelector("[data-rp741q]");q.addEventListener("input",()=>{const t=fxNorm(q.value||"");p.querySelectorAll("[data-rp741i]").forEach(l=>{l.style.display=!t||fxNorm(l.innerText).includes(t)?"":"none"})});q.focus()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+})();
+</script>
+
+<script>
+/* v742 — Alocação de Cartões: estado do cartão (validade).
+   Avisa cartões caducados, a caducar e sem validade; «Gerir Cartão» permite corrigir a validade e os dígitos, pedir novo cartão para a mesma conta
+   (mesma designação, ex.: BFA 04; muda o cartão), registar o cartão recebido, anular o cartão (a conta continua ativa) ou anular cartão e conta.
+   Guarda o histórico dos cartões de cada conta. Cartões caducados, anulados ou à espera de novo cartão não se podem alocar. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 746"}catch(e){}
+const st=document.createElement("style");st.textContent=`.c742{cursor:pointer;white-space:nowrap!important;overflow:visible}.c742:hover{text-decoration:underline}.c742 .pill{font-size:10px;padding:1px 6px;margin-left:4px}
+.b742{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}.b742 button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600;padding:3px 10px}.b742 button.pill.on{box-shadow:0 0 0 2px currentColor}.b742 button.lk{border:0;background:none;cursor:pointer;font:inherit;font-size:12px;color:var(--muted)}
+#cp745{position:absolute;z-index:96;background:var(--surface,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px;min-width:280px}#cp745 button{display:flex;gap:10px;width:100%;border:0;background:none;padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px;text-align:left}#cp745 button:hover{background:var(--soft,#eef5f1)}#cp745 button span{color:var(--muted);min-width:70px}.cpb745{border:1px solid var(--line);background:var(--surface,#fff);border-radius:6px;width:26px;height:26px;cursor:pointer;margin-left:4px;vertical-align:middle;font-size:13px;line-height:1}
+.g742{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.g742 label{display:flex;flex-direction:column;font-size:12px;gap:2px}.a742{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}`;document.head.appendChild(st);
+const hoje=()=>isoToday().slice(0,7);
+const addM=(ym,n)=>{const[y,m]=ym.split("-").map(Number);const d=new Date(Date.UTC(y,m-1+n,1));return d.toISOString().slice(0,7)};
+const fmtM=v=>v?String(v).slice(0,7).split("-").reverse().join("/"):"—";
+const isCard=c=>!!c&&(c.tipo==="CARTAO"||(typeof isFMc==="function"&&isFMc(c)));
+// estado do cartão: k (chave), t (texto), cls (cor)
+const MOT={"Estragado":["estragado","Estragado","background:#fde7d9;color:#a3460f"],"Perdido / Roubado":["perdido","Perdido / Roubado","background:#f8d7da;color:#7b1e24"],"Bloqueado":["bloqueado","Bloqueado","background:#e8e0f5;color:#5b3a8c"],"Conta Sem Cartão":["semcartao","Conta Sem Cartão","background:#e3ecf3;color:#35556f"]};
+function cartEst(c){if(!c)return null;if(c.ativo===false)return{k:"inativa",t:"Conta Inativa",cls:"st-x",bloq:"a conta está inativa"};if(c.temCartao==="0"||c.temCartao===false)return{k:"semcartao",t:"Sem Cartão",cls:"",sty:"background:#e3ecf3;color:#35556f",bloq:"a conta não tem cartão"};
+  if(c.cartEst==="ANULADO"){const m=MOT[c.cartMot];return m?{k:m[0],t:m[1],cls:"",sty:m[2],bloq:"o cartão está "+m[1].toLowerCase()}:{k:"anulado",t:"Anulado",cls:"st-x",bloq:"o cartão foi anulado"}}
+  if(c.cartEst==="PEDIDO")return{k:"pedido",t:"Novo Cartão Pedido",cls:"st-apr",bloq:"está a aguardar o novo cartão (pedido em "+fmtD((c.cartPed||{}).em)+")"};
+  const v=String(c.validade||"").slice(0,7);if(!v)return{k:"semval",t:"Sem Validade",cls:"warn"};
+  if(v<hoje())return{k:"caducado",t:"Caducado",cls:"bad",bloq:"o cartão caducou em "+fmtM(v)};
+  if(v<=addM(hoje(),2))return{k:"breve",t:"Caduca em Breve",cls:"warn"};return{k:"ok",t:"Válido",cls:"good"}}
+const pillE=e=>`<span class="pill ${e.cls||""}"${e.sty?` style="${e.sty}"`:""}>${esc(e.t)}</span>`;
+const copyBt=c=>`${c.iban?`<button type="button" class="btn sm" data-cp744="${esc(c.iban)}" data-cpl="IBAN" title="Copiar o IBAN ${esc(c.iban)}" style="padding:0 5px;font-size:10px;min-height:0;line-height:16px">⧉ IBAN</button>`:""}${c.numero?`<button type="button" class="btn sm" data-cp744="${esc(c.numero)}" data-cpl="Nº de conta" title="Copiar o nº de conta ${esc(c.numero)}" style="padding:0 5px;font-size:10px;min-height:0;line-height:16px">⧉ Conta</button>`:""}`;
+window.cartEst742=cartEst;
+const bById=id=>(FX.banco||[]).find(b=>b.id===id);
+const alocOf=c=>{try{return alocAtual(c)}catch(e){return null}};
+// ---------- lista da Alocação de Cartões
+const VA=V.faloc;V.faloc=function(){let h=VA.apply(this,arguments);try{const F=FXF.fal742=FXF.fal742||{k:""};
+  const CT=(FX.banco||[]).filter(b=>b.ativo!==false&&isCard(b)),E=CT.map(b=>({b,e:cartEst(b)}));
+  const cnt=k=>E.filter(x=>x.e.k===k).length;const ch=[["caducado","⚠ Caducados"],["breve","Caducam em ≤ 2 Meses"],["semval","Sem Validade"],["pedido","Novo Cartão Pedido"],["estragado","Estragado"],["perdido","Perdido / Roubado"],["bloqueado","Bloqueado"],["semcartao","Conta Sem Cartão"],["anulado","Anulado"]].filter(([k])=>cnt(k));
+  const bar=ch.length?`<div class="b742"><span class="small muted">Estado dos Cartões:</span>${ch.map(([k,t])=>{const e=E.find(x=>x.e.k===k).e;return`<button type="button" class="pill ${e.cls||""}${F.k===k?" on":""}"${e.sty?` style="${e.sty}"`:""} data-f742="${k}">${t} · ${cnt(k)}</button>`}).join("")}${F.k?`<button type="button" class="lk" data-f742="">✕ Ver Todos</button>`:""}</div>`:"";
+  const valTd=(c,e)=>`<td class="c small c742" data-c742="${esc(c.id)}" title="Gerir o cartão">${c.validade?`<span${e.k==="caducado"?' style="color:var(--bad);font-weight:700"':""}>${fmtM(c.validade)}</span>`:'<span style="color:var(--warn)">Sem data</span>'}</td>`;
+  const numTd=c=>`<td class="c small c742" data-c742="${esc(c.id)}">${c.ult4?esc(c.ult4):'<span class="muted">—</span>'}</td>`;
+  const cartTd=c=>`<td style="max-width:0"><div style="display:flex;gap:4px;align-items:center;min-width:0"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(contaCod(c))}">${esc(contaCod(c))}</b></div></td>`;
+  const estTd=(c,e,al)=>`<td class="c">${e.bloq?pillE(e):al?'<span class="pill warn">Alocado</span>':'<span class="pill good">Disponível</span>'}</td>`;
+  let first=true;
+  h=h.replace(/<table class="g frc"[^>]*>[\s\S]*?<\/table>/,tb=>{if(!first)return tb;first=false;
+    tb=tb.replace(/<colgroup>[\s\S]*?<\/colgroup>/,'<colgroup><col style="width:21%"><col style="width:7%"><col style="width:8%"><col style="width:17%"><col><col style="width:8%"><col style="width:11%"><col style="width:12%"></colgroup>');
+    tb=tb.replace(/<thead>[\s\S]*?<\/thead>/,'<thead><tr><th>Cartão</th><th class="c">Número</th><th class="c">Validade</th><th>Responsável</th><th>Obra / Localização</th><th class="c">Desde</th><th class="c">Estado</th><th></th></tr></thead>');
+    return tb.replace(/<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?<\/tr>/g,row=>{if(!/data-fxo="aloc(?:newc|dev)\|/.test(row))return row;let id=(row.match(/data-fxo="alocnewc\|([^"]+)"/)||[])[1],al=null;if(!id){const a=(row.match(/data-fxo="alocdev\|([^"]+)"/)||[])[1];al=a&&(FX.aloc||[]).find(x=>x.id===a);id=al&&al.contaId}
+      const c=id&&bById(id);if(!c||!isCard(c))return row;const e=cartEst(c);if(F.k&&e.k!==F.k)return"";
+      const open=row.match(/^<tr\b[^>]*>/)[0],T=row.match(/<td\b[^>]*>[\s\S]*?<\/td>/g)||[];if(T.length<7)return row;
+      let act=T[6];if(e.bloq&&!al)act=act.replace(/<button type="button" class="btn sm pri" data-fxo="alocnewc\|[^"]+">Alocar<\/button>/,`<button type="button" class="btn sm" data-c742="${esc(c.id)}" title="Não se pode alocar: ${esc(e.bloq)}">Gerir Cartão</button>`);
+      act=act.replace(/<\/td>$/,(c.iban||c.numero)?`<button type="button" class="cpb745" data-cp745="${esc(c.id)}" title="Copiar IBAN / Nº de conta">⧉</button></td>`:"</td>");
+      return open+cartTd(c)+numTd(c)+valTd(c,e)+T[2]+T[3]+T[4].replace('<td class="small">','<td class="c small">')+estTd(c,e,al)+act+"</tr>"})});
+  const k=h.indexOf('<section class="blk" style="padding:0">');if(bar&&k>=0)h=h.slice(0,k)+bar+h.slice(k)}catch(e){console.warn("v742 faloc",e)}return h};
+// Contas e Cartões: aviso junto do código do cartão
+const VB=V.fcban;V.fcban=function(){let h=VB.apply(this,arguments);try{h=h.replace(/(data-fxo="contaedit\|([^"]+)"[^>]*>\s*<td[^>]*>\s*<b>[^<]*<\/b>)/g,(m,a,id)=>{const c=bById(id);if(!isCard(c))return m;const e=cartEst(c);if(!e||e.k==="ok"||e.k==="inativa")return m;return a+` <span class="pill ${e.cls||""}" style="font-size:10px;padding:1px 6px;${e.sty||""}" title="validade ${fmtM(c.validade)}">${e.t}</span>`})}catch(e){}return h};
+document.addEventListener("click",e=>{const f=e.target.closest&&e.target.closest("[data-f742]");if(f){e.preventDefault();FXF.fal742={k:f.dataset.f742};render(true);return}
+  const b=e.target.closest&&e.target.closest("[data-c742]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();gerir(b.dataset.c742)},true);
+// bloquear alocação de cartões sem condições (também no formulário de Nova Alocação)
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-fxo^="alocnewc|"]');if(!b)return;const c=bById(b.dataset.fxo.split("|")[1]),s=cartEst(c);if(s&&s.bloq){e.preventDefault();e.stopImmediatePropagation();toast("Não é possível alocar "+contaCod(c)+": "+s.bloq+".")}},true);
+const FA=FXDRAW.aloc;if(FA)FXDRAW.aloc=function(){let h=FA.apply(this,arguments);try{h=h.replace(/<option value="([^"]+)"([^>]*)>([^<]*)<\/option>/g,(m,id,at,t)=>{const c=bById(id);if(!isCard(c))return m;const s=cartEst(c);return s&&s.bloq?`<option value="${id}"${at} disabled>${t} — ${s.t}</option>`:s&&s.k==="semval"?`<option value="${id}"${at}>${t} — sem validade</option>`:m})}catch(e){}return h};
+// ---------- Gerir Cartão
+function arquivar(c,motivo){if(c.ult4||c.validade){c.cartoes=(c.cartoes||[]).concat([{ult4:c.ult4||"",validade:c.validade||"",ate:isoToday(),motivo,por:meNome()}])}}
+const hist=(c,t)=>{c.cartHist=(c.cartHist||[]).concat([{d:new Date().toISOString(),por:meNome(),t}])};
+async function gravar(c,msg){await fxPut("banco",c);try{FXALLB=FX.banco.slice()}catch(e){}toast(msg);fechar();render(true)}
+const fechar=()=>{const w=document.getElementById("c742w");if(w)w.remove()};
+function gerir(id){const c=bById(id);if(!c)return;fechar();const e=cartEst(c),a=alocOf(c),ped=c.cartEst==="PEDIDO";
+  const H=[...(c.cartoes||[]).map(x=>({d:x.ate,t:`Cartão •••• ${x.ult4||"—"} (val. ${fmtM(x.validade)}) retirado: ${x.motivo}`,por:x.por})),...(c.cartHist||[]).map(x=>({d:String(x.d).slice(0,10),t:x.t,por:x.por}))].sort((x,y)=>String(y.d).localeCompare(String(x.d)));
+  const w=document.createElement("div");w.className="uiask";w.id="c742w";
+  w.innerHTML=`<div class="uiask-b" style="max-width:620px;width:96vw">
+  <div style="display:flex;align-items:center;gap:8px"><p style="font-weight:700;margin:0;font-size:15px">Gerir Cartão · ${esc(contaCod(c))}</p>${pillE(e)}<span class="small muted" style="margin-left:auto">Conta ${c.ativo===false?"inativa":"ativa"} ${(c.iban||c.numero)?`<button type="button" class="cpb745" data-cp745="${esc(c.id)}" title="Copiar IBAN / Nº de conta">⧉</button>`:""}${a?" · alocado a <b>"+esc(a.resp||"")+"</b>":""}</span></div>
+  ${e.bloq?`<p class="small" style="margin:6px 0 0;color:var(--bad)">Não se pode alocar: ${esc(e.bloq)}.</p>`:e.k==="semval"?`<p class="small" style="margin:6px 0 0;color:var(--warn)">Este cartão não tem a data de validade. Use «Editar Dados da Conta e do Cartão» para a indicar.</p>`:""}
+  ${(c.cartEst==="ANULADO"||c.temCartao==="0"||c.temCartao===false)&&c.ativo!==false?`<section class="fxsec" style="margin-top:10px"><h3>Registar Cartão</h3><p class="small muted" style="margin:0 0 6px">A conta ${esc(contaCod(c))} está ativa, sem Cartão em uso (${esc(e.t)}). Se o novo Cartão já chegou, registe-o aqui; se ainda não, use «Pedir Novo Cartão».</p><div class="g742"><label>Últimos 4 Dígitos *<input class="in" id="c742nu" maxlength="4" inputmode="numeric" placeholder="ex.: 7310"></label><label>Validade *<input class="in" id="c742nv" type="month"></label></div><div class="a742"><button type="button" class="btn sm pri" data-c742a="recebido">Registar Cartão</button></div></section>`:`<section class="fxsec" style="margin-top:10px"><h3>${ped?"Cartão Anterior":"Cartão Atual"}</h3><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:13px"><span>Número <b>${c.ult4?esc(c.ult4):"—"}</b></span><span>Validade <b${e.k==="caducado"?' style="color:var(--bad)"':""}>${c.validade?fmtM(c.validade):'<span style="color:var(--warn)">sem data</span>'}</b></span><button type="button" class="btn sm" data-c742a="editar" style="margin-left:auto">Editar Dados da Conta e do Cartão</button></div></section>`}
+  ${ped?`<section class="fxsec"><h3>Registar o Novo Cartão Recebido</h3><p class="small muted" style="margin:0 0 6px">Pedido em ${fmtD((c.cartPed||{}).em)} por ${esc((c.cartPed||{}).por||"")} · motivo: ${esc((c.cartPed||{}).motivo||"")}. A conta mantém a designação ${esc(contaCod(c))}.</p><div class="g742"><label>Últimos 4 Dígitos do Novo Cartão *<input class="in" id="c742nu" maxlength="4" inputmode="numeric" placeholder="ex.: 7310"></label><label>Validade do Novo Cartão *<input class="in" id="c742nv" type="month"></label></div>
+  <div class="a742"><button type="button" class="btn sm pri" data-c742a="recebido">Registar Cartão Recebido</button><button type="button" class="btn sm" data-c742a="cancped">Cancelar o Pedido</button></div></section>`:""}
+  <section class="fxsec"><h3>Ações</h3><div class="r746" style="grid-template-columns:1fr">
+   ${!ped&&c.ativo!==false?`<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="c746a" value="pedir"><span><b>Pedir Novo Cartão</b> — a conta mantém a designação ${esc(contaCod(c))}; muda só o cartão</span></label>`:""}
+   ${c.ativo!==false&&c.cartEst!=="ANULADO"&&c.temCartao!=="0"&&c.temCartao!==false?`<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="c746a" value="anular"><span><b>Anular Só o Cartão</b> — a conta continua ativa, fica sem cartão</span></label>`:""}
+   ${c.ativo!==false?`<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="c746a" value="anconta"><span><b>Anular Cartão e Conta</b> — ficam os dois inativos (movimentos e histórico mantêm-se)</span></label>`:`<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="c746a" value="reconta"><span><b>Reativar a Conta</b></span></label>`}
+   ${c.ativo!==false?`<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px">O que aconteceu ao Cartão? <select class="in" id="c742m" style="width:auto"><option value="">${e.k==="caducado"?"Caducado (automático)":"— nada a assinalar —"}</option><option>Estragado</option><option>Perdido / Roubado</option><option>Bloqueado</option><option>Outro</option></select></label>`:""}
+   <div class="a742" style="margin-top:2px"><button type="button" class="btn sm pri" data-c742a="acao">Confirmar</button></div></div></section>
+  ${H.length?`<details class="hsacc"><summary class="small"><b>Histórico dos Cartões (${H.length})</b></summary><table class="g" style="margin-top:4px"><tbody>${H.map(x=>`<tr><td class="c small" style="width:90px">${fmtD(x.d)}</td><td class="small">${esc(x.t)}</td><td class="small muted">${esc(x.por||"")}</td></tr>`).join("")}</tbody></table></details>`:""}
+  <div class="uiask-a" style="margin-top:12px"><button type="button" class="btn" data-c742a="fechar">Fechar</button></div></div>`;
+  document.body.appendChild(w);
+  w.addEventListener("click",async ev=>{if(ev.target===w)return fechar();const b=ev.target.closest("[data-c742a]");if(!b)return;const act=b.dataset.c742a,val=x=>(w.querySelector("#"+x)||{}).value||"",mot=val("c742m")||(cartEst(c).k==="caducado"?"Caducado":"");
+    try{
+    if(act==="fechar")return fechar();
+    if(act==="grava"){const u=val("c742u").replace(/\D/g,"").slice(-4),v=val("c742v");if(u===String(c.ult4||"")&&v===String(c.validade||"").slice(0,7))return toast("Sem alterações.");hist(c,"Dados do cartão alterados: •••• "+(c.ult4||"—")+" val. "+fmtM(c.validade)+" → •••• "+(u||"—")+" val. "+fmtM(v));c.ult4=u;c.validade=v;return gravar(c,"Cartão "+contaCod(c)+" atualizado.")}
+    if(act==="pedir"){if(!await uiConfirm("Pedir um novo cartão para a conta "+contaCod(c)+"? Enquanto não chegar, o cartão fica sem poder ser alocado."))return;c.cartEst="PEDIDO";c.cartPed={em:isoToday(),por:meNome(),motivo:mot};hist(c,"Pedido novo cartão ("+mot+")");return gravar(c,"Pedido de novo cartão registado para "+contaCod(c)+".")}
+    if(act==="recebido"){const u=val("c742nu").replace(/\D/g,"").slice(-4),v=val("c742nv");if(u.length!==4||!v)return toast("Indique os 4 dígitos e a validade do novo cartão.");if(v<hoje())return toast("A validade indicada já passou.");if(c.cartEst!=="ANULADO"&&c.temCartao!=="0")arquivar(c,"substituído ("+((c.cartPed||{}).motivo||"novo cartão")+")");hist(c,(c.cartEst==="ANULADO"||c.temCartao==="0"?"Cartão registado":"Novo cartão recebido")+": •••• "+u+" val. "+fmtM(v));c.ult4=u;c.validade=v;c.cartEst="ATIVO";c.temCartao="1";delete c.cartPed;delete c.cartMot;return gravar(c,"Novo cartão registado em "+contaCod(c)+".")}
+    if(act==="cancped"){hist(c,"Pedido de novo cartão cancelado");c.cartEst="ATIVO";delete c.cartPed;return gravar(c,"Pedido cancelado.")}
+    if(act==="editar"){fechar();const k=Object.assign({},c);return fxOpen("conta",k)}
+    if(act==="acao"){const r=w.querySelector('input[name="c746a"]:checked');if(!r)return toast("Escolha a ação.");if(r.value==="pedir")return pedir();if(r.value==="reconta"){c.ativo=true;hist(c,"Conta reativada");return gravar(c,"Conta reativada.")}return anular(r.value)}
+    async function pedir(){if(!await uiConfirm("Pedir um novo cartão para a conta "+contaCod(c)+"? Enquanto não chegar, o cartão fica sem poder ser alocado."))return;c.cartEst="PEDIDO";c.cartPed={em:isoToday(),por:meNome(),motivo:mot||"novo cartão"};hist(c,"Pedido novo cartão"+(mot?" ("+mot+")":""));return gravar(c,"Pedido de novo cartão registado para "+contaCod(c)+".")}
+    if(act==="anpan"){const p=w.querySelector("#c742an");p.style.display=p.style.display==="none"?"":"none";return}
+    if(act==="ancanc"){w.querySelector("#c742an").style.display="none";return}
+    if(act==="anconf"){const r=w.querySelector('input[name="c742o"]:checked');return anular(r?r.value:"anular")}
+    async function anular(act){if(act==="anular"||act==="anconta"){if(a)return toast("O cartão está alocado a "+(a.resp||"")+". Registe primeiro a devolução.");
+      const sd=act==="anconta"?N(contaSaldo(c)):0;if(!await uiConfirm(act==="anular"?"Anular o cartão de "+contaCod(c)+"? A conta continua ativa, sem cartão.":"Anular o cartão e a conta "+contaCod(c)+"?"+(Math.abs(sd)>0.005?" Atenção: a conta ainda tem saldo de "+fmtN(sd,2)+".":"")+" A conta passa a inativa (os movimentos e o histórico mantêm-se)."))return;
+      if(c.cartEst!=="ANULADO")arquivar(c,"anulado"+(mot?" ("+mot+")":""));c.ult4="";c.validade="";c.cartEst="ANULADO";c.cartMot=mot;delete c.cartPed;if(act==="anconta"){c.ativo=false;hist(c,"Cartão e conta anulados"+(mot?" ("+mot+")":""))}else hist(c,"Cartão anulado — conta fica sem cartão"+(mot?" ("+mot+")":""));return gravar(c,act==="anular"?"Cartão anulado.":"Cartão e conta anulados.")}}
+    if(act==="reconta"){c.ativo=true;hist(c,"Conta reativada");return gravar(c,"Conta reativada.")}
+    }catch(err){toast("Erro: "+(err.message||err))}})}
+window.cartGerir742=gerir;
+const cpClose=()=>{const x=document.getElementById("cp745");if(x)x.remove()};
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cp745]");if(!b){if(!(e.target.closest&&e.target.closest("#cp745")))cpClose();return}e.preventDefault();e.stopImmediatePropagation();cpClose();const c=bById(b.dataset.cp745);if(!c)return;
+  const p=document.createElement("div");p.id="cp745";p.innerHTML=`<div class="small" style="padding:2px 8px 6px"><b>${esc(contaCod(c))}</b> <span class="muted">· ${esc(c.banco||"")}</span></div>${c.iban?`<button type="button" data-cp744="${esc(c.iban)}" data-cpl="IBAN"><span>IBAN</span><b>${esc(c.iban)}</b></button>`:""}${c.numero?`<button type="button" data-cp744="${esc(c.numero)}" data-cpl="Nº de conta"><span>Nº Conta</span><b>${esc(c.numero)}</b></button>`:""}${c.ult4?`<button type="button" data-cp744="${esc(c.ult4)}" data-cpl="Nº do cartão"><span>Cartão</span><b>•••• ${esc(c.ult4)}</b></button>`:""}<div class="small muted" style="padding:4px 8px 0">Clique para copiar</div>`;
+  document.body.appendChild(p);const r=b.getBoundingClientRect();p.style.top=(window.scrollY+r.bottom+4)+"px";p.style.left=Math.max(8,window.scrollX+r.right-p.offsetWidth)+"px"},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")cpClose()});
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cp744]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const t=b.dataset.cp744;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(er){}if(!ok){const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{ok=document.execCommand("copy")}catch(er){}x.remove()}toast(ok?(b.dataset.cpl||"Valor")+" copiado: "+t:"Não foi possível copiar — "+t);cpClose()},true);
+// alerta no Painel Financeiro / Tesouraria: cartões caducados ou sem validade
+const VT=V.ftes;if(VT)V.ftes=function(){let h=VT.apply(this,arguments);try{const E=(FX.banco||[]).filter(b=>b.ativo!==false&&isCard(b)).map(b=>cartEst(b)),cad=E.filter(e=>e.k==="caducado").length,sv=E.filter(e=>e.k==="semval").length,br=E.filter(e=>e.k==="breve").length;
+  if(cad||sv||br){const t=`<div class="small" style="margin:0 0 8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer" data-fxgo742="1">💳 Cartões: ${cad?`<b style="color:var(--bad)">${cad} caducado(s)</b> · `:""}${br?`${br} a caducar em ≤ 2 meses · `:""}${sv?`${sv} sem validade`:""} — <u>ver na Alocação de Cartões</u></div>`;const k=h.indexOf('<section');h=k>=0?h.slice(0,k)+t+h.slice(k):t+h}}catch(e){}return h};
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-fxgo742]");if(!b)return;go("faloc")});
+})();
+</script>
+
+<script>
+/* v746 — Tesouraria simplificada: Extratos Bancários · Conciliação Bancária · Contas e Cartões · Fundo de Maneio · Fluxo de Caixa.
+   Contas e Cartões numa só lista (uma informação por coluna) + Histórico de Alocações; ficha «Nova Conta Bancária» sem saldo inicial e com «Tem Cartão?»;
+   Gerir Cartão com ações e motivo opcional; Fundo de Maneio por obra (só o período de cada alocação). */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 746"}catch(e){}
+const st=document.createElement("style");st.textContent=`table.t746{font-size:12.5px;table-layout:fixed;width:100%}table.t746 th,table.t746 td{padding:3px 6px!important;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}table.t746 th{cursor:pointer;user-select:none}table.t746 th.on::after{content:" ▾";font-size:10px}table.t746 th.on.up::after{content:" ▴"}
+table.t746 .pill{font-size:10.5px;padding:1px 7px}table.t746 tr.frc-r{cursor:pointer}table.t746 .btn.sm{padding:1px 8px;min-height:0;line-height:18px;font-size:11.5px}table.t746 .cpb745{width:22px;height:20px;margin:0;font-size:12px}
+.sum746{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;font-size:12.5px;margin:0 0 8px}.sum746 b{font-size:14px}.sum746 a{cursor:pointer}
+.r746{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:12.5px}`;document.head.appendChild(st);
+const bById=id=>(FX.banco||[]).find(b=>b.id===id);
+const isCard=c=>!!c&&c.tipo==="CARTAO";
+const CE=c=>window.cartEst742(c);
+const pillE=e=>`<span class="pill ${e.cls||""}"${e.sty?` style="${e.sty}"`:""}>${esc(e.t)}</span>`;
+const fmtM=v=>v?String(v).slice(0,7).split("-").reverse().join("/"):"";
+const obNome=id=>{const o=(OBRAS||[]).find(x=>x.id===id);return o?(o.codigo||o.nome||""):""};
+const naObra=(a,id)=>!!a&&(a.obraId===id||(a.obraId==="__multi"&&(a.obras||[]).includes(id)));
+const sortBy=(L,F,get)=>{if(!F.s)return L;const d=F.d==="up"?-1:1;return L.slice().sort((a,b)=>{const x=get(a,F.s),y=get(b,F.s);return(typeof x==="number"&&typeof y==="number"?x-y:String(x??"").localeCompare(String(y??""),"pt",{numeric:true}))*d})};
+const th=(F,k,l,cls)=>`<th class="${cls||""}${F.s===k?" on"+(F.d==="up"?" up":""):""}" data-s746="${k}">${l}</th>`;
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-s746]");if(!t)return;const key=t.closest("[data-f746]").dataset.f746,F=FXF[key]=FXF[key]||{};if(F.s===t.dataset.s746)F.d=F.d==="up"?"":"up";else{F.s=t.dataset.s746;F.d=""}render(true)});
+// ---------- estado do cartão: conta sem cartão
+const CE0=window.cartEst742;window.cartEst742=function(c){if(c&&c.ativo!==false&&(c.temCartao==="0"||c.temCartao===false))return{k:"semcartao",t:"Sem Cartão",cls:"",sty:"background:#e3ecf3;color:#35556f",bloq:"a conta não tem cartão"};return CE0(c)};
+// ---------- 1) menu da Tesouraria
+try{const g=NAV_FIN.find(x=>x[0]==="Tesouraria");if(g){g[1]=[["fextr","T1","Extratos Bancários"],["fext","T2","Conciliação Bancária"],["fcban","T3","Contas e Cartões"],["ffm","T4","Fundo de Maneio"],["fflx","T5","Fluxo de Caixa"]]}}catch(e){}
+const renum=(k,n)=>{const V0=V[k];if(!V0)return;V[k]=function(){let h=V0.apply(this,arguments);return typeof h==="string"?h.replace(/<div class="num">T\d+<\/div>/,`<div class="num">${n}</div>`):h}};renum("fextr","T1");renum("fext","T2");
+// ---------- 2) Fluxo de Caixa (Previsão + Mapa Mensal + Por Categoria)
+const VFLX=V.fflx,VCXM=V.fcxm,VFMF=V.fmf;
+V.fflx=function(){const F=FXF.cx746=Object.assign({v:"prev"},FXF.cx746||{});const v=F.v==="mapa"&&VCXM?"mapa":F.v==="cat"&&VFMF?"cat":"prev";
+  let h=(v==="mapa"?VCXM:v==="cat"?VFMF:VFLX).apply(this,arguments);
+  h=h.replace(/<div class="num">[^<]*<\/div><h2>[^<]*<\/h2>/,'<div class="num">T5</div><h2>Fluxo de Caixa</h2>');
+  const seg=`<div class="empseg" style="margin:0 0 10px">${[["prev","Previsão (Dia · Semana · Mês)"],["mapa","Mapa Mensal"],["cat","Por Categoria"]].filter(([k])=>k==="prev"||k==="mapa"&&VCXM||k==="cat"&&VFMF).map(([k,l])=>`<button type="button" class="${v===k?"on":""}" data-lfv="cx746|v|${k}">${l}</button>`).join("")}</div>`;
+  const k=h.indexOf("</div></div>",h.indexOf('<div class="vh">'));return k>=0?h.slice(0,k+12)+seg+h.slice(k+12):seg+h};
+// ---------- 3) Contas e Cartões unificado
+const movsDe=id=>(FX.mov||[]).filter(m=>m.contaId===id);
+function alocVals(a){const M=movsDe(a.contaId).filter(m=>String(m.data||"")>=String(a.ini||"")&&(a.fim?String(m.data||"")<String(a.fim):true));return{carr:M.filter(m=>N(m.valor)>0).reduce((s,m)=>s+N(m.valor),0),gas:M.filter(m=>N(m.valor)<0).reduce((s,m)=>s-N(m.valor),0)}}
+V.fcban=function(){fxSub();try{if(typeof funcSub==="function")funcSub()}catch(e){}const F=FXF.cc746=Object.assign({q:"",t:"",b:"",e:"A",o:"",ec:"",v:"c"},FXF.cc746||{});
+  const head=`<div class="vh"><div><div class="num">T3</div><h2>Contas e Cartões</h2></div><div class="acts"><button type="button" class="btn pri" data-fxo="contanew">+ Nova Conta Bancária</button><button type="button" class="btn" data-fxo="alocnew">+ Nova Alocação</button></div></div>`;
+  const AT=FX.banco.filter(c=>c.ativo!==false),aoa=AT.filter(c=>(c.moeda||"AOA")==="AOA"),BK={};aoa.forEach(c=>{const k=(bancoLbl(c.banco)||"—").split(" — ")[0];BK[k]=(BK[k]||0)+saldoCaixa(c)});
+  const pc=(FX.mov||[]).filter(m=>movConc(m)==="pend").length,ou=AT.filter(c=>(c.moeda||"AOA")!=="AOA");
+  const sum=`<div class="sum746"><span>Saldo Total <b>${fmtN(aoa.reduce((s,c)=>s+saldoCaixa(c),0),2)}</b> Kz</span>${Object.keys(BK).sort().map(k=>`<span class="muted">${esc(k)} <b style="font-size:12.5px;color:var(--ink)">${fmtN(BK[k],2)}</b></span>`).join("")}${ou.map(c=>`<span class="muted">${esc(contaCod(c))} <b style="font-size:12.5px;color:var(--ink)">${fmtN(saldoCaixa(c),2)} ${esc(c.moeda)}</b></span>`).join("")}<span style="margin-left:auto">Por Conciliar <a data-fxgo746="fext"><b style="color:${pc?"var(--warn)":"inherit"}">${pc}</b></a></span></div>`;
+  const vseg=`<div class="empseg" style="margin:0 0 8px">${[["c","Contas e Cartões"],["h","Histórico de Alocações ("+(FX.aloc||[]).length+")"]].map(([k,l])=>`<button type="button" class="${F.v===k?"on":""}" data-lfv="cc746|v|${k}">${l}</button>`).join("")}</div>`;
+  return head+sum+vseg+(F.v==="h"?histView():contasView(F))};
+function contasView(F){const q=fxNorm(F.q||"");const BKS=[...new Set(FX.banco.map(c=>(bancoLbl(c.banco)||"Sem banco").split(" — ")[0]))].sort();
+  const base=FX.banco.filter(c=>F.e==="T"||(F.e==="A"?c.ativo!==false:c.ativo===false));
+  const R=base.map(c=>{const a=alocAtual(c),e=isCard(c)?CE(c):null,t=tkx(c);return{c,a,e,t,banco:(bancoLbl(c.banco)||"—").split(" — ")[0],saldo:saldoCaixa(c),pend:movsDe(c.id).filter(m=>movConc(m)==="pend").length}});
+  const cntT=k=>R.filter(x=>!k||x.t===k).length;
+  const L0=R.filter(x=>(!F.t||x.t===F.t)&&(!F.b||x.banco===F.b)&&(!F.o||(F.o==="__sem"?x.a&&!x.a.obraId:naObra(x.a,F.o)))&&(!F.ec||(x.e&&(F.ec==="aloc"?!!x.a&&!x.e.bloq:F.ec==="disp"?!x.a&&!x.e.bloq:x.e.k===F.ec)))&&(!q||fxNorm([contaCod(x.c),x.banco,x.c.numero,x.c.iban,x.c.ult4,x.a&&x.a.resp,x.a&&alocLoc(x.a)].join(" ")).includes(q)));
+  const EST=[["aloc","Alocado"],["disp","Disponível"],["caducado","Caducado"],["breve","Caduca em Breve"],["semval","Sem Validade"],["pedido","Novo Cartão Pedido"],["estragado","Estragado"],["perdido","Perdido / Roubado"],["bloqueado","Bloqueado"],["semcartao","Sem Cartão"],["anulado","Anulado"]].map(([k,l])=>[k,l,R.filter(x=>x.e&&(k==="aloc"?!!x.a&&!x.e.bloq:k==="disp"?!x.a&&!x.e.bloq:x.e.k===k)).length]).filter(z=>z[2]);
+  const OBS=[...new Set(R.flatMap(x=>x.a?(x.a.obraId==="__multi"?x.a.obras||[]:[x.a.obraId]):[]).filter(Boolean))].map(id=>[id,obNome(id)]).filter(z=>z[1]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const L=sortBy(F.s?L0:L0.slice().sort((a,b)=>contaCod(a.c).localeCompare(contaCod(b.c),"pt",{numeric:true})),F,(x,k)=>({conta:contaCod(x.c),banco:x.banco,tipo:x.t,cartao:x.c.ult4||"",val:x.c.validade||"",ec:x.e?x.e.t:"",resp:x.a?x.a.resp:"",obra:x.a?alocLoc(x.a):"",desde:x.a?x.a.ini:"",saldo:x.saldo,pend:x.pend,ca:x.c.ativo===false?1:0})[k]);
+  const flt=`<div class="fxflt" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px"><span class="empseg" style="align-self:end">${[["","Todos"],["CP","Conta Principal"],["FM","Fundo de Maneio"],["CC","Cartão de Crédito"]].map(([k,l])=>`<button type="button" class="${(F.t||"")===k?"on":""}" data-lfv="cc746|t|${k}">${l} (${cntT(k)})</button>`).join("")}</span>
+   <label class="small">Pesquisar<input class="in" type="search" data-lf="cc746|q" value="${esc(F.q)}" placeholder="conta, IBAN, nº, pessoa, obra…" style="width:210px"></label>
+   <label class="small">Banco<select class="in" data-lf="cc746|b"><option value="">Todos</option>${BKS.map(b=>`<option${F.b===b?" selected":""}>${esc(b)}</option>`).join("")}</select></label>
+   <label class="small">Estado do Cartão<select class="in" data-lf="cc746|ec" style="width:auto"><option value="">Todos</option>${EST.map(([k,l,n])=>`<option value="${k}"${F.ec===k?" selected":""}>${l} (${n})</option>`).join("")}</select></label>
+   <label class="small">Obra<select class="in" data-lf="cc746|o"><option value="">Todas</option><option value="__sem"${F.o==="__sem"?" selected":""}>Sem obra</option>${OBS.map(([id,n])=>`<option value="${esc(id)}"${F.o===id?" selected":""}>${esc(n)}</option>`).join("")}</select></label>
+   <label class="small">Conta<select class="in" data-lf="cc746|e"><option value="A"${F.e==="A"?" selected":""}>Ativas</option><option value="I"${F.e==="I"?" selected":""}>Inativas</option><option value="T"${F.e==="T"?" selected":""}>Todas</option></select></label>
+   ${F.q||F.t||F.b||F.o||F.ec||F.e!=="A"?`<button type="button" class="btn sm" data-lfx="cc746">✕ Limpar</button>`:""}<span class="small muted" style="margin-left:auto">${L.length} de ${R.length}</span></div>`;
+  const row=x=>{const c=x.c,e=x.e,a=x.a;const cc=isCard(c)?` class="c742" data-c742="${esc(c.id)}" title="Gerir o cartão"`:"";
+    const act=!isCard(c)||c.ativo===false?"":a?`<button type="button" class="btn sm" data-fxo="alocdev|${esc(a.id)}">Devolução</button>`:e&&e.bloq?"":`<button type="button" class="btn sm pri" data-fxo="alocnewc|${esc(c.id)}">Alocar</button>`;
+    const est=!e?'<span class="muted">—</span>':e.bloq?pillE(e):a?'<span class="pill warn">Alocado</span>':'<span class="pill good">Disponível</span>';
+    return`<tr class="frc-r" data-fxo="contaedit|${esc(c.id)}"${c.ativo===false?' style="opacity:.6"':""}><td title="${esc(contaCod(c))}"><b>${esc(contaCod(c))}</b></td><td>${esc(x.banco)}</td><td>${tkxPill(c)}</td>
+     <td${cc} style="text-align:center">${isCard(c)&&c.ult4?esc(c.ult4):'<span class="muted">—</span>'}</td>
+     <td${cc} style="text-align:center">${!isCard(c)||(e&&["semcartao","anulado","estragado","perdido","bloqueado"].includes(e.k))?'<span class="muted">—</span>':c.validade?`<span${e&&e.k==="caducado"?' style="color:var(--bad);font-weight:700"':""}>${fmtM(c.validade)}</span>`:'<span style="color:var(--warn)">Sem data</span>'}</td>
+     <td${cc} style="text-align:center">${est}</td><td title="${esc(a?a.resp:"")}">${a?`<b>${esc(a.resp||"")}</b>`:'<span class="muted">—</span>'}</td><td title="${esc(a?alocLoc(a):"")}">${a?esc(alocLocCurta(a)||alocLoc(a)||""):'<span class="muted">Área Financeira</span>'}</td><td class="c">${a?fmtD(a.ini):'<span class="muted">—</span>'}</td>
+     <td class="r"${x.saldo<0?' style="color:var(--bad)"':""}><b>${fmtN(x.saldo,2)}</b>${(c.moeda||"AOA")!=="AOA"?` <span class="small muted">${esc(c.moeda)}</span>`:""}</td><td class="c">${x.pend?`<b style="color:var(--warn)">${x.pend}</b>`:'<span class="muted">0</span>'}</td>
+     <td class="c">${c.ativo===false?'<span class="pill neu">Inativa</span>':'<span class="pill good">Ativa</span>'}</td><td class="c">${c.iban||c.numero?`<button type="button" class="cpb745" data-cp745="${esc(c.id)}" title="Copiar IBAN / Nº de conta">⧉</button>`:""}</td><td class="r">${act}</td></tr>`};
+  return flt+`<section class="blk" style="padding:0"><div class="tw" style="border:0"><table class="g t746" data-f746="cc746"><colgroup><col style="width:12%"><col style="width:5.5%"><col style="width:9.5%"><col style="width:5%"><col style="width:6%"><col style="width:9%"><col style="width:11%"><col><col style="width:6.5%"><col style="width:9%"><col style="width:4.5%"><col style="width:5%"><col style="width:3%"><col style="width:7.5%"></colgroup>
+   <thead><tr>${th(F,"conta","Conta")}${th(F,"banco","Banco")}${th(F,"tipo","Tipo")}${th(F,"cartao","Cartão","c")}${th(F,"val","Validade","c")}${th(F,"ec","Estado do Cartão","c")}${th(F,"resp","Responsável")}${th(F,"obra","Obra / Localização")}${th(F,"desde","Desde","c")}${th(F,"saldo","Saldo","r")}${th(F,"pend","Conc.","c")}${th(F,"ca","Conta","c")}<th class="c" title="Copiar IBAN / Nº de conta">⧉</th><th></th></tr></thead>
+   <tbody>${L.map(row).join("")||'<tr><td colspan="14" class="muted">Nenhuma conta com estes filtros.</td></tr>'}</tbody>
+   <tfoot><tr><td colspan="9"><b>Total (${L.length})</b></td><td class="r"><b>${fmtN(L.filter(x=>(x.c.moeda||"AOA")==="AOA").reduce((s,x)=>s+x.saldo,0),2)}</b></td><td colspan="4"></td></tr></tfoot></table></div></section>`}
+function histView(){const F=FXF.ch746=Object.assign({q:"",c:"",o:"",de:"",ate:"",e:""},FXF.ch746||{}),q=fxNorm(F.q||""),hoje=isoToday();
+  const A=(FX.aloc||[]).map(a=>{const c=bById(a.contaId),at=!a.fim||a.fim>=hoje;return Object.assign({a,c,at},alocVals(a))}).filter(x=>x.c);
+  const L0=A.filter(x=>(!F.c||x.a.contaId===F.c)&&(!F.o||(F.o==="__sem"?!x.a.obraId:naObra(x.a,F.o)))&&(!F.e||(F.e==="aloc"?x.at:!x.at))&&(!F.de||String(x.a.fim||"9999")>=F.de)&&(!F.ate||String(x.a.ini||"")<=F.ate)&&(!q||fxNorm([contaCod(x.c),x.a.resp,alocLoc(x.a),x.a.obs,fmtD(x.a.ini),fmtD(x.a.fim)].join(" ")).includes(q)));
+  const L=F.s?sortBy(L0,F,(x,k)=>({conta:contaCod(x.c),resp:x.a.resp,obra:alocLoc(x.a),ini:x.a.ini,fim:x.a.fim||"",estc:x.a.estCart||"",carr:x.carr,gas:x.gas,est:x.at?0:1})[k]):L0.sort((a,b)=>String(b.a.ini||"").localeCompare(String(a.a.ini||"")));
+  const CS=[...new Set(A.map(x=>x.c.id))].map(bById).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true}));
+  const OBS=[...new Set(A.flatMap(x=>x.a.obraId==="__multi"?x.a.obras||[]:[x.a.obraId]).filter(Boolean))].map(id=>[id,obNome(id)]).filter(z=>z[1]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const flt=`<div class="fxflt" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px"><label class="small">Pesquisar<input class="in" type="search" data-lf="ch746|q" value="${esc(F.q)}" placeholder="cartão, pessoa, obra, data…" style="width:210px"></label>
+   <label class="small">Cartão<select class="in" data-lf="ch746|c"><option value="">Todos</option>${CS.map(c=>`<option value="${esc(c.id)}"${F.c===c.id?" selected":""}>${esc(contaCod(c))}</option>`).join("")}</select></label>
+   <label class="small">Obra<select class="in" data-lf="ch746|o"><option value="">Todas</option><option value="__sem"${F.o==="__sem"?" selected":""}>Sem obra</option>${OBS.map(([id,n])=>`<option value="${esc(id)}"${F.o===id?" selected":""}>${esc(n)}</option>`).join("")}</select></label>
+   <label class="small">De<input class="in" type="date" data-lf="ch746|de" value="${esc(F.de)}"></label><label class="small">Até<input class="in" type="date" data-lf="ch746|ate" value="${esc(F.ate)}"></label>
+   <label class="small">Estado<select class="in" data-lf="ch746|e"><option value="">Todos</option><option value="aloc"${F.e==="aloc"?" selected":""}>Alocado</option><option value="dev"${F.e==="dev"?" selected":""}>Devolvido</option></select></label>
+   ${F.q||F.c||F.o||F.de||F.ate||F.e?`<button type="button" class="btn sm" data-lfx="ch746">✕ Limpar</button>`:""}<span class="small muted" style="margin-left:auto">${L.length} alocação(ões)</span></div>`;
+  const ec=x=>!x.a.fim||x.at?'<span class="muted">—</span>':x.a.estCart==="Estragado"?'<span class="pill bad">Estragado</span>':x.a.estCart&&x.a.estCart!=="Bom"?`<span class="pill warn">${esc(x.a.estCart)}</span>`:'<span class="pill good">OK</span>';
+  return flt+`<section class="blk" style="padding:0"><div class="tw" style="border:0"><table class="g t746" data-f746="ch746"><colgroup><col style="width:12%"><col style="width:14%"><col><col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:8%"></colgroup>
+   <thead><tr>${th(F,"conta","Cartão")}${th(F,"resp","Responsável")}${th(F,"obra","Obra / Localização")}${th(F,"ini","Entrega","c")}${th(F,"fim","Devolução","c")}${th(F,"estc","Estado na Devolução","c")}${th(F,"carr","Carregado","r")}${th(F,"gas","Gasto","r")}${th(F,"est","Estado","c")}</tr></thead>
+   <tbody>${L.map(x=>`<tr class="frc-r" data-fxo="alocedit|${esc(x.a.id)}" title="${esc(x.a.obs||"")}"><td><b>${esc(contaCod(x.c))}</b></td><td title="${esc(x.a.resp||"")}">${esc(x.a.resp||"—")}</td><td title="${esc(alocLoc(x.a))}">${esc(alocLoc(x.a)||"—")}</td><td class="c">${fmtD(x.a.ini)}</td><td class="c">${x.a.fim&&!x.at?fmtD(x.a.fim):'<span class="muted">—</span>'}</td><td class="c">${ec(x)}</td><td class="r">${fmtN(x.carr,2)}</td><td class="r">${fmtN(x.gas,2)}</td><td class="c">${x.at?'<span class="pill warn">Alocado</span>':'<span class="pill neu">Devolvido</span>'}</td></tr>`).join("")||'<tr><td colspan="9" class="muted">Sem alocações com estes filtros.</td></tr>'}</tbody>
+   <tfoot><tr><td colspan="6"><b>Total</b></td><td class="r"><b>${fmtN(L.reduce((s,x)=>s+x.carr,0),2)}</b></td><td class="r"><b>${fmtN(L.reduce((s,x)=>s+x.gas,0),2)}</b></td><td></td></tr></tfoot></table></div></section><p class="small muted" style="margin-top:6px">Carregado e Gasto contam só os movimentos do cartão entre a entrega e a devolução.</p>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-fxgo746]");if(!b)return;e.preventDefault();go(b.dataset.fxgo746)});
+// ecrãs antigos que deixaram o menu abrem o novo
+for(const k of ["faloc","ftes"]){const V0=V[k];V[k]=function(){try{if(typeof NAV_FIN!=="undefined"&&!NAV_FIN.some(g=>g[1].some(x=>x[0]===k))){if(k==="faloc")FXF.cc746=Object.assign({},FXF.cc746||{},{v:"c"});return V.fcban.apply(this,arguments)}}catch(e){}return V0.apply(this,arguments)}}
+{const VC=V.fcxm;if(VC)V.fcxm=function(){FXF.cx746=Object.assign({},FXF.cx746||{},{v:"mapa"});return V.fflx.apply(this,arguments)}}
+// ---------- 4) ficha da conta: «Nova Conta Bancária», sem saldo inicial, «Tem Cartão?»
+const FC=FXDRAW.conta;FXDRAW.conta=function(){let h=FC.apply(this,arguments);try{const o=FXD.o||{},nova=!o.id,sem=o.temCartao==="0"||o.temCartao===false;
+  if(nova)h=h.replace(/<h2>[^<]*<\/h2>/,"<h2>Nova Conta Bancária</h2>");
+  const tc=`<label><span>Tem Cartão Associado?</span><select class="in" data-fx="temCartao" data-fxr="1"><option value="1"${sem?"":" selected"}>Sim</option><option value="0"${sem?" selected":""}>Não</option></select></label>`;
+  h=h.replace(/<label><span>Validade do cartão<\/span>[\s\S]*?<\/label><label><span>Últimos 4 dígitos do cartão<\/span>[\s\S]*?<\/label>/,m=>tc+(sem?"":m.replace('<small class="muted">se tiver cartão associado</small>','').replace("Validade do cartão","Validade do Cartão").replace("Últimos 4 dígitos do cartão","Últimos 4 Dígitos do Cartão")));
+  h=h.replace(/<label><span>Saldo inicial<\/span>[\s\S]*?<\/label><label><span>Data do saldo inicial<\/span>[\s\S]*?<\/label>/,m=>`<div style="display:none">${m}</div>`);
+  h=h.replace("Com data do saldo inicial, só os movimentos posteriores a essa data contam para o saldo. ","O saldo vem dos extratos bancários importados. ")}catch(e){console.warn("v746 conta",e)}return h};
+// ---------- 5) Fundo de Maneio: por obra (período de cada alocação) e filtro por obra
+const VF=V.ffm;V.ffm=function(){const F=FXF.ffm=FXF.ffm||{};let h=VF.apply(this,arguments);try{if(F.ver)return h;F.v746=F.v746||"c";
+  const A=FX.aloc||[],OBS=[...new Set(A.flatMap(a=>a.obraId==="__multi"?a.obras||[]:[a.obraId]).filter(Boolean))].map(id=>[id,obNome(id)]).filter(z=>z[1]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const bar=`<div class="fxflt" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px"><span class="empseg">${[["c","Por Cartão"],["o","Por Obra"]].map(([k,l])=>`<button type="button" class="${F.v746===k?"on":""}" data-ffm746="${k}">${l}</button>`).join("")}</span><label class="small">Obra<select class="in" data-ffmo746="1"><option value="">Todas</option>${OBS.map(([id,n])=>`<option value="${esc(id)}"${F.o746===id?" selected":""}>${esc(n)}</option>`).join("")}</select></label>${F.o746?`<button type="button" class="btn sm" data-ffmo746x="1">✕ Limpar</button>`:""}</div>`;
+  const k0=h.indexOf("</div></div>",h.indexOf('<div class="vh">'));const top=h.slice(0,k0+12);let rest=h.slice(k0+12);
+  if(F.v746==="o"){const ids=(F.o746?[F.o746]:OBS.map(z=>z[0]));
+    if(F.ob746&&ids.includes(F.ob746)&&typeof obFMHtml==="function")return top+bar+`<div style="margin:0 0 8px"><button type="button" class="btn sm" data-ffmob746="">‹ Todas as Obras</button> <b>${esc(obNome(F.ob746))}</b></div>`+obFMHtml(F.ob746);
+    const R=ids.map(id=>{const X=obFM(id);return{id,X,cs:[...new Set(X.R.map(r=>r.b?contaCod(r.b):""))].filter(Boolean)}}).filter(r=>r.X.R.length);
+    rest=`<section class="blk" style="padding:0"><div class="tw" style="border:0"><table class="g t746"><colgroup><col style="width:20%"><col><col style="width:9%"><col style="width:13%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr><th>Obra</th><th>Cartões</th><th class="c">Alocações</th><th class="r">Carregado</th><th class="r">Gasto</th><th class="r">Saldo nos Cartões</th></tr></thead><tbody>${R.map(r=>`<tr class="frc-r" data-ffmob746="${esc(r.id)}"><td><b>${esc(obNome(r.id))}</b></td><td title="${esc(r.cs.join(", "))}">${esc(r.cs.join(", "))}</td><td class="c">${r.X.R.length}</td><td class="r">${fmtN(r.X.ent,2)}</td><td class="r">${fmtN(r.X.gas,2)}</td><td class="r"><b>${fmtN(r.X.sal,2)}</b></td></tr>`).join("")||'<tr><td colspan="6" class="muted">Nenhum cartão alocado a obras.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="r"><b>${fmtN(R.reduce((s,r)=>s+r.X.ent,0),2)}</b></td><td class="r"><b>${fmtN(R.reduce((s,r)=>s+r.X.gas,0),2)}</b></td><td class="r"><b>${fmtN(R.reduce((s,r)=>s+r.X.sal,0),2)}</b></td></tr></tfoot></table></div></section><p class="small muted" style="margin-top:6px">Carregado e Gasto contam só os movimentos de cada cartão no período em que esteve alocado à obra (entre a entrega e a devolução). Clique numa obra para ver o detalhe.</p>`;
+    return top+bar+rest}
+  if(F.o746){const cs=new Set(A.filter(a=>naObra(a,F.o746)).map(a=>a.contaId));rest=rest.replace(/<tr\b[\s\S]*?<\/tr>/g,m=>{const id=(m.match(/data-ffmv="([^"]+)"/)||[])[1];return !id||cs.has(id)?m:""})}
+  return top+bar+rest}catch(e){console.warn("v746 ffm",e)}return h};
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ffm746],[data-ffmob746],[data-ffmo746x]");if(!t)return;e.preventDefault();const F=FXF.ffm=FXF.ffm||{};if(t.dataset.ffm746!=null){F.v746=t.dataset.ffm746;F.ob746=""}else if(t.dataset.ffmob746!=null)F.ob746=t.dataset.ffmob746;else{F.o746="";F.ob746=""}render(true)});
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.ffmo746)return;const F=FXF.ffm=FXF.ffm||{};F.o746=t.value;F.ob746="";render(true)},true);
+})();
+</script>
+
 </body></html>

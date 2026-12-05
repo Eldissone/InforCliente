@@ -9,6 +9,9 @@ import { codigoNoCabecalho } from "./f2Ui.js";
 import { num } from "./widgets.js";
 import { canPayHere, openPayModal } from "./payModal.js";
 
+/** AU2: com a Matriz de Aprovação, aprovar pode só fechar um passo — diz para onde segue. */
+const passoMsg = (r) => (r?.status === "PENDENTE_APROVACAO" ? `Aprovação registada — segue para ${r.aguarda} (passo ${r.passo} de ${r.de}).` : "");
+
 /**
  * P1 Centro de Pagamentos — alinhado com o `V.fcp` e `FXDRAW.rpd` do protótipo (v640):
  *  - Filtros na ordem fixa (pesquisa, tipo, conta, estado [Atrasado e Em Aberto primeiro],
@@ -896,8 +899,8 @@ function openStateActionsModal(r) {
             return;
           }
           if (act === "aprovar") {
-            await apiRequest(`/purchase-orders/${encodeURIComponent(o.id)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
-            toast(`${o.number} aprovado.`, { type: "success" });
+            const ra = await apiRequest(`/purchase-orders/${encodeURIComponent(o.id)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
+            toast(passoMsg(ra) || `${o.number} aprovado.`, { type: "success" });
           } else if (act === "rejeitar") {
             const obs = window.prompt("Motivo da rejeição (opcional):") ?? "";
             await apiRequest(`/purchase-orders/${encodeURIComponent(o.id)}/approve`, { method: "POST", body: { decision: "NAO_APROVADO", observations: obs || null } });
@@ -1249,8 +1252,8 @@ function openOrderDetailModal(orderId) {
           }
           try {
             if (act === "aprovar") {
-              await apiRequest(`/purchase-orders/${encodeURIComponent(orderId)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
-              toast("Requisição aprovada.", { type: "success" });
+              const ra = await apiRequest(`/purchase-orders/${encodeURIComponent(orderId)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
+              toast(passoMsg(ra) || "Requisição aprovada.", { type: "success" });
             } else if (act === "rejeitar") {
               const obs = window.prompt("Motivo da rejeição (opcional):") ?? "";
               await apiRequest(`/purchase-orders/${encodeURIComponent(orderId)}/approve`, { method: "POST", body: { decision: "NAO_APROVADO", observations: obs || null } });
@@ -1424,10 +1427,12 @@ function bindEvents() {
         .map((r) => r.rowId);
       if (!ids.length) return;
       try {
+        let passos = 0;
         for (const id of ids) {
-          await apiRequest(`/purchase-orders/${encodeURIComponent(id)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
+          const ra = await apiRequest(`/purchase-orders/${encodeURIComponent(id)}/approve`, { method: "POST", body: { decision: "APROVADO" } });
+          if (ra?.status === "PENDENTE_APROVACAO") passos++;
         }
-        toast(`${ids.length} pedido(s) aprovado(s).`, { type: "success" });
+        toast(passos ? `${ids.length - passos} aprovado(s); ${passos} seguem para o passo seguinte da Matriz de Aprovação.` : `${ids.length} pedido(s) aprovado(s).`, { type: "success" });
         S.sel.clear();
         await load();
       } catch (err) {

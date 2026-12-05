@@ -328,8 +328,20 @@ export const APP_MENU = [
         icon: "folder_copy",
         navPerm: "navlinks:nav_financeiro",
         children: [
+          { label: "Gestão Documental (X-Soft)", icon: "outgoing_mail", href: "/Financeiro/gestao-documental", perm: "financeiro:view" },
           { label: "Transferências Internas", icon: "sync_alt", href: "/Financeiro/documentacao?ver=transferencias", perm: "financeiro:view" },
           { label: "Encargos Bancários", icon: "account_balance_wallet", href: "/Financeiro/documentacao?ver=encargos", perm: "financeiro:view" },
+          { label: "Arquivo de Documentos", icon: "folder_open", href: "/Financeiro/arquivo-documentos", perm: "financeiro:view" },
+        ],
+      },
+      {
+        // Protótipo: AU1 Autorizações · AU2 Matriz de Aprovação
+        label: "Autorizações",
+        icon: "verified",
+        navPerm: "navlinks:nav_financeiro",
+        children: [
+          { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
+          { label: "Matriz de Aprovação", icon: "account_tree", href: "/Financeiro/matriz-aprovacao", perm: "financeiro:view|pedidosExtras:approve" },
         ],
       },
       {
@@ -344,7 +356,6 @@ export const APP_MENU = [
           { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
           { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
-          { label: "Imobilizado", icon: "domain", href: "/Financeiro/imobilizado", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },

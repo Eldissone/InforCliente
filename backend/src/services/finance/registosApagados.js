@@ -13,9 +13,10 @@ const NOMES = [
   [/^\/purchase-orders\/[^/]+\/attachments\//, "Anexo de pedido de pagamento"],
   [/^\/purchase-orders\/[^/]+\/bank-link\//, "Conciliação bancária (desfeita)"],
   [/^\/purchase-orders\//, "Pedido de pagamento"],
-  [/^\/suppliers\/[^/]+\/products\//, "Produto de fornecedor"],
-  [/^\/suppliers\//, "Terceiro"],
-  [/^\/clients\//, "Cliente"],
+  [/^\/finance\/despesas-sc\//, "Despesa sem comprovante"],
+  [/^\/finance\/imobilizado\//, "Bem do imobilizado"],
+  [/^\/finance\/importacoes\//, "Processo de importação"],
+  [/^\/finance\/documentos\//, "Documento do arquivo"],
   [/^\/finance\/bank-movements\//, "Movimento bancário"],
   [/^\/finance\/bank-statements\//, "Extrato bancário"],
   [/^\/finance\/invoices\//, "Fatura emitida"],
@@ -23,19 +24,21 @@ const NOMES = [
   [/^\/finance\/card-allocations\//, "Alocação de cartão"],
   [/^\/finance\/cost-centers\//, "Centro de custo"],
   [/^\/finance\//, "Registo financeiro"],
-  [/^\/stock\//, "Registo de stock"],
-  [/^\/fleet\//, "Registo da frota"],
-  [/^\/rh\//, "Registo do RH"],
-  [/^\/projects\//, "Obra"],
-  [/^\/budgets\//, "Orçamento"],
-  [/^\/users\//, "Utilizador"],
+  [/^\/extra-requests\//, "Pedido extra"],
+  [/^\/petty-cash\//, "Fundo de maneio / cartão"],
+  [/^\/cost-centers\//, "Centro de custo"],
+  [/^\/general-cost-centers\//, "Centro de custo geral"],
+  [/^\/cost-categories\//, "Categoria de custo"],
 ];
+
+/** RG10 mostra só o que é do Financeiro (pedidos, tesouraria, faturação, impostos…). */
+const FINANCEIRO = /^\/(purchase-orders|finance|extra-requests|petty-cash|cost-centers|general-cost-centers|cost-categories)\//;
 
 function descreverCaminho(path) {
   const p = String(path || "").split("?")[0].replace(/^\/api/, "");
   const hit = NOMES.find(([re]) => re.test(p));
   const ref = p.split("/").filter(Boolean).slice(1).join(" / ");
-  return { tipo: hit ? hit[1] : "Registo", ref };
+  return { tipo: hit ? hit[1] : "Registo", ref, financeiro: FINANCEIRO.test(p) };
 }
 
 /** Junta pedidos eliminados e entradas DELETE do registo, do mais recente para o mais antigo. */
@@ -61,6 +64,7 @@ function juntarApagados({ pedidos = [], logs = [] }) {
     // O pedido eliminado já está acima, com o motivo.
     if (/^\/(api\/)?purchase-orders\/[^/]+\/?(\?|$)/.test(path)) continue;
     const d = descreverCaminho(path);
+    if (!d.financeiro) continue; // só os registos do Financeiro
     L.push({
       id: `LOG:${g.id}`,
       quando: g.createdAt,

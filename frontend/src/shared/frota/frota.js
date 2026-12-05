@@ -1145,6 +1145,55 @@ function vistaDocumentos() {
     )}`;
 }
 
+// RG6 (protótipo): selecionar várias apólices e pedir o pagamento de uma vez.
+const SEGSEL = new Set();
+const podePedirSeg = () => can("pedidosExtras", "create") || can("financeiro", "create");
+
+/** Um pedido de pagamento (Frota, por aprovar) por seguradora, uma linha por apólice. */
+async function pedirPagamentoSeguros() {
+  const L = S.d.seguros.filter((s) => SEGSEL.has(s.id));
+  if (!L.length) return;
+  const semPremio = L.filter((s) => !(Number(s.premium) > 0));
+  if (semPremio.length) return toast(`Sem prémio: ${semPremio.map((s) => s.policyNumber).join(", ")}. Indique o prémio na apólice.`, { type: "error" });
+  const porSeg = new Map();
+  for (const s of L) porSeg.set(s.insurer, [...(porSeg.get(s.insurer) || []), s]);
+  const resumo = [...porSeg.entries()].map(([seg, X]) => `• ${seg}: ${X.length} apólice(s) · ${fmt(X.reduce((t, s) => t + Number(s.premium), 0))} Kz`).join("\n");
+  if (!window.confirm(`Criar ${porSeg.size} pedido(s) de pagamento (Frota, por aprovar) para ${L.length} apólice(s)?\n\n${resumo}`)) return;
+  const eu = (await import("../../services/auth.js")).getSessionUser?.() || {};
+  const feitos = [];
+  try {
+    for (const [seg, X] of porSeg) {
+      const p = await apiRequest("/purchase-orders", {
+        method: "POST",
+        body: {
+          requestedByName: eu.name || "—",
+          description: `Seguro${X.length > 1 ? "s" : ""} da frota — ${seg} (${X.map((s) => s.policyNumber).join(", ")})`,
+          supplierName: seg,
+          supplierId: X.find((s) => s.supplierId)?.supplierId || null,
+          requiresQuote: false,
+          requestType: "FROTA",
+          typeData: { natureza: "Seguro", viatura: (X[0].vehicleIds || [])[0] || null, apolices: X.map((s) => s.id) },
+          items: X.map((s) => ({
+            name: `SEGURO ${String(s.policyNumber || "").toUpperCase()}${(s.vehicleIds || []).length ? ` · ${(s.vehicleIds || []).map(vMat).join(", ")}` : ""}`,
+            quantity: 1,
+            unit: "UN",
+            unitPrice: Number(s.premium),
+            vatPercent: 0,
+            withholdingPercent: 0,
+            notes: `Apólice ${s.policyNumber} · ${fmtData(s.startDate)} a ${fmtData(s.endDate)}${s.periodicity ? ` · ${s.periodicity}` : ""}`,
+          })),
+        },
+      });
+      feitos.push(p.number);
+    }
+    SEGSEL.clear();
+    toast(`Pedido(s) criado(s), por aprovar: ${feitos.join(", ")}.`, { type: "success" });
+    desenhar();
+  } catch (e) {
+    toast(`${feitos.length ? `Criados: ${feitos.join(", ")}. ` : ""}Não foi possível criar: ${e.data?.message || e.message}`, { type: "error" });
+  }
+}
+
 function vistaSeguros() {
   const A = S.d.seguros;
   const Lx = A.filter((s) => (!S.e || s._estado[1] === S.e) && (!S.v || (s.vehicleIds || []).includes(S.v)) && filtroQ([s.code, s.insurer, s.policyNumber, (s.vehicleIds || []).map(vMat).join(" "), (s.coverages || []).join(" ")].join(" ")));
@@ -1154,10 +1203,22 @@ function vistaSeguros() {
     ${semS.length ? `<div class="fx2-blk" style="border-color:#f3b8b1;background:#fdecea">Sem seguro válido: ${semS.map((v) => `<b>${esc(v.plate)}</b>`).join(", ")}.</div>` : ""}
     <div class="fx2-chips">${chip("e", "", S.e, "Todas", A.length)}${chip("e", "good", S.e, "Válidas", n("good"))}${chip("e", "warn", S.e, "A expirar", n("warn"))}${chip("e", "bad", S.e, "Expiradas", n("bad"))}</div>
     <div class="fcal-filtros">${pesquisa(S, "apólice, seguradora, matrícula…")}${filtroViatura()}</div>
+    ${
+      podePedirSeg()
+        ? `<div class="fcal-nota" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px">${
+            SEGSEL.size
+              ? `<b>${SEGSEL.size} apólice(s) · ${fmt(A.filter((s) => SEGSEL.has(s.id)).reduce((t, s) => t + (Number(s.premium) || 0), 0))} Kz</b>
+                 <button type="button" class="finance-btn finance-btn--primary finance-btn--sm" data-segpedir><span class="material-symbols-outlined fx-ic" aria-hidden="true">request_quote</span> Pedir o pagamento</button>
+                 <button type="button" class="finance-btn finance-btn--sm" data-segclr>Limpar</button>`
+              : "Selecione as apólices para pedir o pagamento de uma vez (um pedido por seguradora)."
+          }</div>`
+        : ""
+    }
     ${tabela(
-      ["Apólice", "Seguradora", "Viaturas", "Coberturas", "Início", "Fim", ["Prémio (Kz)", "r"], "Pagamento", "Estado"],
+      [...(podePedirSeg() ? [""] : []), "Apólice", "Seguradora", "Viaturas", "Coberturas", "Início", "Fim", ["Prémio (Kz)", "r"], "Pagamento", "Estado"],
       Lx.map((s) =>
         linha("frseg", s.id, [
+          ...(podePedirSeg() ? [`<td data-frm-stop><input type="checkbox" data-segsel="${esc(s.id)}"${SEGSEL.has(s.id) ? " checked" : ""} title="Selecionar para pedir o pagamento"></td>`] : []),
           `<td><b>${esc(s.policyNumber)}</b><div class="fx2-mut">${esc(s.code)}</div></td>`,
           `<td>${esc(s.insurer)}</td>`,
           `<td class="fx2-mut">${esc((s.vehicleIds || []).map(vMat).join(", ") || "—")}</td>`,
@@ -1754,6 +1815,11 @@ export async function render(meta) {
   el.addEventListener("change", async (e) => {
     if (S.vista === "viatura" && e.target.type === "file") return ficheiroViatura(e);
     if (e.target.matches("[data-frmfoto]")) return fotoMotorista(e);
+    if (e.target.dataset.segsel) {
+      if (e.target.checked) SEGSEL.add(e.target.dataset.segsel);
+      else SEGSEL.delete(e.target.dataset.segsel);
+      return desenhar();
+    }
     const k = e.target.dataset.f;
     if (!k) return;
     S[k] = e.target.value;
@@ -1807,6 +1873,11 @@ export async function render(meta) {
     if (pg) {
       S.per = pg.dataset.frpg;
       return recarregarPainel();
+    }
+    if (t.closest("[data-segpedir]")) return pedirPagamentoSeguros();
+    if (t.closest("[data-segclr]")) {
+      SEGSEL.clear();
+      return desenhar();
     }
     const atv = t.closest("[data-frativas]");
     if (atv) {

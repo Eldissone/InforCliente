@@ -3039,3 +3039,33 @@ body.jl-aberta{overflow:hidden}
 .imp-act{display:flex;gap:4px;justify-content:flex-end}
 .imp-tot{display:flex;flex-wrap:wrap;gap:18px;font-size:14px}
 @media(max-width:1100px){.imp-l{grid-template-columns:repeat(2,minmax(0,1fr))}.imp-h{display:none}}
+
+/* Janelas laterais com o aspeto dos formulários do protótipo (FXDRAW / fxIn / fxsec, paleta pal2) */
+.jl-pan{font-family:"Source Sans 3","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1F2937}
+.jl-head{border-bottom:0;padding:18px 22px 4px}
+.jl-kick{color:#168A5A;font-size:12px;letter-spacing:.1em}
+.jl-tit{font-family:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;font-size:30px;font-weight:700;color:#1b2736}
+.jl-sub{color:#667085;font-size:13px}
+.jl-body{background:#fff;padding:6px 22px 0}
+.jl-body .dsr-sec{border:1px solid #E4E7EC;border-radius:10px;padding:12px 14px;margin:10px 0;background:#fff}
+.jl-body .dsr-sec>h3,.jl-body .dsr-sec h3.f0-h3{font-size:14px;font-weight:700;margin:0 0 8px;color:#1b2736}
+.jl-body .dsr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin:4px 0 8px}
+.jl-body .dsr-g label,.jl-body .dsr-l2 label{display:grid;gap:3px;font-size:12.5px;font-weight:400;color:#667085;align-content:start}
+.jl-body .dsr-w2{grid-column:span 2}
+.jl-body .finance-input{font:inherit;font-size:13px;color:#1F2937;background:#fff;border:1px solid #D5DBE3;border-radius:4px;padding:6px 8px;min-height:34px;width:100%;box-shadow:inset 3px 0 0 #E9C46A}
+.jl-body select.finance-input,.jl-body input.finance-input[list]{box-shadow:inset 3px 0 0 #8FB3E0}
+.jl-body .finance-input:focus{outline:2px solid #bfdbfe;outline-offset:0;border-color:#8FB3E0}
+.jl-body .finance-input:disabled{background:#F6F7F9;box-shadow:none}
+.jl-body input[type=file]{font-size:13px}
+.jl-body .dsr-foot{background:#fff;justify-content:flex-start;padding:12px 0 14px;border-top:1px solid #E4E7EC;box-shadow:0 -6px 14px rgba(0,0,0,.04);margin:10px -22px 0;padding-left:22px;padding-right:22px}
+.jl-body .dsr-l{border-color:#E4E7EC}
+.jl-body .fx2-t th{font-size:11.5px}
+@media(max-width:640px){.jl-body .dsr-w2{grid-column:auto}}
+.jl-body .dsr-sec>h3,.jl-body .dsr-sec h3.f0-h3{text-transform:none;letter-spacing:normal}
+
+/* AU1 / AU2 — circuito de aprovação (passos feitos, o atual e os seguintes) */
+.au-st{display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid #e2e8f0;background:#f8fafc;color:#475569}
+.au-st--ok{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.au-st--cur{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+.au-sep{color:#94a3b8;margin:0 4px}
+.au-ed{display:inline-flex;gap:4px;align-items:center;border:1px solid #e2e8f0;border-radius:8px;padding:4px;background:#fff}

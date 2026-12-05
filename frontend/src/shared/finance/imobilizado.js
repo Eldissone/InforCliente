@@ -337,7 +337,8 @@ export async function render() {
   if (acts) {
     acts.innerHTML = `<button type="button" class="finance-btn" data-imcls>${ic("tune")} Classes e regras</button>${podeEditar() ? ` <button type="button" class="finance-btn finance-btn--primary" data-imnovo>${ic("add")} Novo bem</button>` : ""}`;
     acts.addEventListener("click", (e) => {
-      if (!S.cfg) return;
+      // Sem dados (ex.: servidor por reiniciar), o botão diz porquê em vez de não fazer nada.
+      if (!S.cfg) return toast(S.erro || "Ainda a carregar — tente daqui a um instante.", { type: "error" });
       if (e.target.closest("[data-imcls]")) abrirClasses();
       if (e.target.closest("[data-imnovo]")) abrirBem(null);
     });

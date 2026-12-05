@@ -646,6 +646,11 @@ model Product {
   active               Boolean                   @default(true)
   /// RG1 (protótipo): PRODUTO ou SERVICO
   kind                 String                    @default("PRODUTO")
+  /// RG1 (protótipo v675): criado num pedido por quem não gere o catálogo — fica
+  /// provisório até as Compras o validarem (ou recusarem).
+  provisional          Boolean                   @default(false)
+  provisionalBy        String?
+  provisionalAt        DateTime?
   /// Condição: COMERCIAL (orçamentos e propostas), COMPRA (compras e pedidos de pagamento) e outras
   conditions           String[]                  @default([])
   vatPercent           Decimal?                  @db.Decimal(5, 2)
@@ -3639,4 +3644,39 @@ model ImportProcess {
 
   @@index([status])
   @@index([du])
+}
+
+/// D4 Arquivo de Documentos (protótipo `FX.doc`): documentos carregados à mão —
+/// contratos, certidões, licenças, seguros, extratos… com validade opcional.
+model ArchiveDocument {
+  id            String    @id @default(cuid())
+  docType       String
+  name          String
+  entity        String?
+  reference     String?
+  date          DateTime?
+  expiresAt     DateTime?
+  url           String
+  fileName      String?
+  mimeType      String?
+  notes         String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+
+  @@index([docType])
+  @@index([expiresAt])
+}
+
+/// D1 Gestão Documental (X-Soft): o que já foi enviado à contabilidade (ou que não
+/// se envia), por ficheiro. Sem registo = por enviar.
+model DocumentDelivery {
+  /// O endereço do ficheiro (o mesmo documento nunca se conta duas vezes)
+  key       String   @id
+  /// ENVIADO · NAO_ENVIAR
+  status    String
+  reason    String?
+  byName    String?
+  at        DateTime @default(now())
 }

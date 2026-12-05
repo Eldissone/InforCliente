@@ -1597,12 +1597,11 @@ purchaseRouter.post(
   requirePurchaseApprove,
   asyncHandler(async (req, res) => {
     const role = (req.user?.role || "").toLowerCase();
-    if (!APPROVER_ROLES.includes(role)) return res.status(403).json({ error: "FORBIDDEN" });
 
     const parsed = approvalSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
-    const order = await prisma.purchaseOrder.findUnique({ where: { id: req.params.id } });
+    const order = await prisma.purchaseOrder.findUnique({ where: { id: req.params.id }, include: { items: true } });
     if (!order) return res.status(404).json({ error: "NOT_FOUND" });
 
     if (order.status !== "PENDENTE_APROVACAO") {
@@ -1611,6 +1610,45 @@ purchaseRouter.post(
 
     const { decision, observations } = parsed.data;
     const newStatus = decision === "APROVADO" ? "APROVADO" : "NAO_APROVADO";
+
+    // AU2 Matriz de Aprovação (desligada por omissão): com circuito, cada passo decide por ordem.
+    const AP = require("../services/finance/aprovacoes");
+    const circ = await require("../services/finance/circuitoAprovacao").circuito(order);
+    let typeDataNovo = null;
+    if (circ.steps.length) {
+      const eu = { id: req.user?.sub, role, name: req.user?.name };
+      if (!AP.podeDecidir(circ.steps, circ.dec, eu, circ.U)) {
+        return res.status(403).json({ error: "NAO_E_O_SEU_PASSO", message: circ.atual ? `Este pedido está à espera de: ${circ.atual} (passo ${circ.p + 1} de ${circ.steps.length}).` : "Este pedido já não está à espera de aprovação." });
+      }
+      const dec = [...circ.dec, { passo: circ.p, porId: eu.id, por: eu.name || null, dec: decision, nota: observations || null, data: new Date().toISOString(), ...(role === "admin" ? { admin: true } : {}) }];
+      typeDataNovo = { ...(order.typeData || {}), apv: { dec } };
+      const proximo = AP.passoAtual(circ.steps, dec, circ.U);
+      if (decision === "APROVADO" && proximo < circ.steps.length) {
+        await prisma.$transaction([
+          prisma.purchaseApproval.create({ data: { purchaseOrderId: order.id, approverId: eu.id || "unknown", approverName: eu.name || "Desconhecido", decision, observations: observations || null } }),
+          prisma.purchaseOrder.update({
+            where: { id: order.id },
+            data: {
+              typeData: typeDataNovo,
+              history: {
+                create: {
+                  action: "APROVADO_PASSO",
+                  fromStatus: "PENDENTE_APROVACAO",
+                  toStatus: "PENDENTE_APROVACAO",
+                  userId: eu.id || null,
+                  userName: eu.name || null,
+                  notes: `Aprovado no passo ${circ.p + 1} de ${circ.steps.length} (${circ.labels[circ.p]}) — segue para ${circ.labels[proximo]}${observations ? `: ${observations}` : ""}`,
+                },
+              },
+            },
+          }),
+        ]);
+        await logAction(req, { action: "PURCHASE_APROVADO_PASSO", purchaseOrderId: order.id, details: { passo: circ.p + 1, observations } });
+        return res.json({ ok: true, status: "PENDENTE_APROVACAO", passo: proximo + 1, de: circ.steps.length, aguarda: circ.labels[proximo] });
+      }
+    } else if (!APPROVER_ROLES.includes(role)) {
+      return res.status(403).json({ error: "FORBIDDEN" });
+    }
 
     await prisma.$transaction([
       prisma.purchaseApproval.create({
@@ -1626,6 +1664,7 @@ purchaseRouter.post(
         where: { id: order.id },
         data: {
           status: newStatus,
+          ...(typeDataNovo ? { typeData: typeDataNovo } : {}),
           history: {
             create: {
               action: decision === "APROVADO" ? "APROVADO" : "REJEITADO",

@@ -1,6 +1,7 @@
 import { apiRequest, apiUpload } from "../services/api.js";
 import { getSessionUser } from "../services/auth.js";
 import { toast as uiToast } from "./ui.js";
+import { can } from "./permissions.js";
 import { refreshPedidoTotalsFromRows, collectPedidoTotalsFromItemRows, formatPedidoTotalNumber } from "./supplierFiscal.js";
 import { bindNifLookup, normalizeNif, setNifLookupStatus } from "./supplierNifLookup.js";
 
@@ -350,10 +351,14 @@ async function gravarNovoProduto() {
   const btn = $("rqNpGravar");
   btn.disabled = true;
   try {
-    const p = await apiRequest("/products", {
-      method: "POST",
-      body: { sku: val("rqNpCod") || null, name, category: $("rqNpCat").value, unit: $("rqNpUn").value, minStock: 0 },
-    });
+    // RG1 (protótipo v675): quem não gere o catálogo cria o produto provisório — as Compras validam depois.
+    const gere = can("materiais", "manage");
+    const p = gere
+      ? await apiRequest("/products", {
+          method: "POST",
+          body: { sku: val("rqNpCod") || null, name, category: $("rqNpCat").value, unit: $("rqNpUn").value, minStock: 0 },
+        })
+      : await apiRequest("/products/provisorio", { method: "POST", body: { name, category: $("rqNpCat").value, unit: $("rqNpUn").value } });
     (cache.products || (cache.products = [])).push(p);
     let tr = ST.produtoAlvo;
     if (!tr || !tr.isConnected) {
@@ -362,7 +367,7 @@ async function gravarNovoProduto() {
     }
     aplicarProduto(tr, p);
     show("rqNovoProduto", false);
-    notify(`Produto «${p.name}» criado.`, "success");
+    notify(p.provisional ? `Produto provisório «${p.name}» (${p.sku}) criado — as Compras validam depois.` : `Produto «${p.name}» criado.`, "success");
   } catch (err) {
     notify("Não foi possível criar o produto: " + describeError(err), "error");
   } finally {

@@ -253,6 +253,121 @@ productRoutes.post(
   })
 );
 
+// ─── RG1 (protótipo v675): provisórios «Por Validar» e «Possíveis Duplicados» ───
+const PV = require("../services/produtosValidacao");
+const { requireAnyPermission } = require("../middlewares/auth");
+/** O cliente Prisma só conhece os campos novos depois de `prisma generate`. */
+const temProvisorio = () => Boolean(prisma.product?.fields?.provisional);
+const semCampos = (res) => res.status(503).json({ error: "PRISMA_DESATUALIZADO", message: "Reinicie o servidor (prisma generate) para validar produtos." });
+const quemE = (req) => req.user?.name || req.user?.email || "";
+
+/** Produto novo criado num pedido por quem não gere o catálogo: fica provisório (PROV-0001…). */
+productRoutes.post(
+  "/provisorio",
+  requireAnyPermission([
+    ["pedidosExtras", "create"],
+    ["materiais", "manage"],
+  ]),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const body = z
+      .object({
+        name: z.string().trim().min(2),
+        unit: z.enum(PRODUCT_UNITS).default("UN"),
+        kind: z.enum(["PRODUTO", "SERVICO"]).optional(),
+        category: z.enum(["MATERIAL", "TOOL", "EQUIPMENT", "CONSUMABLE"]).optional(),
+      })
+      .parse(req.body);
+    const name = normalizeProductName(body.name);
+    const conflict = await findNomenclatureConflict(name);
+    if (conflict) return res.status(409).json(nomenclatureConflictResponse(conflict));
+    const codigos = (await prisma.product.findMany({ where: { sku: { startsWith: "PROV-" } }, select: { sku: true } })).map((x) => x.sku);
+    const kind = body.kind || (body.category === "CONSUMABLE" ? "SERVICO" : "PRODUTO");
+    const product = await prisma.product.create({
+      data: {
+        sku: PV.proximoProvisorio(codigos),
+        name,
+        unit: body.unit,
+        kind,
+        category: body.category || (kind === "SERVICO" ? "CONSUMABLE" : "MATERIAL"),
+        minStock: 0,
+        provisional: true,
+        provisionalBy: quemE(req) || null,
+        provisionalAt: new Date(),
+        notes: `Criado num pedido por ${quemE(req) || "—"} — por validar pelas Compras.`,
+      },
+    });
+    return res.status(201).json(product);
+  })
+);
+
+/** Validar: deixa de ser provisório (pode receber o código definitivo). */
+productRoutes.post(
+  "/:id/validar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const p = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
+    if (!p) return res.status(404).json({ error: "NOT_FOUND" });
+    let sku = p.sku;
+    if (/^PROV-/.test(sku || "")) sku = req.body?.sku ? String(req.body.sku).trim() : await proximoCodigo();
+    try {
+      const r = await prisma.product.update({ where: { id: p.id }, data: { provisional: false, sku, notes: [p.notes, `Validado por ${quemE(req) || "—"} em ${new Date().toISOString().slice(0, 10)}.`].filter(Boolean).join(" ") } });
+      return res.json(r);
+    } catch (error) {
+      if (error.code === "P2002") return res.status(400).json({ error: "Esse código já está em uso." });
+      throw error;
+    }
+  })
+);
+
+/** Recusar: o provisório fica inativo (os pedidos que o usam não mudam). */
+productRoutes.post(
+  "/:id/recusar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const p = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
+    if (!p) return res.status(404).json({ error: "NOT_FOUND" });
+    const motivo = String(req.body?.motivo || "").trim();
+    const r = await prisma.product.update({ where: { id: p.id }, data: { active: false, provisional: false, notes: [p.notes, `Recusado por ${quemE(req) || "—"}${motivo ? `: ${motivo}` : ""}.`].filter(Boolean).join(" ") } });
+    return res.json(r);
+  })
+);
+
+/** Possíveis duplicados (pares com nomes parecidos ou o mesmo código). */
+productRoutes.get(
+  "/duplicados",
+  requirePermission("materiais", "view"),
+  asyncHandler(async (_req, res) => {
+    const [L, s] = await Promise.all([
+      prisma.product.findMany({ where: { active: true }, select: { id: true, sku: true, name: true, kind: true, unit: true, active: true } }),
+      prisma.companySetting.findUnique({ where: { key: PV.IGNORAR_KEY } }),
+    ]);
+    const ign = Array.isArray(s?.value?.pares) ? s.value.pares : [];
+    return res.json({ items: PV.duplicados(L, ign) });
+  })
+);
+
+/** «Não são duplicados»: o par deixa de aparecer. */
+productRoutes.post(
+  "/duplicados/ignorar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    const a = String(req.body?.a || "");
+    const b = String(req.body?.b || "");
+    if (!a || !b) return res.status(400).json({ error: "VALIDACAO" });
+    const s = await prisma.companySetting.findUnique({ where: { key: PV.IGNORAR_KEY } });
+    const pares = [...new Set([...(Array.isArray(s?.value?.pares) ? s.value.pares : []), PV.chavePar(a, b)])];
+    await prisma.companySetting.upsert({
+      where: { key: PV.IGNORAR_KEY },
+      create: { key: PV.IGNORAR_KEY, value: { pares }, label: "Produtos — pares que não são duplicados", updatedById: req.user?.sub || null },
+      update: { value: { pares }, updatedById: req.user?.sub || null },
+    });
+    return res.json({ ok: true });
+  })
+);
+
 // GET - Ficha de um produto
 productRoutes.get(
   "/:id",
