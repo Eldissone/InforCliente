@@ -291,6 +291,7 @@ function passaBase(r, { ignoreKpi = false } = {}) {
   if (r.estCode === "ELIMINADO" || r.estCode === "CANCELADO") return false;
   if (S.plano && !S.plano.ids.has(r.rowId)) return false;
   if (S.rh && !eDoRh(r)) return false;
+  if (S.frota && !eDaFrota(r)) return false;
   if (!matchesQuery(r, f.q)) return false;
   if (f.tc && r.tc !== f.tc) return false;
   if (f.conta && r.conta !== f.conta) return false;
@@ -699,6 +700,11 @@ function renderTable() {
 }
 
 /** Pedidos do RH (protótipo R2): pessoal (salários, adiantamentos, subcontratados) e impostos do RH (IRT, IRT-B, INSS). */
+/** Pedidos da Frota (`?area=frota`, atalho «Pedidos de Pagamento» do Painel de Gestão da Frota). */
+function eDaFrota(r) {
+  return Boolean(r.isOrder) && r.requestType === "FROTA";
+}
+
 function eDoRh(r) {
   if (!r.isOrder) return false;
   if (r.requestType === "PESSOAL") return true;
@@ -708,6 +714,21 @@ function eDoRh(r) {
 function renderPlano() {
   const el = document.getElementById("cpPlano");
   if (!el) return;
+  if (!S.plano && S.frota) {
+    const R = allRows().filter(eDaFrota);
+    el.innerHTML = `<div class="cp-plano"><span class="material-symbols-outlined" style="font-size:17px">local_shipping</span>
+      <b>Pedidos de Pagamento da Frota</b> — combustível, manutenções, peças, seguros e taxas · ${R.length} pedido(s)
+      <span class="sp"></span>
+      <button type="button" class="finance-btn finance-btn--sm" id="cpFrSair">Mostrar todos os pedidos</button></div>`;
+    document.getElementById("cpFrSair")?.addEventListener("click", () => {
+      S.frota = false;
+      const u = new URL(window.location.href);
+      u.searchParams.delete("area");
+      history.replaceState(null, "", u);
+      refreshAll();
+    });
+    return;
+  }
   if (!S.plano && S.rh) {
     const R = allRows().filter(eDoRh);
     el.innerHTML = `<div class="cp-plano"><span class="material-symbols-outlined" style="font-size:17px">badge</span>
@@ -1524,6 +1545,7 @@ export async function render() {
   else if (stage === "approve") S.f.filaExtra = "approve";
   // Menu RH › Pedidos de Pagamento: só os pedidos do RH (pode-se mostrar todos).
   S.rh = new URLSearchParams(window.location.search).get("area") === "rh";
+  S.frota = new URLSearchParams(window.location.search).get("area") === "frota";
   const plano = new URLSearchParams(window.location.search).get("plano");
   if (/^\d{4}-\d{2}-\d{2}$/.test(plano || "")) {
     try {

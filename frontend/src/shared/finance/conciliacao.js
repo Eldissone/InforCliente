@@ -28,6 +28,7 @@ import { apiRequest } from "../../services/api.js";
 import { toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmtData, codigoNoCabecalho } from "./f2Ui.js";
+import { rpBotao, abrirRpLista } from "./rpLigados.js";
 import {
   MOVEMENT_TYPE,
   isIncoming,
@@ -176,15 +177,19 @@ function concCell(m, ed) {
       const resumo = (m.reparticao.pedidos || []).map((p) => `${p.number}: ${fmt(p.amount)}`).join(" · ");
       return `<div class="t2-conc" style="flex-wrap:wrap;gap:4px">
         <span class="t2-pill t2-warnp" title="${esc(resumo)}">Parcial · falta ${fmt(m.reparticao.falta)}</span>
-        <span class="t3-small fx2-mut">${esc((m.reparticao.pedidos || []).map((p) => p.number).join(" · "))}</span>
+        ${
+          (m.reparticao.pedidos || []).length > 1
+            ? rpBotao(m.id, m.reparticao.pedidos, { ok: false })
+            : `<span class="t3-small fx2-mut">${esc((m.reparticao.pedidos || []).map((p) => p.number).join(" · "))}</span>`
+        }
         ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2as="${esc(m.id)}" title="Conciliar o valor restante deste movimento">${ic("add")} Conciliar o Resto</button>` : ""}
         ${ed ? `<button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (os pagamentos registados nos pedidos ficam)">${ic("undo")}</button>` : ""}
       </div>`;
     }
     if (m.reparticao && (m.reparticao.pedidos || []).length > 1) {
-      const resumo = m.reparticao.pedidos.map((p) => `${p.number} (${fmt(p.amount)})`).join(" · ");
+      // v741: vários pedidos num só botão «RP»; a lista abre cada pedido e a conciliação
       return `<div class="t2-conc">
-        <button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc(resumo)} — ver a conciliação e as faturas">${ic("check")} ${esc(m.reparticao.pedidos.map((p) => p.number).join(" + "))}</button>
+        ${rpBotao(m.id, m.reparticao.pedidos)}
         ${ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação">${ic("undo")}</button>` : ""}
       </div>`;
     }
@@ -539,6 +544,12 @@ export async function render() {
         onCusto: () => openAssignCostModal(mov, { options: S.options, onSaved: carregar }),
         returnTo: location.pathname + location.search,
       });
+    }
+    const rp = t.closest("[data-t2rp]");
+    if (rp) {
+      const mov = S.itens.find((m) => m.id === rp.dataset.t2rp);
+      const returnTo = location.pathname + location.search;
+      return abrirRpLista(rp, mov, { returnTo, onVer: () => abrirConciliado(mov, { returnTo, onChanged: carregar }) });
     }
     const ver = t.closest("[data-t2ver]");
     if (ver) return abrirConciliado(S.itens.find((m) => m.id === ver.dataset.t2ver), { returnTo: location.pathname + location.search, onChanged: carregar });

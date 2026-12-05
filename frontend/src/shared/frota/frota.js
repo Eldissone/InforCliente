@@ -865,7 +865,13 @@ function vistaPainel() {
     </section>
     <section class="fx2-blk"><h3>Registos</h3>
       <p class="fx2-mut" style="margin:0 0 .6rem">Listas de todas as viaturas, para procurar, registar e exportar.</p>
-      <div class="fr-registos">${REGISTOS.map(([h, ic, l]) => `<a class="fr-registo" href="${h}"><span class="material-symbols-outlined">${ic}</span>${esc(l)}</a>`).join("")}</div>
+      <div class="fr-registos">${[
+        ...REGISTOS,
+        // Protótipo: «Pedidos de Pagamento» da frota — o Centro de Pagamentos só com os pedidos FROTA (é do Financeiro).
+        ...(can("financeiro", "view") ? [["/Financeiro/centro-pagamentos?area=frota", "request_quote", "Pedidos de Pagamento"]] : []),
+      ]
+        .map(([h, ic, l]) => `<a class="fr-registo" href="${h}"><span class="material-symbols-outlined">${ic}</span>${esc(l)}</a>`)
+        .join("")}</div>
     </section>`;
 }
 

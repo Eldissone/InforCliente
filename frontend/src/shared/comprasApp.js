@@ -41,6 +41,13 @@ const PAGES = {
     subtitle: "Quanto devemos a cada fornecedor e há quanto tempo (antiguidade pelo vencimento).",
     module: "contaCorrenteFornecedores.js",
   },
+  armazens: {
+    code: "S0",
+    kicker: "Stock",
+    title: "Armazéns",
+    subtitle: "Cada armazém com o valor em stock, os artigos e os movimentos do mês.",
+    module: "armazens.js",
+  },
   "stock-armazem": {
     code: "S3",
     kicker: "Stock",

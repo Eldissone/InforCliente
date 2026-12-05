@@ -279,7 +279,8 @@ body {
 
 .finance-seg>button.active,
 .finance-seg>button.is-active,
-.finance-seg>button[aria-selected="true"] {
+.finance-seg>button[aria-selected="true"],
+.finance-seg>a.active {
   background: var(--pt-brand2) !important;
   color: #fff !important;
   font-weight: 600 !important;
@@ -3069,3 +3070,26 @@ body.jl-aberta{overflow:hidden}
 .au-st--cur{background:#fff7ed;border-color:#fdba74;color:#9a3412}
 .au-sep{color:#94a3b8;margin:0 4px}
 .au-ed{display:inline-flex;gap:4px;align-items:center;border:1px solid #e2e8f0;border-radius:8px;padding:4px;background:#fff}
+
+/* ─── Protótipo v746: tabelas compactas (uma informação por coluna, ordenar no cabeçalho) ─── */
+table.t746 { font-size: 12.5px; }
+table.t746 th,
+table.t746 td { padding: 4px 8px !important; line-height: 1.3; white-space: nowrap; vertical-align: middle; }
+table.t746 th[data-t5sort]:hover { color: var(--pt-brand2); }
+table.t746 .fcal-pill { font-size: 10.5px; padding: 1px 7px; }
+
+/* ─── Stock › Armazéns (protótipo V.sarmg): cartões por armazém ─── */
+.sarm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 12px; }
+.sarm-card { display: block; border: 1px solid var(--pt-line); border-radius: 10px; background: var(--pt-surface); padding: 10px 12px; color: inherit; text-decoration: none; }
+.sarm-card:hover { border-color: var(--pt-brand2); }
+.sarm-card.is-off { opacity: .6; }
+.sarm-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; }
+.sarm-nome { display: flex; gap: 6px; align-items: center; margin: 6px 0 2px; font-size: 14px; }
+.sarm-nome .material-symbols-outlined { font-size: 20px; color: var(--pt-brand2); }
+.sarm-sub { font-size: 12px; min-height: 16px; }
+.sarm-num { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; margin: 8px 0 4px; }
+.sarm-num dt { font-size: 10.5px; color: var(--pt-muted, #5d6b7c); text-transform: uppercase; letter-spacing: .03em; }
+.sarm-num dd { margin: 0; font-weight: 700; }
+.sarm-foot { font-size: 11.5px; }
+.sarm-nome b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sarm-sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }

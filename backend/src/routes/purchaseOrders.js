@@ -26,6 +26,7 @@ const fileUpload = multer({
 });
 
 const PT = require("../services/purchase/purchaseTotals");
+const { anexoRepetido } = require("../services/purchase/anexos");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 
 const purchaseRouter = express.Router();
@@ -163,6 +164,13 @@ const parseItemTaxNotes = PT.parseRatesFromNotes;
 const itemBaseAmount = PT.itemGross;
 
 async function savePurchaseDoc(orderId, requisitionId, file, kind, user) {
+  // v724: o mesmo ficheiro não se anexa duas vezes ao mesmo pedido — devolve o que já existe.
+  const existentes = await prisma.purchaseAttachment.findMany({
+    where: { purchaseRequisitionId: requisitionId },
+    select: { id: true, fileName: true, size: true, url: true, mimeType: true, createdAt: true },
+  });
+  const repetido = anexoRepetido(existentes, { fileName: file.originalname, size: file.size });
+  if (repetido) return { ...repetido, repetido: true };
   const ext = (file.originalname || "pdf").split(".").pop() || "pdf";
   const storagePath = `purchase-proformas/${orderId}/${kind}-${Date.now()}.${ext}`;
   const url = await uploadToSupabase(storagePath, file.buffer, file.mimetype);
@@ -2201,6 +2209,7 @@ purchaseRouter.post(
     const original = file.originalname || `comprovativo.${ext}`;
     const fileName = /comprovativo/i.test(original) ? original : `comprovativo-${original}`;
 
+    const repetidos = [];
     const orders = await prisma.purchaseOrder.findMany({
       where: { id: { in: ids }, deletedAt: null },
       include: { requisition: true },
@@ -2210,6 +2219,11 @@ purchaseRouter.post(
       if (!reqId) {
         const cr = await prisma.purchaseRequisition.create({ data: { purchaseOrderId: order.id } });
         reqId = cr.id;
+      }
+      const jaTem = await prisma.purchaseAttachment.findMany({ where: { purchaseRequisitionId: reqId }, select: { fileName: true, size: true } });
+      if (anexoRepetido(jaTem, { fileName, size: file.size })) {
+        repetidos.push(order.number);
+        continue;
       }
       await prisma.purchaseAttachment.create({
         data: {
@@ -2234,7 +2248,7 @@ purchaseRouter.post(
         },
       });
     }
-    res.json({ ok: true, count: orders.length, url });
+    res.json({ ok: true, count: orders.length - repetidos.length, url, repetidos });
   })
 );
 
@@ -2298,6 +2312,12 @@ purchaseRouter.post(
       reqId = cr.id;
     }
     const att = await savePurchaseDoc(order.id, reqId, file, kind, req.user);
+    if (att.repetido) {
+      return res.status(409).json({
+        error: "ANEXO_REPETIDO",
+        message: `Este ficheiro já está anexado a ${order.number} («${att.fileName}», ${new Date(att.createdAt).toLocaleDateString("pt-PT")}).`,
+      });
+    }
 
     const td = order.typeData && typeof order.typeData === "object" ? { ...order.typeData } : {};
     if (kind === "fatura" && (req.body?.docNumber || req.body?.docType)) {

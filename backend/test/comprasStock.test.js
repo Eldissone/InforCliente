@@ -118,3 +118,33 @@ test("C2: propostas lado a lado, a mais barata e o que custou escolher outra", (
   assert.equal(n1.poupanca, 20, "400 escolhido − 380 mais barato");
   assert.equal(r.totais.decidir, 1);
 });
+
+test("Stock › Armazéns: um cartão por armazém, com valor, artigos e movimentos; inativos contados à parte", () => {
+  const { buildWarehouseCards } = require("../src/services/compras/aggregates");
+  const W = [
+    { id: "o1", name: "Obra Huambo", type: "SITE", active: true, project: { code: "OB-01", name: "Rede MT" } },
+    { id: "g", name: "Armazém Geral", type: "CENTRAL", active: true },
+    { id: "x", name: "Antigo", type: "CENTRAL", active: false },
+  ];
+  const items = [
+    { armazemId: "g", produtoId: "p1", valor: 100 },
+    { armazemId: "g", produtoId: "p1", valor: 50 }, // mesmo produto noutra linha (terceiro) conta um artigo
+    { armazemId: "g", produtoId: "p2", valor: 25.5 },
+    { armazemId: "o1", produtoId: "p1", valor: 10 },
+    { armazemId: "x", produtoId: "p3", valor: 999 },
+  ];
+  const r = buildWarehouseCards(W, items, new Map([["g", 4]]), new Map([["g", 1]]));
+  assert.deepEqual(r.cards.map((c) => c.id), ["x", "g", "o1"]); // «Antigo» < «Armazém Geral» por nome
+  const g = r.cards.find((c) => c.id === "g");
+  assert.equal(g.valor, 175.5);
+  assert.equal(g.artigos, 2);
+  assert.equal(g.movMes, 4);
+  assert.equal(g.movHoje, 1);
+  assert.equal(r.cards.find((c) => c.id === "o1").obra, "OB-01 · Rede MT");
+  assert.equal(r.ativos, 2);
+  assert.equal(r.inativos, 1);
+  assert.equal(r.totalAtivos, 185.5); // o inativo não entra
+  assert.equal(r.movHoje, 1);
+  // centrais primeiro (por nome), depois as obras
+  assert.deepEqual(r.cards.map((c) => c.tipo), ["CENTRAL", "CENTRAL", "SITE"]);
+});

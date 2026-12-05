@@ -290,6 +290,31 @@ comprasStockRoutes.get(
   })
 );
 
+// Stock › Armazéns (protótipo `V.sarmg`): cartões por armazém, ativos e inativos. Só leitura.
+comprasStockRoutes.get(
+  "/armazens",
+  viewStock,
+  asyncHandler(async (_req, res) => {
+    const agora = new Date();
+    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+    const inicioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+    const [rows, warehouses, mes, hoje] = await Promise.all([
+      prisma.warehouseStock.findMany({
+        where: { quantity: { gt: 0 } },
+        include: { product: { select: { sku: true, name: true, category: true, unit: true, minStock: true } } },
+      }),
+      prisma.warehouse.findMany({
+        select: { id: true, name: true, type: true, active: true, project: { select: { code: true, name: true } } },
+      }),
+      prisma.stockMovement.groupBy({ by: ["warehouseId"], where: { createdAt: { gte: inicioMes } }, _count: { _all: true } }),
+      prisma.stockMovement.groupBy({ by: ["warehouseId"], where: { createdAt: { gte: inicioDia } }, _count: { _all: true } }),
+    ]);
+    const conta = (g) => new Map(g.map((x) => [x.warehouseId, x._count._all]));
+    const { items } = A.buildStockByWarehouse(rows);
+    return res.json(A.buildWarehouseCards(warehouses, items, conta(mes), conta(hoje)));
+  })
+);
+
 const MOVE_TYPES = ["ENTRY", "EXIT", "TRANSFER_IN", "TRANSFER_OUT", "ADJUSTMENT", "LOSS", "ALLOCATION", "RETURN"];
 
 comprasStockRoutes.get(

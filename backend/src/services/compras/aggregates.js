@@ -650,8 +650,49 @@ function buildComparisons(needs = []) {
   };
 }
 
+/**
+ * Stock › Armazéns (protótipo `V.sarmg`): um cartão por armazém com o valor em
+ * stock, os artigos com quantidade e os movimentos do mês. `items` vêm de
+ * `buildStockByWarehouse`; `movMes` e `movHoje` são Map(armazémId → n.º).
+ */
+function buildWarehouseCards(warehouses = [], items = [], movMes = new Map(), movHoje = new Map()) {
+  const porArm = new Map();
+  for (const i of items) {
+    const a = porArm.get(i.armazemId) || { valor: 0, artigos: new Set() };
+    a.valor += num(i.valor);
+    a.artigos.add(i.produtoId);
+    porArm.set(i.armazemId, a);
+  }
+  const ordem = { CENTRAL: 0, SITE: 1, CLIENT: 2 };
+  const cards = warehouses
+    .map((w) => {
+      const a = porArm.get(w.id);
+      return {
+        id: w.id,
+        nome: w.name,
+        tipo: w.type || "CENTRAL",
+        grupo: WAREHOUSE_GROUP[w.type] || WAREHOUSE_GROUP.CENTRAL,
+        ativo: w.active !== false,
+        obra: w.project ? [w.project.code, w.project.name].filter(Boolean).join(" · ") : null,
+        valor: round2(a ? a.valor : 0),
+        artigos: a ? a.artigos.size : 0,
+        movMes: movMes.get(w.id) || 0,
+        movHoje: movHoje.get(w.id) || 0,
+      };
+    })
+    .sort((x, y) => (ordem[x.tipo] ?? 9) - (ordem[y.tipo] ?? 9) || x.nome.localeCompare(y.nome, "pt"));
+  return {
+    cards,
+    ativos: cards.filter((c) => c.ativo).length,
+    inativos: cards.filter((c) => !c.ativo).length,
+    totalAtivos: round2(cards.filter((c) => c.ativo).reduce((s, c) => s + c.valor, 0)),
+    movHoje: cards.reduce((s, c) => s + c.movHoje, 0),
+  };
+}
+
 module.exports = {
   PRICE_VALID_DAYS,
+  buildWarehouseCards,
   buildPriceBase,
   buildComparisons,
   buildCommitments,

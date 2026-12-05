@@ -91,12 +91,28 @@ const PAGES = {
     placeholder: [],
   },
   "contas-cartoes": {
-    code: "T5",
+    code: "T3",
     kicker: "Financeiro · Tesouraria",
-    title: "Contas Bancárias / Cartões",
+    title: "Contas e Cartões",
     subtitle: "As contas e os cartões, com o responsável e o saldo.",
     module: "contasCartoes.js",
     placeholder: [],
+    // Protótipo v746: Contas e Cartões numa só página, com o histórico das alocações.
+    views: [
+      { k: "contas", label: "Contas e Cartões", module: "contasCartoes.js" },
+      {
+        k: "alocacoes",
+        label: "Alocações e Histórico",
+        module: "alocacaoCartoes.js",
+        subtitle: "A quem e a que obra cada cartão está entregue — e o histórico de todas as alocações.",
+      },
+      {
+        k: "saldos",
+        label: "Saldos do Mês",
+        module: "contasSaldos.js",
+        subtitle: "O dinheiro que há, em que banco, e o que entrou e saiu no mês.",
+      },
+    ],
   },
   "alocacao-cartoes": {
     code: "T6",
@@ -199,11 +215,28 @@ const PAGES = {
     placeholder: [],
   },
   "fluxo-caixa": {
+    code: "T5",
     kicker: "Financeiro · Tesouraria",
-    title: "Mapa de Fluxo de Caixa",
-    subtitle: "Doze meses de caixa a partir do saldo de hoje: realizado, atual e previsto.",
-    module: "fluxoCaixa.js",
+    title: "Fluxo de Caixa",
+    subtitle: "Por dia, semana ou mês a partir do saldo de hoje: o que entra, o que já está comprometido e o que se prevê sair.",
+    module: "previsaoTesouraria.js",
     placeholder: [],
+    // Protótipo v746: Previsão · Mapa Mensal · Por Categoria numa só entrada do menu.
+    views: [
+      { k: "prev", label: "Previsão", module: "previsaoTesouraria.js" },
+      {
+        k: "mapa",
+        label: "Mapa Mensal",
+        module: "fluxoCaixa.js",
+        subtitle: "Doze meses de caixa a partir do saldo de hoje: realizado, atual e previsto.",
+      },
+      {
+        k: "cat",
+        label: "Por Categoria",
+        module: "mapaFluxos.js",
+        subtitle: "Recebimentos e pagamentos por categoria, por mês ou por semana — realizado, compromissos e previsto.",
+      },
+    ],
   },
   "bancos": {
     kicker: "Financeiro · Registos",
@@ -365,6 +398,27 @@ const PAGES = {
 
 const MODULE_BASE = "./finance/";
 
+/**
+ * Página com várias vistas (separadores): escolhe a vista pelo `?ver=`, desenha os
+ * separadores por cima do ecrã e devolve o módulo a carregar. Cada separador é um
+ * link (a página recarrega), para os módulos não acumularem eventos.
+ */
+function escolherVista(meta) {
+  const ver = new URLSearchParams(window.location.search).get("ver");
+  const v = meta.views.find((x) => x.k === ver) || meta.views[0];
+  const sub = document.querySelector("#financePageHeader .finance-subtitle");
+  if (sub && v.subtitle) sub.textContent = v.subtitle;
+  const nav = document.createElement("nav");
+  nav.className = "finance-seg finance-vistas";
+  nav.setAttribute("aria-label", "Vistas");
+  nav.style.cssText = "display:inline-flex;margin:0 0 12px";
+  nav.innerHTML = meta.views
+    .map((x) => `<a href="?ver=${encodeURIComponent(x.k)}"${x === v ? ' class="active" aria-current="page"' : ""}>${x.label}</a>`)
+    .join("");
+  document.getElementById("financeRoot")?.before(nav);
+  return v.module;
+}
+
 (async () => {
   ativarOpcoesCurtas();
   const key = document.body.dataset.financePage;
@@ -377,9 +431,10 @@ const MODULE_BASE = "./finance/";
   const ok = await initFinancePage(meta);
   if (!ok) return;
 
-  if (meta.module) {
+  const modulo = meta.views ? escolherVista(meta) : meta.module;
+  if (modulo) {
     try {
-      const mod = await import(`${MODULE_BASE}${meta.module}`);
+      const mod = await import(`${MODULE_BASE}${modulo}`);
       await mod.render?.(meta);
       return;
     } catch (err) {

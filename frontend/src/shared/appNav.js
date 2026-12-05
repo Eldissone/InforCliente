@@ -173,12 +173,17 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_logistica",
             perm: "stock:view|logistica:view|obras:tab_stock_requests",
           },
+          // Protótipo v746: 🏬 Armazéns (cartões por armazém) primeiro
+          { label: "Armazéns", icon: "warehouse", href: "/compras/armazens", perm: "stock:view" },
           { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view" },
           { label: "Movimentos", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view" },
           { label: "Requisições Internas", icon: "assignment_add", href: "/requisicoes", perm: "obras:view|stock:view" },
           { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/equipamentos", perm: "ferramentas:view|ferramentas:tab_tools" },
-          { label: "Configurar Armazéns", icon: "settings", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },        ],
+          { label: "Configurar Armazéns", icon: "settings", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },
+        ],
       },
+      // Protótipo: «AU Autorizações» no fim do menu de todas as áreas
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
   {
@@ -241,14 +246,26 @@ export const APP_MENU = [
         icon: "account_balance_wallet",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { label: "Contas e Saldos", icon: "account_balance", href: "/Financeiro/contas-saldos", perm: "financeiro:view" },
-          { label: "Conciliação Bancária", icon: "rule", href: "/Financeiro/conciliacao", perm: "financeiro:view" },
+          // Protótipo v746: T1 Extratos · T2 Conciliação · T3 Contas e Cartões · T4 Fundo de Maneio · T5 Fluxo de Caixa.
+          // Contas e Saldos e Alocação de Cartões passaram a separadores de Contas e Cartões;
+          // Previsão de Tesouraria e Mapa de Fluxo de Caixa, a vistas do Fluxo de Caixa.
           { label: "Extratos Bancários", icon: "receipt_long", href: "/Financeiro/tesouraria/extratos", perm: "financeiro:view" },
-          { label: "Previsão de Tesouraria", icon: "waterfall_chart", href: "/Financeiro/previsao-tesouraria", perm: "financeiro:view" },
-          { label: "Mapa de Fluxo de Caixa", icon: "stacked_line_chart", href: "/Financeiro/fluxo-caixa", perm: "financeiro:view" },
-          { label: "Contas e Cartões", icon: "credit_card", href: "/Financeiro/contas-cartoes", perm: "financeiro:view|fundoManeio:view" },
-          { label: "Alocação de Cartões", icon: "badge", href: "/Financeiro/alocacao-cartoes", perm: "financeiro:view|fundoManeio:view" },
+          { label: "Conciliação Bancária", icon: "rule", href: "/Financeiro/conciliacao", perm: "financeiro:view" },
+          {
+            label: "Contas e Cartões",
+            icon: "credit_card",
+            href: "/Financeiro/contas-cartoes",
+            alsoActive: ["/Financeiro/contas-saldos", "/Financeiro/alocacao-cartoes"],
+            perm: "financeiro:view|fundoManeio:view",
+          },
           { label: "Fundo de Maneio", icon: "savings", href: "/Financeiro/fundo-maneio", perm: "financeiro:view|fundoManeio:view" },
+          {
+            label: "Fluxo de Caixa",
+            icon: "stacked_line_chart",
+            href: "/Financeiro/fluxo-caixa",
+            alsoActive: ["/Financeiro/previsao-tesouraria"],
+            perm: "financeiro:view",
+          },
         ],
       },
       {
@@ -265,7 +282,7 @@ export const APP_MENU = [
         icon: "warehouse",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { label: "Armazéns", icon: "warehouse", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },
+          { label: "Armazéns", icon: "warehouse", href: "/compras/armazens", perm: "stock:view|financeiro:view" },
           { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view|financeiro:view" },
           { label: "Movimentos de Armazém", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view|financeiro:view" },
           { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/equipamentos", perm: "ferramentas:view|ferramentas:tab_tools" },
@@ -388,6 +405,7 @@ export const APP_MENU = [
           { label: "Indicadores", icon: "monitoring", href: "/frota/indicadores", perm: "oficina:view|frota:view" },
         ],
       },
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
   {
@@ -426,6 +444,7 @@ export const APP_MENU = [
           { label: "Custos por Cargo e Departamento", icon: "donut_small", href: "/rh/custos", perm: "rh:view&rh:ver_salarios" },
         ],
       },
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
 ];
@@ -528,6 +547,7 @@ function createMenuLink(definition, source, variant) {
     link.className = "flex items-center gap-3 text-sm font-semibold text-slate-400 py-3 px-4 rounded-xl hover:bg-slate-800 transition-all";
   }
   if (definition.activePath) link.setAttribute("data-active-path", definition.activePath);
+  if (definition.alsoActive?.length) link.setAttribute("data-also-active", definition.alsoActive.join(","));
   const combinedPerm = [definition.navPerm, definition.perm].filter(Boolean).join("&");
   if (combinedPerm) link.setAttribute("data-nav-perm", combinedPerm);
   if (definition.pending) {
@@ -627,6 +647,9 @@ function isSidebarLinkActive(link) {
   const activePath = link.getAttribute("data-active-path");
   if (activePath) return locationMatchesHref(activePath);
   if (locationMatchesHref(link.getAttribute("href"))) return true;
+  // Páginas que deixaram de ter entrada própria e acendem esta (ex.: Alocação de Cartões › Contas e Cartões)
+  const also = link.getAttribute("data-also-active");
+  if (also && also.split(",").some((p) => locationMatchesHref(p))) return true;
 
   const current = window.location.pathname.replace(/\\/g, "/").toLowerCase();
   const href = (link.getAttribute("href") || "").replace(/\/+$/, "").toLowerCase();

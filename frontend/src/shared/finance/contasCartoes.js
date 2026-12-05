@@ -126,6 +126,61 @@ function saldoCaixa(c) {
   return c?.type === "CREDITO" ? Math.max(0, b) : b;
 }
 
+// ── Protótipo v742/v746: estado do cartão pela validade (só mostra; ainda não bloqueia a alocação) ──
+const mesAtual = () => new Date().toISOString().slice(0, 7);
+function somaMeses(ym, n) {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+export function estadoCartao(c) {
+  if (!c) return null;
+  if (c.active === false) return { k: "inativa", t: "Conta Inativa", cls: "fcal-pill--slate" };
+  if (c.damagedReturn) return { k: "estragado", t: "Estragado", cls: "fcal-pill--bad" };
+  const v = String(c.validade || "").slice(0, 7);
+  // Sem dígitos nem validade: a conta não tem cartão (o protótipo marca-o na ficha com «Tem Cartão?»).
+  if (!v && !c.lastDigits) return { k: "semcartao", t: "Sem Cartão", cls: "fcal-pill--slate" };
+  if (!v) return { k: "semval", t: "Sem Validade", cls: "fcal-pill--warn" };
+  const hoje = mesAtual();
+  if (v < hoje) return { k: "caducado", t: "Caducado", cls: "fcal-pill--bad" };
+  if (v <= somaMeses(hoje, 2)) return { k: "breve", t: "Caduca em Breve", cls: "fcal-pill--warn" };
+  return { k: "ok", t: "Válido", cls: "fcal-pill--good" };
+}
+const fmtMes = (v) => (v ? String(v).slice(0, 7).split("-").reverse().join("/") : "—");
+const TIPO_TXT = { CREDITO: "Cartão de Crédito", PREPAGO: "Fundo de Maneio", DEBITO: "Conta Principal" };
+
+/** Valor de cada coluna, para ordenar. */
+function valorColuna(c, k) {
+  switch (k) {
+    case "conta": return c.label || "";
+    case "banco": return bancoSig(c.bank) || "";
+    case "tipo": return TIPO_TXT[c.type] || "";
+    case "cartao": return c.lastDigits || "";
+    case "val": return String(c.validade || "");
+    case "ec": return estadoCartao(c)?.t || "";
+    case "resp": return c.allocation?.responsible || c.responsible || "";
+    case "obra": return obraNome(c.allocation?.project || c.project);
+    case "desde": return c.allocation?.startDate || "";
+    case "saldo": return Number(c.balance) || 0;
+    case "pend": return Number(c.unreconciledCount) || 0;
+    default: return "";
+  }
+}
+function ordenar(L) {
+  if (!S.s) return L;
+  const dir = S.dir === "up" ? -1 : 1;
+  return L.slice().sort((a, b) => {
+    const x = valorColuna(a, S.s);
+    const y = valorColuna(b, S.s);
+    const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt", { numeric: true });
+    return r * dir;
+  });
+}
+function th(k, l, cls = "") {
+  const on = S.s === k;
+  return `<th class="${cls}${on ? " t746-on" : ""}" data-t5sort="${k}" style="cursor:pointer;user-select:none" title="Ordenar">${l}${on ? (S.dir === "up" ? " ▴" : " ▾") : ""}</th>`;
+}
+
 function desenhar() {
   const el = root();
   if (!el) return;
@@ -208,60 +263,85 @@ function desenhar() {
     </div>
     ${
       L.length
-        ? `<div class="fx2-tw"><table class="fx2-t">
+        ? `${resumoPorBanco(L, totalCaixa)}<div class="fx2-tw"><table class="fx2-t t746">
       <thead>
         <tr>
-          <th style="width:17%">Conta / Cartão</th>
-          <th style="width:9%">Banco</th>
-          <th style="width:13%">Tipo</th>
-          <th>Responsável</th>
-          <th class="r" style="width:13%">Saldo</th>
-          <th style="width:9%">Último mov.</th>
-          <th class="r" style="width:8%">Por conciliar</th>
+          ${th("conta", "Conta")}
+          ${th("banco", "Banco")}
+          ${th("tipo", "Tipo")}
+          ${th("cartao", "Cartão")}
+          ${th("val", "Validade")}
+          ${th("ec", "Estado do Cartão")}
+          ${th("resp", "Responsável")}
+          ${th("obra", "Obra / Localização")}
+          ${th("desde", "Desde")}
+          ${th("saldo", "Saldo", "r")}
+          ${th("pend", "Conc.", "r")}
         </tr>
       </thead>
       <tbody>
-        ${L.map((c) => {
+        ${ordenar(L).map((c) => {
           const sig = bancoSig(c.bank);
           const est = c.damagedReturn;
+          const ec = estadoCartao(c);
           const resp = c.allocation?.responsible || c.responsible;
-          const obra = obraNome(c.allocation?.project || c.project);
+          const temObra = Boolean(c.allocation?.project || c.project || resp);
           const s = Number(c.balance) || 0;
           const isCC = c.type === "CREDITO";
           const nConc = Number(c.unreconciledCount) || 0;
+          const tituloEc = est
+            ? "Estragado" + (est.by ? " por " + est.by : "") + (est.date ? " em " + fmtData(est.date) : "")
+            : ec.t;
           return `<tr class="frc-r" data-contaedit="${esc(c.id)}" style="cursor:pointer${c.active ? "" : ";opacity:.55"}">
-            <td title="${esc(c.label + (c.iban ? " · " + c.iban : ""))}">
-              <b>${esc(c.label)}</b>${c.lastDigits ? ` <span class="fx2-mut">•••• ${esc(c.lastDigits)}</span>` : ""}${
-                est
-                  ? ` <span class="fcal-pill fcal-pill--bad" title="${esc(
-                      "Estragado" + (est.by ? " por " + est.by : "") + (est.date ? " em " + fmtData(est.date) : "")
-                    )}">estragado</span>`
-                  : ""
-              }
-            </td>
-            <td title="${esc(bancoLbl(c.bank))}"><b>${esc(sig || "—")}</b></td>
+            <td title="${esc(c.label + (c.iban ? " · " + c.iban : ""))}"><b>${esc(c.label)}</b></td>
+            <td title="${esc(bancoLbl(c.bank))}">${esc(sig || "—")}</td>
             <td>${tipoPill(c.type)}</td>
-            <td>${resp ? `${esc(resp)} <span class="fx2-mut">· ${esc(obra)}</span>` : '<span class="fx2-mut">—</span>'}</td>
+            <td>${c.lastDigits ? `•••• ${esc(c.lastDigits)}` : '<span class="fx2-mut">—</span>'}</td>
+            <td>${fmtMes(c.validade)}</td>
+            <td><span class="fcal-pill ${ec.cls}" title="${esc(tituloEc)}">${esc(ec.t)}</span></td>
+            <td>${resp ? esc(resp) : '<span class="fx2-mut">—</span>'}</td>
+            <td>${temObra ? esc(obraNome(c.allocation?.project || c.project)) : '<span class="fx2-mut">—</span>'}</td>
+            <td>${c.allocation?.startDate ? fmtData(c.allocation.startDate) : '<span class="fx2-mut">—</span>'}</td>
             <td class="r">${
               isCC && s < 0
                 ? `<b style="color:var(--pt-bad)">dívida ${fmt(-s)}</b>`
                 : `<b${s < 0 ? ' style="color:var(--pt-bad)"' : ""}>${fmt(s)}</b>`
             }</td>
-            <td>${c.lastMovementDate ? fmtData(c.lastMovementDate) : "—"}</td>
-            <td class="r">${nConc ? `<b style="color:var(--pt-warn)">${nConc}</b>` : '<span class="fx2-mut">0</span>'}</td>
+            <td class="r" title="${c.lastMovementDate ? "Último movimento: " + esc(fmtData(c.lastMovementDate)) : "Sem movimentos"}">${
+              nConc ? `<b style="color:var(--pt-warn)">${nConc}</b>` : '<span class="fx2-mut">0</span>'
+            }</td>
           </tr>`;
         }).join("")}
       </tbody>
       <tfoot>
         <tr class="tot">
-          <td colspan="4">Total (${L.length})</td>
+          <td colspan="9">Total (${L.length})</td>
           <td class="r">${fmt(totalCaixa)}</td>
-          <td colspan="2"></td>
+          <td></td>
         </tr>
       </tfoot>
     </table></div>`
         : vazio(all.length ? "Nenhuma conta corresponde aos filtros." : "Ainda não há contas nem cartões registados.")
     }`;
+}
+
+/** Linha de totais por cima da tabela (protótipo v746): saldo total e por banco; clicar num banco filtra. */
+function resumoPorBanco(L, total) {
+  const porBanco = new Map();
+  for (const c of L) {
+    const k = bancoSig(c.bank) || "—";
+    porBanco.set(k, (porBanco.get(k) || 0) + saldoCaixa(c));
+  }
+  const bancos = [...porBanco.keys()].sort((a, b) => a.localeCompare(b, "pt"));
+  return `<div class="sum746" style="display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;font-size:12.5px;margin:0 0 8px">
+    <span>Saldo Total <b style="font-size:14px">${fmt(total)}</b> Kz</span>
+    ${bancos
+      .map(
+        (k) =>
+          `<a role="button" tabindex="0" data-t5="b|${esc(k === "—" ? "" : k)}" style="cursor:pointer">${esc(k)} <b>${fmt(porBanco.get(k))}</b></a>`
+      )
+      .join("")}
+  </div>`;
 }
 
 export function abrirModalAlocacaoCartao(card, { obras = [], onSaved } = {}) {
@@ -641,6 +721,16 @@ export async function render() {
       S.b = "";
       S.t = "";
       S.e = "A";
+      return desenhar();
+    }
+    const ord = e.target.closest("[data-t5sort]");
+    if (ord) {
+      const k = ord.dataset.t5sort;
+      if (S.s === k) S.dir = S.dir === "up" ? "" : "up";
+      else {
+        S.s = k;
+        S.dir = "";
+      }
       return desenhar();
     }
     const b = e.target.closest("[data-t5]");
