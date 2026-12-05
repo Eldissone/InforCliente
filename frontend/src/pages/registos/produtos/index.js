@@ -31,12 +31,19 @@ const UNITS = [
   ["CX", "CX — caixa"],
   ["PAR", "PAR — par"],
 ];
-const IVAS = [
+// Protótipo v736: as taxas vêm do registo «IVA — Taxas e Regimes» (só as ativas); estas são as de omissão.
+let IVAS = [
   ["14", "14%"],
   ["7", "7%"],
   ["5", "5%"],
   ["0", "Isento / sem IVA"],
 ];
+apiRequest("/suppliers/regimes-iva")
+  .then((r) => {
+    const T = (r.taxas || []).map((t) => [String(t.isento ? 0 : Number(t.pct)), t.isento ? t.desc || "Isento / sem IVA" : `${Number(t.pct)}%`]);
+    if (T.length) IVAS = T;
+  })
+  .catch(() => {});
 const CONDICOES = [
   ["COMERCIAL", "Comercial", "Entra nos orçamentos e propostas"],
   ["COMPRA", "Compra", "Entra nas compras e pedidos de pagamento"],

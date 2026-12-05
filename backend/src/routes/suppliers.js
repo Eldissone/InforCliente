@@ -125,6 +125,22 @@ function duplicateCatalogOfferResponse(existing) {
 
 const supplierRoutes = express.Router();
 supplierRoutes.use(authRequired);
+
+/**
+ * v736: os regimes de IVA que **não liquidam** IVA (as linhas do pedido desse fornecedor
+ * ficam com IVA 0 %). Lido por quem preenche pedidos, sem precisar do Financeiro.
+ */
+supplierRoutes.get("/regimes-iva", async (_req, res, next) => {
+  try {
+    const IVR = require("../services/finance/ivaRegisto");
+    const s = await prisma.companySetting.findUnique({ where: { key: IVR.KEY } });
+    const r = IVR.registo(s?.value);
+    const nomes = [...new Set(["Regime geral (14%)", "Regime simplificado", "Regime de exclusão", "Não sujeito / isento", ...Object.keys(r.regimes)])];
+    res.json({ naoLiquida: nomes.filter((n) => !IVR.regimeLiquida(s?.value, n)), taxas: r.taxas.filter((t) => t.ativo !== false) });
+  } catch (e) {
+    next(e);
+  }
+});
 // GET (listagem) acessível a todos os utilizadores autenticados (dados de referência)
 // POST/PUT/DELETE requerem admin ou operador (aplicado em cada rota de escrita)
 

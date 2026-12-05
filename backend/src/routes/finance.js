@@ -35,6 +35,7 @@ const { buildClientAccounts, clientStatement } = require("../services/finance/cl
 const FLX = require("../services/finance/flows");
 const IVAE = require("../services/finance/ivaEmpresa");
 const CPM = require("../services/finance/comprovativosMovimento");
+const IVR = require("../services/finance/ivaRegisto");
 const TES = require("../services/finance/treasury");
 const { treasurySummary } = TES;
 const PLAN = require("../services/finance/paymentPlan");
@@ -911,6 +912,68 @@ financeRoutes.get(
     ]);
     const clienteCond = ficha?.profile && typeof ficha.profile === "object" ? ficha.profile.cliente || null : null;
     return res.json({ client, nif: ficha?.nif || null, clienteCond, moeda: clienteCond?.moeda || "AOA", ivaEmpresa: { ...IVAE.dadosEmpresa(emp?.value), faturas: IVAE.ivaDasFaturas(emp?.value) } });
+  })
+);
+
+/**
+ * v736: IVA — Taxas e Regimes (registo único). Devolve o registo, as subcategorias de custo
+ * (com a sugestão de IVA dedutível), os regimes em uso nos fornecedores e as taxas em uso nos produtos.
+ */
+async function lerIvaCfg() {
+  const s = await prisma.companySetting.findUnique({ where: { key: IVR.KEY } });
+  return s?.value || null;
+}
+const REGIMES_FICHA = ["Regime geral (14%)", "Regime simplificado", "Regime de exclusão", "Não sujeito / isento"];
+
+financeRoutes.get(
+  "/iva-cfg",
+  view,
+  asyncHandler(async (_req, res) => {
+    const [val, cats, forn, prods] = await Promise.all([
+      lerIvaCfg(),
+      prisma.costCategory.findMany({ where: { active: true }, select: { id: true, name: true, parentId: true, domain: true } }),
+      prisma.supplier.groupBy({ by: ["vatRegime"], _count: { _all: true } }),
+      prisma.product.groupBy({ by: ["vatPercent"], where: { active: true }, _count: { _all: true } }),
+    ]);
+    const r = IVR.registo(val);
+    const nomeCat = new Map(cats.map((c) => [c.id, c.name]));
+    const subs = cats
+      .filter((c) => c.parentId)
+      .map((c) => {
+        const cat = nomeCat.get(c.parentId) || "";
+        return { id: c.id, cat, sub: c.name, dominio: c.domain, ded: IVR.dedutivel(val, c.id), sugestao: IVR.sugestaoDedutivel(cat, c.name) };
+      })
+      .sort((a, b) => `${a.cat} ${a.sub}`.localeCompare(`${b.cat} ${b.sub}`, "pt"));
+    const nomes = [...new Set([...REGIMES_FICHA, ...forn.map((f) => f.vatRegime).filter(Boolean), ...Object.keys(r.regimes)])];
+    const nForn = new Map(forn.map((f) => [f.vatRegime || "", f._count._all]));
+    return res.json({
+      taxas: r.taxas.map((t) => ({ ...t, produtos: t.isento ? prods.filter((p) => toNumber(p.vatPercent) === 0).reduce((a, p) => a + p._count._all, 0) : prods.filter((p) => toNumber(p.vatPercent) === toNumber(t.pct)).reduce((a, p) => a + p._count._all, 0) })),
+      regimes: nomes.map((nome) => ({ nome, liquida: IVR.regimeLiquida(val, nome), fornecedores: nForn.get(nome) || 0 })),
+      semRegime: nForn.get("") || 0,
+      subcategorias: subs,
+      hist: r.hist.slice(-40).reverse(),
+    });
+  })
+);
+
+financeRoutes.put(
+  "/iva-cfg",
+  edit,
+  asyncHandler(async (req, res) => {
+    const val = await lerIvaCfg();
+    const prods = await prisma.product.groupBy({ by: ["vatPercent"], where: { active: true } });
+    let value;
+    try {
+      value = IVR.alterar(val, { taxas: req.body?.taxas, regimes: req.body?.regimes, dedSub: req.body?.dedSub }, req.user?.name || req.user?.email || "", prods.map((p) => toNumber(p.vatPercent)));
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: "VALIDACAO", message: e.message });
+    }
+    await prisma.companySetting.upsert({
+      where: { key: IVR.KEY },
+      create: { key: IVR.KEY, value, label: "IVA — Taxas e Regimes", updatedById: req.user?.sub || null },
+      update: { value, updatedById: req.user?.sub || null },
+    });
+    return res.json({ ok: true });
   })
 );
 

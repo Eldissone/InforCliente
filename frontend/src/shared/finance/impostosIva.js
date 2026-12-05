@@ -8,13 +8,89 @@
  */
 
 import { apiRequest } from "../../services/api.js";
-import { esc, fmt, codigoNoCabecalho, vazio, erro } from "./f2Ui.js";
+import { esc, fmt, codigoNoCabecalho, vazio, erro, seg } from "./f2Ui.js";
 import { monthLabel } from "./fluxosCore.js";
 import { toast } from "../ui.js";
 import { can } from "../permissions.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { d: null, erro: null, mes: "", emp: null };
+const S = { d: null, erro: null, mes: "", emp: null, tab: "apur", cfg: null, T: null, q: "", so: "", dedMud: {}, regMud: {} };
+const DED_L = { S: "Sim", N: "Não", C: "A confirmar" };
+
+/** v736: IVA — Taxas e Regimes (registo único, só a parte fiscal altera). */
+async function lerCfg() {
+  try {
+    S.cfg = await apiRequest("/finance/iva-cfg");
+    S.T = S.cfg.taxas.map((t) => ({ ...t }));
+    S.dedMud = {};
+    S.regMud = {};
+  } catch (e) {
+    S.cfg = { erro: e.message };
+  }
+  desenhar();
+}
+
+async function gravarCfg(body, msg) {
+  try {
+    await apiRequest("/finance/iva-cfg", { method: "PUT", body });
+    toast(msg, { type: "success" });
+    await lerCfg();
+  } catch (er) {
+    toast(er.data?.message || er.message || "Não foi possível gravar.", { type: "error" });
+  }
+}
+
+function secTaxas(ed) {
+  return `<section class="fx2-blk"><p class="fx2-mut t3-small" style="margin:0 0 6px">A taxa de cada produto vem desta tabela. Uma taxa em uso não se apaga: desativa-se (deixa de aparecer para escolher, mas os produtos mantêm-na).</p>
+    <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Descrição</th><th class="r" style="width:90px">%</th><th style="width:70px">Isento</th><th>Motivo de isenção (base legal)</th><th class="r" style="width:80px">Produtos</th><th style="width:90px">Estado</th><th style="width:110px"></th></tr></thead><tbody>${S.T.map(
+      (t, i) => `<tr${t.ativo === false ? ' style="opacity:.55"' : ""}><td><input class="finance-input" data-ivt="${i}|desc" value="${esc(t.desc || "")}"${ed ? "" : " disabled"}></td>
+        <td><input class="finance-input" type="number" step="any" data-ivt="${i}|pct" value="${t.isento ? 0 : esc(t.pct)}"${ed && !t.isento ? "" : " disabled"} style="text-align:right"></td>
+        <td><input type="checkbox" data-ivt="${i}|isento"${t.isento ? " checked" : ""}${ed ? "" : " disabled"}></td>
+        <td><input class="finance-input" data-ivt="${i}|motivo" value="${esc(t.motivo || "")}"${ed && t.isento ? "" : " disabled"}></td>
+        <td class="r">${t.produtos || "—"}</td><td>${t.ativo === false ? '<span class="fcal-pill fcal-pill--slate">Inativa</span>' : '<span class="fcal-pill fcal-pill--good">Ativa</span>'}</td>
+        <td>${ed ? `<button type="button" class="t2-mini" data-ivx="tog|${i}">${t.ativo === false ? "Ativar" : "Desativar"}</button>${!t.produtos ? ` <button type="button" class="t2-mini" data-ivx="del|${i}">Apagar</button>` : ""}` : ""}</td></tr>`
+    ).join("")}</tbody></table></div>
+    ${ed ? `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="finance-btn finance-btn--sm" data-ivx="new">+ Nova Taxa</button><span style="margin-left:auto"></span><button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-ivx="savetx">Gravar Alterações</button></div>` : '<p class="fx2-mut t3-small">Só a Contabilidade ou o Administrador alteram as taxas.</p>'}</section>`;
+}
+
+function secRegimes(ed) {
+  const R = S.cfg.regimes;
+  return `<section class="fx2-blk"><p class="fx2-mut t3-small" style="margin:0 0 6px"><b>Regra:</b> o regime do fornecedor prevalece sobre o produto. Se o regime <b>não liquida IVA</b>,
+    as linhas dos pedidos desse fornecedor ficam com IVA 0 %, seja qual for o produto (só as faturas de fornecedores do regime geral dão direito a dedução).</p>
+    <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Regime de IVA</th><th style="width:240px">Liquida IVA nas faturas?</th><th class="r" style="width:110px">Fornecedores</th></tr></thead><tbody>${R.map((r) => {
+      const v = S.regMud[r.nome] ?? r.liquida;
+      return `<tr><td>${esc(r.nome)}</td><td>${ed ? `<select class="finance-input" data-ivreg="${esc(r.nome)}"><option value="1"${v ? " selected" : ""}>Sim — usa a taxa do produto</option><option value="0"${!v ? " selected" : ""}>Não — IVA 0 %</option></select>` : v ? "Sim" : "Não"}</td><td class="r">${r.fornecedores || "—"}</td></tr>`;
+    }).join("")}<tr><td class="fx2-mut">Sem regime indicado</td><td class="fx2-mut t3-small">Usa a taxa do produto</td><td class="r">${S.cfg.semRegime || "—"}</td></tr></tbody></table></div>
+    ${ed && Object.keys(S.regMud).length ? `<div style="margin-top:8px;text-align:right"><button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-ivx="savereg">Gravar Regimes</button></div>` : ""}</section>`;
+}
+
+function secDedutivel(ed) {
+  const q = S.q.trim().toLowerCase();
+  const val = (x) => S.dedMud[x.id] ?? x.ded;
+  const pend = (x) => x.sugestao && val(x) !== x.sugestao;
+  const L = S.cfg.subcategorias.filter((x) => (!q || `${x.cat} ${x.sub}`.toLowerCase().includes(q)) && (!S.so || (S.so === "sug" ? pend(x) : val(x) === S.so)));
+  const nSug = S.cfg.subcategorias.filter(pend).length;
+  return `<section class="fx2-blk"><p class="fx2-mut t3-small" style="margin:0 0 6px">O IVA dedutível decide-se aqui, uma vez por subcategoria de custo. <b>Não</b> = o IVA entra no custo (alojamento, alimentação, bebidas, receções, tabaco).
+    <b>A confirmar</b> = tratado como não dedutível até a Contabilidade decidir.</p>
+    <div class="fcal-filtros"><input type="search" class="finance-input" data-ivq placeholder="Procurar categoria ou subcategoria…" value="${esc(S.q)}" style="min-width:240px">
+      <select class="finance-input" data-ivso>${[["", "Todas"], ["N", "Só não dedutíveis"], ["C", "Só a confirmar"], ["sug", `Sugestões por aplicar (${nSug})`]].map(([k, l]) => `<option value="${k}"${S.so === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+      ${ed && nSug ? `<button type="button" class="finance-btn finance-btn--sm" data-ivx="sug">Aplicar as ${nSug} sugestões</button>` : ""}
+      ${ed && Object.keys(S.dedMud).length ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-ivx="saveded">Gravar (${Object.keys(S.dedMud).length})</button>` : ""}
+      <span class="fx2-mut">${L.length} subcategoria(s)</span></div>
+    <div class="fx2-tw" style="max-height:58vh;overflow:auto"><table class="fx2-t"><thead><tr><th>Categoria</th><th>Subcategoria</th><th>Sugestão</th><th style="width:170px">IVA Dedutível</th></tr></thead><tbody>${L.map(
+      (x) => `<tr><td class="t3-small">${esc(x.cat)}</td><td>${esc(x.sub)}</td><td>${pend(x) ? '<span class="fcal-pill fcal-pill--warn">Não dedutível?</span>' : ""}</td>
+        <td>${ed ? `<select class="finance-input" data-ivded="${x.id}">${["S", "N", "C"].map((k) => `<option value="${k}"${val(x) === k ? " selected" : ""}>${DED_L[k]}</option>`).join("")}</select>` : DED_L[val(x)]}</td></tr>`
+    ).join("") || '<tr><td colspan="4" class="fx2-mut">Nada com estes filtros.</td></tr>'}</tbody></table></div></section>`;
+}
+
+function secRegisto() {
+  if (!S.cfg) return vazio("A carregar…");
+  if (S.cfg.erro) return erro(S.cfg.erro);
+  const ed = can("financeiro", "edit");
+  const corpo = S.tab === "tx" ? secTaxas(ed) : S.tab === "reg" ? secRegimes(ed) : secDedutivel(ed);
+  const H = S.cfg.hist || [];
+  return `${corpo}${H.length ? `<details class="fx2-blk t3-small"><summary><b>Histórico de alterações (${H.length})</b></summary><ul style="margin:4px 0 0 16px">${H.map((h) => `<li>${esc(String(h.d || "").slice(0, 16).replace("T", " "))} · ${esc(h.por || "")} — ${esc(h.t)}</li>`).join("")}</ul></details>` : ""}`;
+}
 
 /** v748: Dados da Empresa — o regime do IVA e a taxa que a empresa liquida nas faturas emitidas. */
 function secEmpresa() {
@@ -40,8 +116,15 @@ function desenhar() {
   const el = root();
   if (S.erro) return (el.innerHTML = erro(S.erro));
   if (!S.d) return (el.innerHTML = vazio("A carregar…"));
+  const abas = `<div style="margin:0 0 10px">${seg("g3tab", "tab", S.tab, [["apur", "Apuramento"], ["emp", "Dados da Empresa"], ["tx", "Taxas de IVA"], ["reg", "Regimes do Fornecedor"], ["sub", "IVA Dedutível por Subcategoria"]])}</div>`;
+  if (S.tab === "emp") return (el.innerHTML = abas + (secEmpresa() || vazio("A carregar…")));
+  if (S.tab !== "apur") {
+    el.innerHTML = abas + secRegisto();
+    if (!S.cfg) lerCfg();
+    return;
+  }
   const { meses, sel, retencoes } = S.d;
-  el.innerHTML = `${secEmpresa()}
+  el.innerHTML = `${abas}
     <p class="fx2-lead">Apuramento indicativo, mês a mês: IVA liquidado nas faturas emitidas, IVA suportado nos pedidos de pagamento a
       fornecedores, retenções na fonte feitas pela MBT (a entregar ao Estado) e sofridas (retidas pelos clientes). Valores em AOA.</p>
     <div class="cm-note is-warn g3-nota">Valores de apoio à preparação das declarações; a declaração oficial é feita no Portal do Contribuinte
@@ -81,6 +164,42 @@ async function carregar() {
 
 export async function render() {
   codigoNoCabecalho("G3");
+  root().addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.ivt) {
+      const [i, k] = t.dataset.ivt.split("|");
+      const x = S.T[+i];
+      if (k === "isento") {
+        x.isento = t.checked;
+        if (x.isento) x.pct = 0;
+      } else x[k] = t.value;
+      return desenhar();
+    }
+    if (t.dataset.ivreg) {
+      S.regMud[t.dataset.ivreg] = t.value === "1";
+      return desenhar();
+    }
+    if (t.dataset.ivded) {
+      S.dedMud[t.dataset.ivded] = t.value;
+      return desenhar();
+    }
+    if (t.dataset.ivso !== undefined) {
+      S.so = t.value;
+      return desenhar();
+    }
+  });
+  let tq = null;
+  root().addEventListener("input", (e) => {
+    if (e.target.dataset.ivq === undefined) return;
+    S.q = e.target.value;
+    clearTimeout(tq);
+    tq = setTimeout(() => {
+      desenhar();
+      const n = root().querySelector("[data-ivq]");
+      n?.focus();
+      n?.setSelectionRange(S.q.length, S.q.length);
+    }, 200);
+  });
   apiRequest("/finance/iva-empresa")
     .then((e) => {
       S.emp = e;
@@ -88,6 +207,27 @@ export async function render() {
     })
     .catch(() => {});
   root().addEventListener("click", async (e) => {
+    const tb = e.target.closest("[data-g3tab]");
+    if (tb) {
+      S.tab = tb.dataset.g3tab.split("|")[1];
+      return desenhar();
+    }
+    const ix = e.target.closest("[data-ivx]");
+    if (ix) {
+      const [a, i] = ix.dataset.ivx.split("|");
+      if (a === "new") S.T.push({ id: `t${Date.now().toString(36)}`, pct: "", desc: "", ativo: true });
+      if (a === "tog") S.T[+i].ativo = S.T[+i].ativo === false;
+      if (a === "del" && window.confirm(`Apagar a taxa «${S.T[+i].desc || `${S.T[+i].pct}%`}»?`)) S.T.splice(+i, 1);
+      if (a === "savetx") return gravarCfg({ taxas: S.T.map(({ produtos, ...t }) => t) }, "Taxas de IVA gravadas.");
+      if (a === "savereg") return gravarCfg({ regimes: S.regMud }, "Regimes gravados.");
+      if (a === "saveded") return gravarCfg({ dedSub: S.dedMud }, "IVA dedutível gravado.");
+      if (a === "sug") {
+        const L = S.cfg.subcategorias.filter((x) => x.sugestao && (S.dedMud[x.id] ?? x.ded) !== x.sugestao);
+        if (!window.confirm(`Marcar ${L.length} subcategoria(s) como «IVA não dedutível»?`)) return;
+        L.forEach((x) => (S.dedMud[x.id] = x.sugestao));
+      }
+      return desenhar();
+    }
     if (e.target.closest("[data-g3empsave]")) {
       const v = (k) => root().querySelector(`[data-g3emp="${k}"]`)?.value;
       try {

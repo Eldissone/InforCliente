@@ -20,7 +20,43 @@ import { bindNifLookup, normalizeNif, setNifLookupStatus } from "./supplierNifLo
 // `typeData`: dataPedido, natureza (frota), centros (repartição) e parcelas.
 // ══════════════════════════════════════════════════════════
 
-const cache = { suppliers: [], projects: [], products: null };
+const cache = { suppliers: [], projects: [], products: null, naoLiquida: null };
+
+/**
+ * Protótipo v736: o regime do fornecedor prevalece sobre o produto — se o regime não
+ * liquida IVA, as linhas do pedido ficam com IVA 0 %, seja qual for o produto.
+ */
+function regimeSemIva() {
+  const id = $("ccExtraSupplierId")?.value;
+  const s = id ? cache.suppliers.find((x) => x.id === id) : null;
+  return s && s.vatRegime && (cache.naoLiquida || []).includes(s.vatRegime) ? s.vatRegime : "";
+}
+function aplicarRegimeIva() {
+  const reg = regimeSemIva();
+  document.querySelectorAll("#ccItemsBody .cc-item-vat").forEach((el) => {
+    if (reg) {
+      if (el.dataset.regIva !== "1" && el.value !== "0") el.dataset.ivaAntes = el.value;
+      el.value = "0";
+      el.dataset.regIva = "1";
+      el.title = `Fornecedor em «${reg}»: não liquida IVA (0 %)`;
+    } else if (el.dataset.regIva === "1") {
+      el.value = el.dataset.ivaAntes ?? "14";
+      delete el.dataset.regIva;
+      el.title = "";
+    }
+  });
+  let n = $("rqRegimeIva");
+  if (!n) {
+    n = document.createElement("p");
+    n.id = "rqRegimeIva";
+    n.className = "rq-muted";
+    n.style.cssText = "margin:4px 0 0;color:#92400e";
+    $("cc_extraSupplierBlock")?.appendChild(n);
+  }
+  n.textContent = reg ? `Fornecedor em «${reg}»: este regime não liquida IVA — as linhas ficam com IVA 0 % (o fornecedor prevalece sobre o produto).` : "";
+  n.style.display = reg ? "" : "none";
+  refreshTotals?.();
+}
 
 /** Estado do ecrã que não vive num campo. */
 const ST = {
@@ -243,6 +279,7 @@ function escolherTerceiro(s) {
   $("rqTercBanco").value = banco;
   modoCriarTerceiro(false);
   applyGenericoVisibility();
+  aplicarRegimeIva();
 }
 
 function modoCriarTerceiro(on) {
@@ -255,6 +292,7 @@ function modoCriarTerceiro(on) {
     setNifLookupStatus(st, "Escreva o NIF e consulte na AGT: o terceiro fica registado com o nome oficial.", "info");
     st?.classList.remove("hidden");
     $("ccExtraSupplierId").value = "";
+    aplicarRegimeIva();
     $("ccExtraSupplierNif")?.focus();
   } else if (st) {
     st.classList.add("hidden");
@@ -299,6 +337,7 @@ function bindSupplierNifLookup() {
     if (s && s.name !== val("rqTerceiro")) {
       id.value = "";
       $("ccExtraSupplierName").value = "";
+      aplicarRegimeIva();
     }
     applyGenericoVisibility();
   });
@@ -416,6 +455,7 @@ export function addItemRow() {
   tr._det = det;
   tbody.appendChild(tr);
   tbody.appendChild(det);
+  if (regimeSemIva()) aplicarRegimeIva();
 
   const [codeBox, descBox] = tr.querySelectorAll(".rq-sug");
   const pick = (p) => aplicarProduto(tr, p);
@@ -1136,6 +1176,13 @@ export async function ensureReferenceDataLoaded() {
           cache.projects = (Array.isArray(r) ? r : r?.items || r?.data || []).sort((a, b) => nomeObra(a).localeCompare(nomeObra(b), "pt"));
         })
         .catch(() => {})
+    );
+  }
+  if (!cache.naoLiquida) {
+    tarefas.push(
+      apiRequest("/suppliers/regimes-iva")
+        .then((r) => (cache.naoLiquida = r.naoLiquida || []))
+        .catch(() => (cache.naoLiquida = []))
     );
   }
   if (!cache.suppliers.length) {
