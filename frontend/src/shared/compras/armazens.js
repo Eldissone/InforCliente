@@ -9,6 +9,10 @@
 
 import { apiRequest } from "../../services/api.js";
 import { esc, fmt, vazio, erro, root, chip, ligar } from "./ui.js";
+import { botoesOperacoes, abrirOperacao } from "./operacaoArmazem.js";
+import { can } from "../permissions.js";
+const podeOperar = () => can("stock", "manage") || can("logistica", "edit");
+
 
 const S = { dados: null, erro: null, e: "A" };
 
@@ -44,16 +48,30 @@ function desenhar() {
       ${chip("e", "I", S.e, "Inativos", inativos)}
       ${chip("e", "T", S.e, "Todos", cards.length)}
       <span class="fx2-mut" style="margin-left:auto"> ${movHoje ? `${movHoje} movimento(s) hoje` : "Sem movimentos hoje"}</span>
-      <a class="fcal-todos" href="/compras/movimentos-armazem">Entradas, saídas e transferências →</a>
+      <a class="fcal-todos" href="/compras/movimentos-armazem">Movimentos →</a>
     </div>
+    ${podeOperar() ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px">${botoesOperacoes(["ENTRADA", "TRANSFERENCIA", "SAIDA"])}</div>` : ""}
     <p style="margin:0 0 10px">Valor total em stock (ativos): <b>${fmt(totalAtivos)}</b></p>
     ${L.length ? `<div class="sarm-grid">${L.map(cartao).join("")}</div>` : vazio("Nenhum armazém com este filtro.")}
     <p class="fcal-nota">Os armazéns criam-se e configuram-se em <a href="/registos/armazens">Configurar Armazéns</a>.
       O material em stock não é custo: o custo nasce na saída, ao custo médio de cada armazém.</p>`;
 }
 
+async function recarregar() {
+  try {
+    S.dados = await apiRequest("/compras-stock/armazens");
+  } catch (e) {
+    S.erro = e.message;
+  }
+  desenhar();
+}
+
 export async function render() {
   ligar(S, desenhar);
+  root().addEventListener("click", (e) => {
+    const b = e.target.closest("[data-oparm]");
+    if (b) abrirOperacao({ tipo: b.dataset.oparm, onSaved: recarregar });
+  });
   desenhar();
   try {
     S.dados = await apiRequest("/compras-stock/armazens");

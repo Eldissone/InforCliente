@@ -397,4 +397,59 @@ comprasStockRoutes.get(
   })
 );
 
+// ─── Operações de armazém: Entrada / Inventário Inicial, Transferência, Saída / Consumo, Devolução, Inventário ───
+const OP = require("../services/stock/operacoes");
+const gereStock = requireAnyPermission([
+  ["stock", "manage"],
+  ["logistica", "edit"],
+]);
+
+/** As listas do formulário: armazéns ativos, produtos (não serviços) e obras ativas. `?armazem=` traz o stock desse armazém. */
+comprasStockRoutes.get(
+  "/operacoes/opcoes",
+  viewStock,
+  asyncHandler(async (req, res) => {
+    const [armazens, produtos, obras, stock] = await Promise.all([
+      prisma.warehouse.findMany({ where: { active: true }, select: { id: true, name: true, type: true, project: { select: { code: true } } }, orderBy: { name: "asc" } }),
+      prisma.product.findMany({ where: { active: true, kind: { not: "SERVICO" } }, select: { id: true, sku: true, name: true, unit: true }, orderBy: { name: "asc" }, take: 5000 }),
+      prisma.project.findMany({ where: { active: true }, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+      req.query.armazem
+        ? prisma.warehouseStock.findMany({ where: { warehouseId: String(req.query.armazem), ownerId: null }, select: { productId: true, quantity: true, avgCost: true } })
+        : [],
+    ]);
+    return res.json({
+      armazens,
+      produtos,
+      obras,
+      stock: stock.map((x) => ({ produtoId: x.productId, quantidade: Number(x.quantity), custoMedio: x.avgCost === null ? null : Number(x.avgCost) })),
+      tipos: OP.TIPOS,
+    });
+  })
+);
+
+comprasStockRoutes.post(
+  "/operacoes",
+  gereStock,
+  asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    let plano;
+    try {
+      let atual = new Map();
+      if (b.tipo === "INVENTARIO" && b.armazemId) {
+        const st = await prisma.warehouseStock.findMany({ where: { warehouseId: String(b.armazemId), ownerId: null }, select: { productId: true, quantity: true } });
+        atual = new Map(st.map((x) => [x.productId, Number(x.quantity)]));
+      }
+      plano = OP.planear(b, { atual });
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: "VALIDACAO", message: e.message });
+    }
+    if (!plano.length) return res.json({ ok: true, movimentos: 0, avisos: ["A contagem é igual ao que o sistema tem: não há nada a acertar."] });
+    const ids = [...new Set(plano.map((p) => p.warehouseId))];
+    const ativos = await prisma.warehouse.count({ where: { id: { in: ids }, active: true } });
+    if (ativos !== ids.length) return res.status(400).json({ error: "ARMAZEM", message: "Um dos armazéns não existe ou está inativo." });
+    const r = await prisma.$transaction((tx) => OP.executar(tx, plano, req.user.sub));
+    return res.status(201).json({ ok: true, movimentos: r.movimentos.length, avisos: r.avisos });
+  })
+);
+
 module.exports = { comprasStockRoutes };

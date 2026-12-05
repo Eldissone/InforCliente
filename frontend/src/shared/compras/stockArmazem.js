@@ -9,6 +9,10 @@
 
 import { apiRequest } from "../../services/api.js";
 import { esc, fmt, kpis, vazio, erro, root, norm, fmtQ, select, pesquisa, ligar } from "./ui.js";
+import { botoesOperacoes, abrirOperacao } from "./operacaoArmazem.js";
+import { can } from "../permissions.js";
+const podeOperar = () => can("stock", "manage") || can("logistica", "edit");
+
 
 const S = { dados: null, erro: null, q: "", a: "", c: "", baixo: "" };
 
@@ -41,7 +45,7 @@ function desenhar() {
       ${select("a", S.a, (armazens || []).map((a) => [a.id, `${a.name} · ${TIPO[a.type] || a.type}`]), "Todos os armazéns")}
       ${select("c", S.c, Object.entries(CAT), "Todas as categorias")}
       ${select("baixo", S.baixo, [["1", "Só abaixo do mínimo"]], "Todos os níveis")}
-      <a class="fcal-todos" href="/Stock">Entradas, saídas e transferências →</a>
+      ${podeOperar() ? `<span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap">${botoesOperacoes()}</span>` : `<a class="fcal-todos" href="/compras/movimentos-armazem">Movimentos →</a>`}
     </div>
     ${
       L.length
@@ -71,8 +75,21 @@ function desenhar() {
     </p>`;
 }
 
+async function recarregar() {
+  try {
+    S.dados = await apiRequest("/compras-stock/stock");
+  } catch (e) {
+    S.erro = e.message;
+  }
+  desenhar();
+}
+
 export async function render() {
   ligar(S, desenhar);
+  root().addEventListener("click", (e) => {
+    const b = e.target.closest("[data-oparm]");
+    if (b) abrirOperacao({ tipo: b.dataset.oparm, armazemId: S.a || "", onSaved: recarregar });
+  });
   const a = new URLSearchParams(window.location.search).get("armazem");
   if (a) S.a = a;
   desenhar();

@@ -8,6 +8,10 @@
 
 import { apiRequest } from "../../services/api.js";
 import { esc, fmt, fmtData, vazio, erro, root, fmtQ, select, ligar } from "./ui.js";
+import { botoesOperacoes, abrirOperacao } from "./operacaoArmazem.js";
+import { can } from "../permissions.js";
+const podeOperar = () => can("stock", "manage") || can("logistica", "edit");
+
 
 const S = { dados: null, erro: null, q: "", tipo: "", armazem: "", mes: "" };
 
@@ -35,6 +39,7 @@ function desenhar() {
       ${select("tipo", S.tipo, Object.entries(TIPOS).map(([k, [l]]) => [k, l]), "Todos os tipos")}
       ${select("armazem", S.armazem, (D?.armazens || []).map((a) => [a.id, a.name]), "Todos os armazéns")}
       <input type="month" class="cs-sel" data-f="mes" value="${esc(S.mes)}">
+      ${podeOperar() ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-oparm="ENTRADA">＋ Novo Movimento</button>` : ""}
       <span class="fx2-ajuda">${D ? `${L.length}${D.mais ? "+" : ""} movimento(s)${D.mais ? ` — a mostrar os ${D.limite} mais recentes; filtre para ver mais` : ""}` : "A carregar…"}</span>
     </div>
     ${
@@ -87,6 +92,10 @@ async function carregar() {
 export async function render() {
   // Os filtros vão ao servidor: cada mudança recarrega.
   ligar(S, desenhar, { onChange: () => carregar() });
+  root().addEventListener("click", (e) => {
+    const b = e.target.closest("[data-oparm]");
+    if (b) abrirOperacao({ tipo: b.dataset.oparm, armazemId: S.armazem || "", onSaved: carregar });
+  });
   root().addEventListener("input", (e) => {
     if (e.target.dataset.mq === undefined) return;
     S.q = e.target.value;
