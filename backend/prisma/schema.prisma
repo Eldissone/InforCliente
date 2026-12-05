@@ -3558,3 +3558,85 @@ model ExpenseNoReceipt {
   @@index([date])
   @@index([projectId])
 }
+
+/// S4 / RG7 Imobilizado (protótipo v451 `FX.imob`): bens que duram mais de um ano e valem
+/// pelo menos o valor mínimo; amortizam-se por quotas constantes, mês a mês, a partir da
+/// entrada em funcionamento. As classes e o valor mínimo estão em CompanySetting
+/// «finance.imobilizado_cfg».
+model FixedAsset {
+  id              String    @id @default(cuid())
+  /// IM-0001
+  code            String    @unique
+  description     String
+  assetClass      String
+  /// C (corpóreo) ou I (incorpóreo)
+  assetGroup      String    @default("C")
+  acquisitionDate DateTime
+  inServiceDate   DateTime?
+  /// Valor de aquisição sem IVA
+  value           Decimal   @db.Decimal(16, 2)
+  usefulLifeYears Decimal   @db.Decimal(6, 2)
+  /// SEDE · FROTA · OBRA (onde entra a amortização)
+  allocation      String    @default("SEDE")
+  projectId       String?
+  vehicleId       String?
+  supplierId      String?
+  supplierName    String?
+  invoiceNumber   String?
+  purchaseOrderId String?
+  serial          String?
+  location        String?
+  responsible     String?
+  /// EM_USO · VENDIDO · ABATIDO
+  status          String    @default("EM_USO")
+  exitDate        DateTime?
+  saleValue       Decimal?  @db.Decimal(16, 2)
+  exitReason      String?
+  notes           String?
+  /// Melhorias e adições: [{ d, desc, valor }]
+  additions       Json      @default("[]")
+  history         Json      @default("[]")
+  createdById     String?
+  createdByName   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  @@index([assetClass])
+  @@index([status])
+  @@index([projectId])
+}
+
+/// I1 Importações (protótipo v451/v467 `FX.imp`): processo de importação com o DU, a
+/// requisição de fundos, o despachante, o BL, o fornecedor e a fatura; os pedidos de
+/// pagamento ligados (fundos ao despachante, fornecedor, serviços) e registos manuais de
+/// pagamentos e documentos. Por regularizar = pago − documentado.
+model ImportProcess {
+  id               String    @id @default(cuid())
+  /// N.º do DU (documento único da alfândega)
+  du               String?
+  /// Requisição(ões) de fundos
+  rf               String?
+  broker           String?
+  bl               String?
+  supplierName     String?
+  invoice          String?
+  reason           String?
+  projectId        String?
+  /// EM_CURSO · DESALFANDEGADO · REGULARIZADO
+  status           String    @default("EM_CURSO")
+  notes            String?
+  /// Pedidos de pagamento ligados a este processo
+  purchaseOrderIds String[]  @default([])
+  /// Registos manuais: [{ data, k: PAG|DOC, ent, desc, valor, ref, pp: DESP|MBT, est: OK|FALTA|INV, anexo: { url, nome } }]
+  lines            Json      @default("[]")
+  history          Json      @default("[]")
+  createdById      String?
+  createdByName    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  @@index([status])
+  @@index([du])
+}

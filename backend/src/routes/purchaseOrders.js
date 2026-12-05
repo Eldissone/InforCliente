@@ -2585,4 +2585,4 @@ purchaseRouter.post(
   })
 );
 
-module.exports = { purchaseOrderRoutes: purchaseRouter };
+module.exports = { purchaseOrderRoutes: purchaseRouter, generateOrderNumber };

@@ -226,6 +226,20 @@ const PAGES = {
     module: "planoPagamentos.js",
     placeholder: [],
   },
+  importacoes: {
+    kicker: "Financeiro · Importações",
+    title: "Importações",
+    subtitle: "Processos de importação: o que se pagou, o que está documentado e o que falta regularizar.",
+    module: "importacoes.js",
+    placeholder: [],
+  },
+  imobilizado: {
+    kicker: "Financeiro · Armazéns e Património",
+    title: "Imobilizado",
+    subtitle: "Bens que duram mais de um ano: valor, amortização mês a mês e mapa de amortizações.",
+    module: "imobilizado.js",
+    placeholder: [],
+  },
   "registos-apagados": {
     kicker: "Financeiro · Registos",
     title: "Registos Apagados",

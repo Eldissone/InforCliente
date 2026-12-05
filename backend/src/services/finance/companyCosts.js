@@ -41,7 +41,7 @@ const TIPO_LBL = { SEDE: "Sede (gerais)", FROTA: "Frota", OBRA: "Obras" };
  * @param {Array} o.gerais pedidos gerais `{ amount, paid, date, center: { code, name }, currency }`
  * @param {object} o.F `{ de, ate, base: "aprov"|"pago", t: ""|"SEDE"|"FROTA"|"OBRA", moeda }`
  */
-function custosEmpresa({ ledger, pagos, gerais, F }) {
+function custosEmpresa({ ledger, pagos, gerais, amortizacoes = [], F }) {
   const M = String(F.moeda || "AOA").toUpperCase();
   const de = F.de || "0000-01-01";
   const ate = F.ate || "9999-12-31";
@@ -101,6 +101,15 @@ function custosEmpresa({ ledger, pagos, gerais, F }) {
       v: N(g.amount),
       mes: d.slice(0, 7),
     });
+  }
+
+  // S4 Imobilizado: a amortização do mês é custo no centro do bem (só em «aprovados»:
+  // não é dinheiro que saiu). Os bens estão em kwanzas.
+  if (F.base !== "pago" && M === "AOA") {
+    for (const a of amortizacoes || []) {
+      if (!noPeriodo(a.data) || !(N(a.v) > 0)) continue;
+      L.push({ tipo: a.tipo, cc: a.cc, ccCod: a.ccCod || "", sub: a.sub || "Amortizações", cat: "AMORTIZAÇÕES", origem: "Amortizações", inv: false, v: N(a.v), mes: a.data.slice(0, 7) });
+    }
   }
 
   const custos = L.filter((l) => !l.inv);

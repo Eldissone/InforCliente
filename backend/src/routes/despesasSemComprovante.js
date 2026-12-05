@@ -3,9 +3,13 @@
  *
  * Regista a despesa feita sem documento fiscal e liga cada produto à linha do pedido
  * de pagamento a que corresponde. O pedido MANTÉM o valor previsto: a linha guarda o
- * custo real ao lado (`dscRealAmount`) e fica marcada DSC. Nada é aprovado nem pago
- * aqui; as linhas «sem pedido» ganham pedido pelo circuito normal (o ecrã cria-o em
- * `POST /purchase-orders`, que segue a aprovação) e depois ligam-se em `/:id/ligar-pedido`.
+ * custo real ao lado (`dscRealAmount`) e fica marcada DSC.
+ *
+ * Parte 2 (protótipo v705 / v712): as linhas «sem pedido» ganham pedido em
+ * `/:id/criar-pedido`. A despesa já foi paga (fundo de maneio), por isso o pedido fica
+ * aprovado (aprovação dispensada) e pago — se quem cria pode registar pagamentos; senão
+ * fica por aprovar, como antes. Vindo da conciliação bancária (`movementId`), o pedido
+ * fica também conciliado com essa saída.
  */
 
 const express = require("express");
@@ -16,6 +20,8 @@ const { asyncHandler } = require("../utils/http");
 const { uploadToSupabase } = require("../utils/storage");
 const PT = require("../services/purchase/purchaseTotals");
 const D = require("../services/finance/despesasSemComprovante");
+const { checkUserPermission } = require("../services/permissionResolver");
+const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 
 const router = express.Router();
 router.use(authRequired);
@@ -140,7 +146,12 @@ router.get(
   asyncHandler(async (_req, res) => {
     const L = await prisma.expenseNoReceipt.findMany({ where: { deletedAt: null }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 3000 });
     const P = await projetosDe(L.map((d) => d.projectId));
-    res.json({ items: L.map((d) => mapa(d, P)) });
+    // v705: coluna «Conciliação» — os pedidos ligados já têm a saída do banco conciliada?
+    const pedidos = [...new Set(L.flatMap((d) => (Array.isArray(d.lines) ? d.lines : []).map((l) => l.purchaseOrderId)).filter(Boolean))];
+    const conc = new Set(
+      pedidos.length ? (await prisma.bankMovement.findMany({ where: { purchaseOrderId: { in: pedidos } }, select: { purchaseOrderId: true } })).map((m) => m.purchaseOrderId) : []
+    );
+    res.json({ items: L.map((d) => ({ ...mapa(d, P), conciliacao: D.estadoConciliacao(d.lines, conc) })) });
   })
 );
 
@@ -301,6 +312,123 @@ router.post(
       return tx.expenseNoReceipt.update({ where: { id: d.id }, data: { lines, history: hist(d, `Pedido de pagamento ${order.number} criado para as linhas sem pedido`, req) } });
     });
     res.json(mapa(r, await projetosDe([r.projectId])));
+  })
+);
+
+// ─── Parte 2: criar o pedido das linhas «sem pedido», já pago (e conciliado) ──
+async function podePagar(req) {
+  if (String(req.user?.role || "").toLowerCase() === "admin") return true;
+  for (const [m, a] of [["pedidosExtras", "pay"], ["financeiro", "edit"]]) {
+    try {
+      const { allowed } = await checkUserPermission(req.user?.sub, req.user?.role, m, a, "POST");
+      if (allowed === "true") return true;
+    } catch {
+      /* sem permissão */
+    }
+  }
+  return false;
+}
+
+router.post(
+  "/:id/criar-pedido",
+  podeRegistar,
+  asyncHandler(async (req, res) => {
+    const { generateOrderNumber } = require("./purchaseOrders");
+    const d = await prisma.expenseNoReceipt.findUnique({ where: { id: String(req.params.id) } });
+    if (!d || d.deletedAt) return res.status(404).json({ error: "NOT_FOUND" });
+    const lines = JSON.parse(JSON.stringify(d.lines || []));
+    const novas = lines.filter((l) => l.link === "novo" && !l.purchaseOrderItemId);
+    if (!novas.length) return res.status(400).json({ error: "SEM_LINHAS", message: "Não há linhas sem pedido nesta despesa." });
+    const total = D.totalDespesa(novas);
+    const pago = await podePagar(req);
+
+    // Vindo da conciliação: a saída do banco que pagou a despesa.
+    const movementId = req.body?.movementId ? String(req.body.movementId) : null;
+    let mov = null;
+    if (movementId) {
+      if (!pago) return res.status(403).json({ error: "FORBIDDEN_BY_PERMISSION", message: "Conciliar pede permissão para registar pagamentos." });
+      mov = await prisma.bankMovement.findUnique({ where: { id: movementId }, include: { card: { select: { id: true, bank: true, label: true, lastDigits: true } } } });
+      if (!mov) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
+      if (mov.direction !== "SAIDA") return res.status(400).json({ error: "SO_SAIDAS", message: "Só uma saída do banco paga uma despesa." });
+      if (mov.purchaseOrderId) return res.status(409).json({ error: "JA_CONCILIADO", message: "Este movimento já está conciliado com um pedido." });
+      if (mov.costAssigned) return res.status(409).json({ error: "MOVEMENT_HAS_COST", message: "Este movimento já tem custo associado: desfaça-o antes." });
+      const saida = D.R2(Math.abs(Number(mov.amount) || 0));
+      if (Math.abs(saida - total) > 0.5) {
+        return res.status(400).json({ error: "VALOR_DIFERENTE", message: `O valor das linhas sem pedido (${total.toFixed(2)}) não bate com a saída do banco (${saida.toFixed(2)}).` });
+      }
+    }
+
+    const number = await generateOrderNumber();
+    const dataPag = mov ? mov.effectiveDate || mov.movementDate : d.date;
+    const conta = mov?.card ? [mov.card.bank, mov.card.label].filter(Boolean).join(" ") + (mov.card.lastDigits ? ` •${mov.card.lastDigits}` : "") : null;
+    const items = novas.map((l, i) =>
+      PT.itemRowForDb({ name: String(l.description || "").toUpperCase(), quantity: Number(l.qty) || 1, unit: l.unit || "UN", unitPrice: Number(l.unitPrice) || 0, vatPercent: 0, withholdingPercent: 0, docException: "DSC", code: l.code || null, notes: l.obs || null }, i)
+    );
+
+    const r = await prisma.$transaction(async (tx) => {
+      const order = await tx.purchaseOrder.create({
+        data: {
+          number,
+          type: "PEDIDO",
+          status: pago ? "APROVADO" : "PENDENTE_APROVACAO",
+          priority: "NORMAL",
+          requestedByName: d.responsible || quem(req) || "—",
+          requestedById: req.user?.sub || null,
+          description: `Despesa sem comprovante ${d.number}${d.notes ? ` · ${d.notes}` : ""}`,
+          requiresQuote: false,
+          projectId: d.projectId || null,
+          currency: d.currency || "AOA",
+          totalValue: total,
+          notes: `Despesa sem comprovante ${d.number} · ${d.responsible || ""}`,
+          requestType: d.projectId ? "OBRA" : "SEDE",
+          paymentMode: "FORN",
+          typeData: { dscOrig: { id: d.id, number: d.number }, ...(mov ? { movimentoId: mov.id } : {}) },
+          paymentTerm: "PRONTO",
+          dueDate: d.date,
+          items: { create: items },
+          history: {
+            create: {
+              action: "CRIADO",
+              toStatus: pago ? "APROVADO" : "PENDENTE_APROVACAO",
+              userId: req.user?.sub || null,
+              userName: quem(req) || null,
+              notes: pago
+                ? `Criado a partir da despesa sem comprovante ${d.number}: aprovação dispensada (a despesa já foi paga pelo fundo de maneio)`
+                : `Criado a partir da despesa sem comprovante ${d.number} — segue a aprovação normal`,
+            },
+          },
+        },
+        include: { items: { orderBy: { order: "asc" } }, paymentPlan: { include: { installments: true } } },
+      });
+      // liga cada linha «sem pedido» à linha do pedido criada para ela
+      novas.forEach((l, i) => {
+        const it = order.items[i];
+        if (!it) return;
+        l.purchaseOrderItemId = it.id;
+        l.purchaseOrderId = order.id;
+      });
+      for (const l of novas) if (l.purchaseOrderItemId) await ligar(tx, d, l, req);
+      if (pago) {
+        await registarPagamentoPedido(tx, order, {
+          paidAmount: total,
+          now: new Date(dataPag),
+          cardId: mov?.cardId || null,
+          cardLabel: conta,
+          reference: `DSC ${d.number}`,
+          user: req.user,
+          extra: { dsc: d.number, ...(mov ? { movId: mov.id } : {}) },
+          totalOrder: total,
+          historyNote: mov
+            ? `Pago e conciliado com a saída de ${conta || "banco"} de ${new Date(dataPag).toISOString().slice(0, 10)} (despesa sem comprovante ${d.number})`
+            : `Pago pelo fundo de maneio (despesa sem comprovante ${d.number}). Fica por conciliar com a saída do cartão.`,
+        });
+        if (mov) await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+      }
+      const nota = pago ? (mov ? " — pago e conciliado" : " — pago (por conciliar)") : " — por aprovar";
+      const dd = await tx.expenseNoReceipt.update({ where: { id: d.id }, data: { lines, history: hist(d, `Pedido de pagamento ${order.number} criado para as linhas sem pedido${nota}`, req) } });
+      return { dd, order };
+    });
+    res.status(201).json({ despesa: mapa(r.dd, await projetosDe([r.dd.projectId])), pedido: { id: r.order.id, number: r.order.number, pago, conciliado: Boolean(mov) } });
   })
 );
 

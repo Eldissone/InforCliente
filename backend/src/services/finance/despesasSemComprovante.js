@@ -84,4 +84,16 @@ function diferencas(antes, depois) {
   return { soltar, ligar };
 }
 
-module.exports = { R2, totalLinha, totalDespesa, estadoLinha, estadoDespesa, proximoNumero, validar, diferencas };
+/**
+ * v705: a conciliação da despesa — os pedidos a que está ligada já têm a saída do banco
+ * (ou do cartão) conciliada? `conciliados` = ids dos pedidos com movimento ligado.
+ *   na (sem pedidos) · ok (todos) · parc (alguns) · por (nenhum)
+ */
+function estadoConciliacao(lines, conciliados) {
+  const P = [...new Set((lines || []).map((l) => l.purchaseOrderId).filter(Boolean))];
+  if (!P.length) return { k: "na", n: 0, de: 0 };
+  const n = P.filter((id) => conciliados.has(id)).length;
+  return { k: n === P.length ? "ok" : n ? "parc" : "por", n, de: P.length };
+}
+
+module.exports = { R2, totalLinha, totalDespesa, estadoLinha, estadoDespesa, estadoConciliacao, proximoNumero, validar, diferencas };

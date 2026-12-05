@@ -3032,3 +3032,10 @@ button.fx2-k:hover {
 .jl-body .dsr-foot{background:#f8fafc}
 body.jl-aberta{overflow:hidden}
 @media(max-width:900px){.jl-pan{width:100%!important}.dsr-g{grid-template-columns:1fr}.dsr-w2{grid-column:auto}.dsr-l1{grid-template-columns:24px minmax(0,1fr) 60px 90px}.dsr-l2{grid-template-columns:1fr}}
+
+/* I1 Importações — registos manuais e totais do processo */
+.imp-l{display:grid;grid-template-columns:130px 120px minmax(0,1fr) minmax(0,1fr) 110px 130px 170px 64px;gap:6px;align-items:center;margin-bottom:6px}
+.imp-h{font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b}
+.imp-act{display:flex;gap:4px;justify-content:flex-end}
+.imp-tot{display:flex;flex-wrap:wrap;gap:18px;font-size:14px}
+@media(max-width:1100px){.imp-l{grid-template-columns:repeat(2,minmax(0,1fr))}.imp-h{display:none}}

@@ -268,7 +268,8 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       ${parcBanner}
       <section class="cs-box cs-novo"><b>Ainda não está no Centro de Pagamentos?</b>
         <a class="finance-btn finance-btn--primary" href="/Financeiro/novoPedido?movimento=${encodeURIComponent(m.id)}&returnTo=${encodeURIComponent(returnTo)}">＋ Registar o Pagamento e Conciliar</a>
-        <span class="fx2-mut t3-small">regista o pedido já pago e conciliado; só o comprovativo é obrigatório</span></section>
+        <span class="fx2-mut t3-small">regista o pedido já pago e conciliado; só o comprovativo é obrigatório</span>
+        ${contParc ? "" : `<button type="button" class="finance-btn" data-csdsc title="A saída foi uma despesa sem documento fiscal: regista a despesa sem comprovante e cria o pedido já pago e conciliado">${'<span class="material-symbols-outlined fx-ic" aria-hidden="true">receipt</span>'} Despesa sem Comprovante e Conciliar</button>`}</section>
       ${
         st.pick
           ? confirmar()
@@ -384,6 +385,26 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     }
   };
 
+  // v712: «＋ Despesa sem Comprovante e Conciliar» — confirma primeiro que não há já um pedido para esta saída.
+  async function despesaEConciliar() {
+    const iguais = (st.itens || []).filter((o) => Math.abs(r2(o.faltaPagar ?? o.falta ?? 0) - st.disp) < 0.5);
+    if (
+      iguais.length &&
+      !window.confirm(
+        `Antes de criar: há ${iguais.length} pedido(s) por pagar com o mesmo valor (${iguais
+          .slice(0, 6)
+          .map((o) => o.number)
+          .join(", ")}).
+
+Se a saída pertence a um deles, escolha-o na lista. Criar mesmo assim uma despesa sem comprovante?`
+      )
+    )
+      return;
+    const { abrirDespesa } = await import("./despesasRegisto.js");
+    fechar?.();
+    abrirDespesa(null, { movimento: m, onConciliado: () => onSaved?.() });
+  }
+
   openModal({
     title: `<span class="rg-kick">CONCILIAR · ${esc(contaCod(m.card))}</span><br>Saída de ${fmt(movTotal)} AOA${contParc ? ` <span class="t2-pill t2-warnp">falta ${fmt(st.disp)}</span>` : ""}<div class="cs-sub">${fmtD(m.movementDate)} · ${esc(m.description || "")}</div>`,
     width: 1020,
@@ -395,6 +416,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       corpo = panel.querySelector("[data-cs]");
       corpo.addEventListener("click", (e) => {
         const t = e.target;
+        if (t.closest("[data-csdsc]")) return despesaEConciliar();
         const pk = t.closest("[data-cspick]");
         if (pk) {
           st.pick = st.itens[Number(pk.dataset.cspick)];

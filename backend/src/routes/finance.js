@@ -2956,11 +2956,54 @@ financeRoutes.get(
           center: g.generalCostCenter,
           currency: g.currency || "AOA",
         })),
+        amortizacoes: await amortizacoesDoPeriodo(F.de, F.ate || hoje),
         F,
       }),
     });
   })
 );
+
+/**
+ * S4 Imobilizado → A1: a amortização de cada bem, mês a mês, no período (uma linha por
+ * bem e por mês, com a data do último dia do mês dentro do período).
+ */
+async function amortizacoesDoPeriodo(de, ate) {
+  if (!prisma.fixedAsset) return [];
+  const IM = require("../services/finance/imobilizado");
+  const bens = await prisma.fixedAsset.findMany({ where: { deletedAt: null } });
+  if (!bens.length) return [];
+  const pids = [...new Set(bens.map((b) => b.projectId).filter(Boolean))];
+  const P = new Map((pids.length ? await prisma.project.findMany({ where: { id: { in: pids } }, select: { id: true, code: true, name: true } }) : []).map((p) => [p.id, p]));
+  const L = [];
+  let [y, m] = de.slice(0, 7).split("-").map(Number);
+  for (let k = 0; k < 240; k++) {
+    const ini = `${y}-${String(m).padStart(2, "0")}-01`;
+    if (ini > ate) break;
+    const fimMes = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const a = ini < de ? de : ini;
+    const b = fimMes > ate ? ate : fimMes;
+    for (const x of bens) {
+      const bem = { ...x, value: Number(x.value), usefulLifeYears: Number(x.usefulLifeYears) };
+      const v = IM.amortizacaoEntre(bem, a, b);
+      if (!(v > 0.005)) continue;
+      const p = x.allocation === "OBRA" ? P.get(x.projectId) : null;
+      L.push({
+        tipo: x.allocation === "OBRA" ? "OBRA" : x.allocation === "FROTA" ? "FROTA" : "SEDE",
+        cc: p ? [p.code, p.name].filter(Boolean).join(" · ") : x.allocation === "FROTA" ? "Frota e maquinaria" : "Sede / estrutura",
+        ccCod: p ? p.code : x.allocation === "FROTA" ? "CC-FROTA" : "CC-SEDE",
+        sub: `${x.code} · ${x.description}`,
+        v,
+        data: b,
+      });
+    }
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return L;
+}
 
 // ─── F-4 Impostos: G1 Impostos, G2 Planos PPP, G3 IVA e Retenções, G4 Mapa Fiscal ───
 

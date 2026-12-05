@@ -36,3 +36,11 @@ test("DSC: ao gravar, solta as linhas que saíram e liga as novas ou alteradas",
   assert.deepEqual(r.soltar, ["b"]);
   assert.deepEqual(r.ligar.map((l) => l.purchaseOrderItemId).sort(), ["a", "c"]);
 });
+
+test("DSC v705: estado da conciliação pelos pedidos ligados", () => {
+  const C = new Set(["p1"]);
+  assert.equal(D.estadoConciliacao([], C).k, "na");
+  assert.equal(D.estadoConciliacao([{ purchaseOrderId: "p1" }, { purchaseOrderId: "p1" }], C).k, "ok");
+  assert.deepEqual(D.estadoConciliacao([{ purchaseOrderId: "p1" }, { purchaseOrderId: "p2" }], C), { k: "parc", n: 1, de: 2 });
+  assert.equal(D.estadoConciliacao([{ purchaseOrderId: "p3" }], C).k, "por");
+});

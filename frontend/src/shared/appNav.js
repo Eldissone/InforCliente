@@ -260,7 +260,7 @@ export const APP_MENU = [
         ],
       },
       {
-        // Protótipo v699: Armazéns · S1 Stock por Armazém · S2 Movimentos · S3 Ferramentas e Equipamentos (S4 Imobilizado ainda não existe)
+        // Protótipo v699: Armazéns · S1 Stock por Armazém · S2 Movimentos · S3 Ferramentas e Equipamentos · S4 Imobilizado
         label: "Armazéns e Património",
         icon: "warehouse",
         navPerm: "navlinks:nav_financeiro",
@@ -269,6 +269,7 @@ export const APP_MENU = [
           { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view|financeiro:view" },
           { label: "Movimentos de Armazém", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view|financeiro:view" },
           { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/equipamentos", perm: "ferramentas:view|ferramentas:tab_tools" },
+          { label: "Imobilizado", icon: "domain", href: "/Financeiro/imobilizado", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
         ],
       },
       {
@@ -306,6 +307,13 @@ export const APP_MENU = [
         ],
       },
       {
+        // Protótipo: I1 Importações
+        label: "Importações",
+        icon: "flight_land",
+        navPerm: "navlinks:nav_financeiro",
+        children: [{ label: "Importações", icon: "local_shipping", href: "/Financeiro/importacoes", perm: "financeiro:view" }],
+      },
+      {
         // Protótipo v699: V1 Custos por Viatura
         label: "Frota",
         icon: "local_shipping",
@@ -336,6 +344,7 @@ export const APP_MENU = [
           { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
           { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Imobilizado", icon: "domain", href: "/Financeiro/imobilizado", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },

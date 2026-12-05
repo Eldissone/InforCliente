@@ -51,7 +51,8 @@ export async function carregarRegisto() {
 export function htmlRegisto() {
   if (R.erro) return erro(R.erro);
   if (!R.L) return vazio("A carregar…");
-  const ks = { pend: (d) => d.estado !== "ok", ok: (d) => d.estado === "ok", todas: () => true };
+  const porConc = (d) => d.conciliacao?.k === "por" || d.conciliacao?.k === "parc";
+  const ks = { pend: (d) => d.estado !== "ok", ok: (d) => d.estado === "ok", conc: porConc, todas: () => true };
   const q = norm(R.q).trim();
   const L = R.L.filter((d) => ks[R.f](d) && (!q || norm([d.number, d.responsible, d.project?.code, d.project?.name, d.notes, (d.lines || []).map((l) => `${l.description} ${l.obs || ""}`).join(" ")].join(" ")).includes(q)));
   const chip = (k, l) => {
@@ -60,17 +61,18 @@ export function htmlRegisto() {
   };
   return `
     <p class="fx2-mut t3-small" style="margin:0 0 8px">Cada produto da despesa fica ligado à linha do pedido de pagamento a que corresponde: o pedido mantém o valor previsto e fica com o custo real ao lado (sem aprovação); sem pedido, cria-se o pedido a partir da despesa.</p>
-    <div class="fcal-filtros">${chip("pend", "Por Tratar")}${chip("ok", "Ligadas")}${chip("todas", "Todas")}
+    <div class="fcal-filtros">${chip("pend", "Por Tratar")}${chip("ok", "Ligadas")}${chip("conc", "Por Conciliar")}${chip("todas", "Todas")}
       <input type="search" class="fcal-q" data-dsrq placeholder="Pesquisar n.º, produto, responsável, obra…" value="${esc(R.q)}"></div>
     ${
       L.length
-        ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>N.º</th><th>Data</th><th>Quem fez</th><th>Obra</th><th>Produtos</th><th class="r">Total</th><th>Ligada CP</th><th>Estado</th></tr></thead><tbody>${L.map((d) => {
+        ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>N.º</th><th>Data</th><th>Quem fez</th><th>Obra</th><th>Produtos</th><th class="r">Total</th><th>Ligada CP</th><th>Estado</th><th>Conciliação</th></tr></thead><tbody>${L.map((d) => {
             const ped = [...new Set((d.lines || []).map((l) => l.purchaseOrderNumber).filter(Boolean))];
             return `<tr class="fx2-k-row" data-dsropen="${esc(d.id)}" style="cursor:pointer" title="Abrir a despesa">
               <td><b>${esc(d.number)}</b></td><td>${esc(fmtD(d.date))}</td><td>${esc(d.responsible)}</td><td class="fx2-mut">${esc(d.project ? `${d.project.code}` : "Sede / geral")}</td>
               <td class="fx2-mut">${esc((d.lines || []).map((l) => l.description).join(" · "))}</td><td class="r"><b>${fmt(d.total)}</b></td>
               <td class="fx2-mut">${ped.length ? esc(ped.join(", ")) : (d.lines || []).some((l) => l.purchaseOrderItemId) ? "sim" : "—"}</td>
-              <td><span class="fcal-pill fcal-pill--${EST[d.estado][1]}">${esc(EST[d.estado][0])}</span></td></tr>`;
+              <td><span class="fcal-pill fcal-pill--${EST[d.estado][1]}">${esc(EST[d.estado][0])}</span></td>
+              <td>${concHtml(d.conciliacao)}</td></tr>`;
           }).join("")}</tbody></table></div>`
         : vazio(R.L.length ? "Sem despesas nesta seleção." : "Ainda não há despesas registadas. Use «+ Nova Despesa sem Comprovante».")
     }`;
@@ -85,13 +87,33 @@ async function apoio() {
   R.prods = prods;
 }
 
-/** Abre o formulário (nova despesa ou existente). `onSaved` recarrega a lista. */
-export async function abrirDespesa(d0, { onSaved } = {}) {
+/** v705: estado da conciliação dos pedidos ligados à despesa. */
+function concHtml(c) {
+  if (!c || c.k === "na") return '<span class="fx2-mut">—</span>';
+  if (c.k === "ok") return `<span class="fcal-pill fcal-pill--good">${ic("check")} Conciliada</span>`;
+  if (c.k === "parc") return `<span class="fcal-pill fcal-pill--warn">Conciliada em parte</span><div class="fx2-mut t3-small">${c.n} de ${c.de}</div>`;
+  return '<span class="fcal-pill fcal-pill--blue">Por conciliar</span>';
+}
+
+/**
+ * Abre o formulário (nova despesa ou existente). `onSaved` recarrega a lista.
+ * `movimento` (v712, vindo da conciliação bancária): a saída do banco que pagou a despesa —
+ * a despesa começa com a data e o valor dela, as linhas «sem pedido», e ao gravar cria-se o
+ * pedido já pago e conciliado com essa saída (`onConciliado` é chamado no fim).
+ */
+export async function abrirDespesa(d0, { onSaved, movimento = null, onConciliado } = {}) {
   await apoio();
   const eu = getSessionUser() || {};
+  const valorMov = movimento ? Math.abs(Number(movimento.amount) || 0) : 0;
   const o = d0
     ? JSON.parse(JSON.stringify(d0))
-    : { date: hoje(), responsible: eu.name || "", projectId: "", notes: "", lines: [{ qty: 1, unitPrice: "", link: "pedido" }] };
+    : {
+        date: movimento ? String(movimento.movementDate || hoje()).slice(0, 10) : hoje(),
+        responsible: eu.name || "",
+        projectId: movimento?.project?.id || movimento?.projectId || "",
+        notes: movimento ? `Saída do banco: ${movimento.description || ""}`.trim() : "",
+        lines: [{ qty: 1, unitPrice: movimento ? valorMov : "", link: movimento ? "novo" : "pedido" }],
+      };
   if (!o.lines?.length) o.lines = [{ qty: 1, unitPrice: "", link: "pedido" }];
   let cand = [];
   try {
@@ -150,6 +172,11 @@ export async function abrirDespesa(d0, { onSaved } = {}) {
     const semPedido = o.id && o.lines.some((l) => l.link === "novo" && !l.purchaseOrderItemId);
     painel.querySelector("[data-dsrbody]").innerHTML = `
       <datalist id="dsrPL">${R.prods.map((p) => `<option value="${esc(p.name)}">${esc(p.sku || "")}</option>`).join("")}</datalist>
+      ${
+        movimento
+          ? `<div class="dsr-aviso" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a">${ic("account_balance")} Saída do banco de <b>${fmt(valorMov)}</b> em ${esc(fmtD(movimento.movementDate))}${movimento.description ? ` — ${esc(movimento.description)}` : ""}. Ao gravar, cria-se o pedido de pagamento <b>já pago e conciliado</b> com esta saída. O total das linhas «sem pedido» tem de ser igual ao valor da saída.</div>`
+          : ""
+      }
       <section class="dsr-sec"><div class="dsr-g">
         <label><span>Data da despesa *</span><input class="finance-input" type="date" data-dsrf2="date" value="${esc(o.date || "")}"${podeEd ? "" : " disabled"}></label>
         <label><span>Quem fez a despesa *</span><input class="finance-input" data-dsrf2="responsible" value="${esc(o.responsible || "")}"${podeEd ? "" : " disabled"}></label>
@@ -170,7 +197,7 @@ export async function abrirDespesa(d0, { onSaved } = {}) {
               ? '<input type="file" data-dsran accept="image/*,application/pdf">'
               : '<span class="fx2-mut">—</span>'
       }</label></section>
-      ${semPedido ? `<div class="dsr-aviso">${ic("warning")} Há linhas sem pedido. Carregue em <b>«Criar Pedido de Pagamento»</b> — cria o pedido já preenchido, que segue a aprovação normal.</div>` : ""}
+      ${semPedido ? `<div class="dsr-aviso">${ic("warning")} Há linhas sem pedido. Carregue em <b>«Criar Pedido de Pagamento»</b> — cria o pedido já preenchido e, como a despesa já foi paga, fica aprovado e pago (por conciliar com a saída do cartão).</div>` : ""}
       ${o.history?.length ? `<section class="dsr-sec"><h3 class="f0-h3">Histórico</h3><ul class="t3-small" style="margin:0;padding-left:18px">${o.history.slice().reverse().map((h) => `<li>${esc(fmtD(h.d))} — ${esc(h.por || "")}: ${esc(h.t || "")}</li>`).join("")}</ul></section>` : ""}
       <p class="dsr-err" data-dsrerr></p>
       <div class="dsr-foot">
@@ -206,7 +233,9 @@ export async function abrirDespesa(d0, { onSaved } = {}) {
       mudarTitulo(o.number || "Despesa");
       onSaved?.();
       toast(`Despesa ${o.number} gravada.`, { type: "success" });
-      if (o.lines.some((l) => l.link === "novo" && !l.purchaseOrderItemId) && window.confirm(`Despesa ${o.number} gravada.\n\nHá linha(s) sem pedido de pagamento. Criar agora o pedido, já preenchido com estes dados? (segue a aprovação normal)`)) return criarPedido();
+      const faltaPedido = o.lines.some((l) => l.link === "novo" && !l.purchaseOrderItemId);
+      if (faltaPedido && movimento) return criarPedido();
+      if (faltaPedido && window.confirm(`Despesa ${o.number} gravada.\n\nHá linha(s) sem pedido de pagamento. Criar agora o pedido, já preenchido com estes dados?\n\nA despesa já foi paga: o pedido fica aprovado e pago, por conciliar com a saída do cartão.`)) return criarPedido();
       desenhar();
     } catch (e) {
       const el = painel.querySelector("[data-dsrerr]");
@@ -217,27 +246,18 @@ export async function abrirDespesa(d0, { onSaved } = {}) {
   };
 
   const criarPedido = async () => {
-    const L = o.lines.filter((l) => l.link === "novo" && !l.purchaseOrderItemId);
-    if (!L.length) return;
-    const ob = R.obras.find((p) => p.id === o.projectId);
+    if (!o.lines.some((l) => l.link === "novo" && !l.purchaseOrderItemId)) return;
     try {
-      const ped = await apiRequest("/purchase-orders", {
-        method: "POST",
-        body: {
-          requestedByName: o.responsible || getSessionUser()?.name || "—",
-          description: `Despesa sem comprovante ${o.number}${o.notes ? ` · ${o.notes}` : ""}`,
-          notes: `Despesa sem comprovante ${o.number} · ${o.responsible || ""}`,
-          requiresQuote: false,
-          requestType: ob ? "OBRA" : "SEDE",
-          projectId: ob ? ob.id : null,
-          needDate: o.date,
-          items: L.map((l) => ({ name: String(l.description || "").toUpperCase(), quantity: Number(l.qty) || 1, unit: R.prods.find((p) => p.id === l.productId)?.unit || "UN", unitPrice: Number(l.unitPrice) || 0, vatPercent: 0, withholdingPercent: 0, docException: "DSC", code: R.prods.find((p) => p.id === l.productId)?.sku || null, notes: l.obs || null })),
-        },
-      });
-      Object.assign(o, await apiRequest(`/finance/despesas-sc/${o.id}/ligar-pedido`, { method: "POST", body: { purchaseOrderId: ped.id } }));
+      const r = await apiRequest(`/finance/despesas-sc/${o.id}/criar-pedido`, { method: "POST", body: movimento ? { movementId: movimento.id } : {} });
+      Object.assign(o, r.despesa);
       cand = (await apiRequest(`/finance/despesas-sc/candidatas?despesa=${encodeURIComponent(o.id)}`)).items || cand;
       onSaved?.();
-      toast(`Pedido ${ped.number} criado (por aprovar) e ligado à despesa ${o.number}.`, { type: "success" });
+      const p = r.pedido;
+      toast(`Pedido ${p.number} criado ${p.conciliado ? "pago e conciliado" : p.pago ? "e pago (por conciliar)" : "(por aprovar — sem permissão para registar pagamentos)"} e ligado à despesa ${o.number}.`, { type: "success" });
+      if (p.conciliado) {
+        onConciliado?.(p);
+        return fecharJanela?.();
+      }
       desenhar();
     } catch (e) {
       toast(e.data?.message || e.message || "Não foi possível criar o pedido.", { type: "error" });
@@ -245,14 +265,16 @@ export async function abrirDespesa(d0, { onSaved } = {}) {
   };
 
   let mudarTitulo = () => {};
+  let fecharJanela = null;
   abrirLateral({
-    kicker: "Despesa sem comprovante",
+    kicker: movimento ? "Despesa sem comprovante · conciliar" : "Despesa sem comprovante",
     titulo: o.number || "Nova",
     subtitulo: "Escolha os produtos do catálogo, o valor real gasto e a linha do pedido de pagamento a que corresponde. O pedido mantém o valor previsto; o custo real fica registado ao lado.",
     corpo: "<div data-dsrbody></div>",
     onRender: ({ panel, close, setTitulo }) => {
       painel = panel;
       mudarTitulo = setTitulo;
+      fecharJanela = close;
       desenhar();
       const B = panel.querySelector("[data-dsrbody]");
       B.addEventListener("input", (e) => {
