@@ -3093,3 +3093,6 @@ table.t746 .fcal-pill { font-size: 10.5px; padding: 1px 7px; }
 .sarm-foot { font-size: 11.5px; }
 .sarm-nome b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sarm-sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Protótipo v732/v750: comprovativo guardado no movimento («CP») */
+.t2-mini.t2-cpon { background: #e0f2fe; color: #075985; border-color: #7dd3fc; font-weight: 700; font-size: 11px; padding: 0 6px; }

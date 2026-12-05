@@ -2534,6 +2534,9 @@ model BankMovement {
   updatedAt       DateTime              @updatedAt
   /// Protótipo v740: histórico de conciliação deste movimento — [{ d, por, a, t, v }] (os 40 mais recentes)
   reconciliationLog Json              @default("[]")
+  /// Protótipo v732/v750/v752: comprovativos deste movimento (cada saída / entrada com o seu)
+  /// — [{ url, nome, tipo: "Comprovativo de Pagamento" | "Comprovativo de Recebimento", tam, por, em, pedidoId? }]
+  attachments       Json              @default("[]")
 
   statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
   card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)

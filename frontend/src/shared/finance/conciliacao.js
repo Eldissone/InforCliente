@@ -44,6 +44,7 @@ import {
 import { abrirRegras, abrirTipos, aplicarRegras } from "./extratoRegras.js";
 import { abrirConciliarSaida } from "./conciliarSaida.js";
 import { abrirConciliado } from "./conciliadoDetalhe.js";
+import { cpBotao, abrirComprovativos } from "./comprovativosMovimento.js";
 /** Ícone da fonte Material Symbols (em vez de símbolos de texto). */
 const ic = (n, t = "") => `<span class="material-symbols-outlined fx-ic" aria-hidden="true"${t ? ` title="${t}"` : ""}>${n}</span>`;
 
@@ -350,7 +351,7 @@ function desenhar() {
             <td class="t2-desc" title="${esc(m.statement?.name || "")}">${esc(m.description || "")}</td>
             <td class="r t3-nowrap${v < 0 ? " fcal-out" : ""}"><b>${fmt(v)}</b></td>
             <td>${ed ? `<input class="finance-input t2-in t2-nota" data-mvnota="${esc(m.id)}" value="${esc(m.notes || "")}" placeholder="nota interna">` : esc(m.notes || "")}</td>
-            <td>${concCell(m, ed)}</td>
+            <td><div style="display:flex;align-items:center;gap:4px">${concCell(m, ed)}${cpBotao(m, ed)}</div></td>
             <td class="t2-cc">${ccCell(m, ed)}</td></tr>`;
         }).join("")}</tbody></table></div>
         ${
@@ -554,6 +555,8 @@ export async function render() {
         returnTo: location.pathname + location.search,
       });
     }
+    const cp = t.closest("[data-t2cp]");
+    if (cp) return abrirComprovativos(S.itens.find((m) => m.id === cp.dataset.t2cp), { ed: can("financeiro", "edit"), onChange: () => desenhar() });
     const hb = t.closest("[data-t2hist]");
     if (hb) return abrirHistorico(S.itens.find((m) => m.id === hb.dataset.t2hist));
     const rp = t.closest("[data-t2rp]");

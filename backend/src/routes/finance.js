@@ -34,6 +34,7 @@ const FCAL = require("../services/financeCalendarService");
 const { buildClientAccounts, clientStatement } = require("../services/finance/clientAccounts");
 const FLX = require("../services/finance/flows");
 const IVAE = require("../services/finance/ivaEmpresa");
+const CPM = require("../services/finance/comprovativosMovimento");
 const TES = require("../services/finance/treasury");
 const { treasurySummary } = TES;
 const PLAN = require("../services/finance/paymentPlan");
@@ -845,6 +846,55 @@ financeRoutes.get(
     ]);
     const clienteCond = ficha?.profile && typeof ficha.profile === "object" ? ficha.profile.cliente || null : null;
     return res.json({ project: { ...project, ...base }, clienteCond, ivaEmpresa: { ...IVAE.dadosEmpresa(emp?.value), faturas: IVAE.ivaDasFaturas(emp?.value) } });
+  })
+);
+
+/**
+ * v732/v750: comprovativos do próprio movimento bancário (multipart `comprovativo[]`).
+ * Saída → Comprovativo de Pagamento; entrada → Comprovativo de Recebimento.
+ * O mesmo ficheiro não se junta duas vezes. Fica no histórico de conciliação.
+ */
+financeRoutes.post(
+  "/bank-movements/:id/comprovativos",
+  edit,
+  documentUpload.array("comprovativo", 10),
+  asyncHandler(async (req, res) => {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ error: "NO_FILE_UPLOADED", message: "Escolha o comprovativo." });
+    const mov = await prisma.bankMovement.findUnique({ where: { id: req.params.id }, select: { id: true, direction: true, movementType: true, attachments: true, amount: true } });
+    if (!mov) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
+    const tipo = CPM.tipoComprovativo(mov);
+    if (!tipo) return res.status(400).json({ error: "TRANSFERENCIA_INTERNA", message: "As transferências internas não levam comprovativo." });
+    let lista = CPM.anexosDe(mov);
+    const antes = lista.length;
+    for (const f of files) {
+      const extension = path.extname(f.originalname || "").toLowerCase() || ".pdf";
+      const url = await uploadToSupabase(`finance/movimentos/${mov.id}/${Date.now()}-${safeFileName(f.originalname, extension)}`, f.buffer, f.mimetype);
+      lista = CPM.juntarAnexo(lista, { url, nome: f.originalname || "comprovativo", tipo, tam: f.size || null, por: req.user?.name || req.user?.email || null, em: new Date().toISOString() });
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { attachments: lista } });
+      if (lista.length > antes) await HC.registar(tx, mov.id, { a: "Comprovativo anexado", t: `${tipo} (${lista.length - antes})`, v: toNumber(mov.amount), por: HC.quem(req) });
+    });
+    return res.json({ attachments: lista, repetidos: files.length - (lista.length - antes) });
+  })
+);
+
+financeRoutes.delete(
+  "/bank-movements/:id/comprovativos",
+  edit,
+  asyncHandler(async (req, res) => {
+    const url = String(req.body?.url || req.query.url || "");
+    const mov = await prisma.bankMovement.findUnique({ where: { id: req.params.id }, select: { id: true, attachments: true } });
+    if (!mov) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
+    const lista = CPM.anexosDe(mov);
+    const fica = lista.filter((a) => a.url !== url);
+    if (fica.length === lista.length) return res.status(404).json({ error: "NOT_FOUND", message: "Este comprovativo não está no movimento." });
+    await prisma.$transaction(async (tx) => {
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { attachments: fica } });
+      await HC.registar(tx, mov.id, { a: "Comprovativo retirado", t: lista.find((a) => a.url === url)?.nome || "", por: HC.quem(req) });
+    });
+    return res.json({ attachments: fica });
   })
 );
 

@@ -16,6 +16,7 @@ const { asyncHandler } = require("../utils/http");
 const { uploadToSupabase } = require("../utils/storage");
 const PT = require("../services/purchase/purchaseTotals");
 const D = require("../services/finance/documentos");
+const CPM = require("../services/finance/comprovativosMovimento");
 
 const router = express.Router();
 router.use(authRequired);
@@ -78,6 +79,58 @@ async function todosOsDocumentos() {
     }
   }
 
+  // 1b. v732/v750: comprovativos guardados nos movimentos bancários (pagamento ou recebimento)
+  const movs = await prisma.bankMovement.findMany({
+    where: { OR: [{ purchaseOrderId: { not: null } }, { NOT: { attachments: { equals: [] } } }] },
+    select: {
+      id: true, direction: true, movementType: true, amount: true, movementDate: true, effectiveDate: true, description: true, purchaseOrderId: true, attachments: true,
+      supplier: { select: { name: true } },
+      receipts: { select: { invoice: { select: { docNumber: true, client: { select: { name: true } }, project: { select: { client: { select: { name: true } } } } } } } },
+    },
+  });
+  const porUrl = new Map(docs.map((d) => [d.key, d]));
+  const numPedido = new Map(pedidos.map((o) => [o.id, o.number]));
+  for (const m of movs) {
+    for (const a of CPM.anexosDe(m)) {
+      const ja = porUrl.get(a.url);
+      if (ja) {
+        ja.movId = m.id;
+        continue;
+      }
+      const entrada = m.direction === "ENTRADA";
+      const clientes = [...new Set((m.receipts || []).map((r) => r.invoice?.client?.name || r.invoice?.project?.client?.name).filter(Boolean))];
+      const faturas = (m.receipts || []).map((r) => r.invoice?.docNumber).filter(Boolean);
+      const d = {
+        key: a.url,
+        url: a.url,
+        nome: a.nome,
+        tipo: a.tipo || (entrada ? CPM.TIPO_REC : CPM.TIPO_PAG),
+        origem: "Banco",
+        ref: m.purchaseOrderId ? numPedido.get(m.purchaseOrderId) || "Pedido" : faturas.length ? `Recebimento ${faturas.join(", ")}` : String(m.description || "").slice(0, 60),
+        pedidoId: m.purchaseOrderId || null,
+        movId: m.id,
+        terceiro: clientes.join(", ") || m.supplier?.name || String(m.description || "").slice(0, 60),
+        valor: Math.abs(Number(m.amount) || 0),
+        data: dia(m.effectiveDate || m.movementDate),
+        pronto: true,
+      };
+      docs.push(d);
+      porUrl.set(d.key, d);
+    }
+  }
+  // v752: pedidos pagos por várias saídas — cada saída sem comprovativo próprio fica com o seu
+  const pares = {};
+  const porPedido = new Map();
+  movs.filter((m) => m.purchaseOrderId && m.direction === "SAIDA").forEach((m) => porPedido.set(m.purchaseOrderId, [...(porPedido.get(m.purchaseOrderId) || []), m]));
+  for (const [pid, L] of porPedido) {
+    if (L.length < 2) continue;
+    const usados = new Set(L.flatMap((m) => CPM.anexosDe(m).map((a) => a.url)));
+    const livres = L.filter((m) => !CPM.anexosDe(m).length);
+    const comps = docs.filter((d) => d.pedidoId === pid && d.tipo === CPM.TIPO_PAG && !usados.has(d.key)).map((d) => ({ url: d.key, nome: d.nome }));
+    if (!livres.length || !comps.length) continue;
+    CPM.emparelhar(livres, comps).forEach((a, movId) => (pares[movId] = a.url));
+  }
+
   // 2. Faturas emitidas (Centro de Recebimentos)
   const faturas = await prisma.invoice.findMany({
     where: { documentPath: { not: null } },
@@ -114,7 +167,7 @@ async function todosOsDocumentos() {
   const vistos = new Set();
   const unicos = docs.filter((d) => (vistos.has(d.key) ? false : vistos.add(d.key)));
   unicos.sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
-  return { docs: unicos, falta, dscPorTratar };
+  return { docs: unicos, falta, dscPorTratar, pares };
 }
 
 async function lerCfg() {
@@ -126,7 +179,7 @@ router.get(
   "/",
   ver,
   asyncHandler(async (_req, res) => {
-    const { docs, falta, dscPorTratar } = await todosOsDocumentos();
+    const { docs, falta, dscPorTratar, pares } = await todosOsDocumentos();
     const entregas = await prisma.documentDelivery.findMany();
     const L = D.comEstado(docs, entregas);
     res.json({
@@ -136,6 +189,7 @@ router.get(
       arquivoTipos: D.TIPOS_ARQUIVO,
       falta,
       dscPorTratar,
+      pares,
       aExpirar: D.aExpirar(L, hojeKey()).length,
       cfg: await lerCfg(),
     });

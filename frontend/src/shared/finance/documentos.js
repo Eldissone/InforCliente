@@ -25,7 +25,7 @@ const norm = (v) =>
     .replace(/\p{M}/gu, "")
     .toLowerCase();
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const TOM = { Fatura: "good", Autofaturação: "warn", "Comprovativo de Pagamento": "blue", "Fatura Emitida": "good" };
+const TOM = { Fatura: "good", Autofaturação: "warn", "Comprovativo de Pagamento": "blue", "Comprovativo de Recebimento": "blue", "Fatura Emitida": "good" };
 const S = { vista: "D1", d: null, erro: null, est: "pend", tipo: "", mes: "", q: "", sel: new Set(), verFalta: false, origem: "", tipoA: "", aba: "lista", movs: null, cf: { c: "", m: "", v: "prob" } };
 const podeEditar = () => can("financeiro", "edit");
 const url = (d) => (/^https?:/i.test(d.url) ? d.url : getAssetUrl(d.url));
@@ -82,37 +82,57 @@ const pedidosDoMov = (m) => [...new Set([m.purchaseOrderId, ...((m.reparticao?.p
  * de cada pedido); `docs` = os documentos do D1.
  * Devolve [{ m, ok, comps, pedidos, prob, xs }].
  */
-export function conferencia(movs, docs, { conta, mes }) {
+export function conferencia(movs, docs, { conta, mes }, pares = {}) {
   const compsPorPedido = new Map();
+  const doMov = new Map();
+  const porKey = new Map();
   (docs || []).forEach((d) => {
+    porKey.set(d.key, d);
+    if (d.movId) doMov.set(d.movId, [...(doMov.get(d.movId) || []), d]);
     if (d.pedidoId && d.tipo === "Comprovativo de Pagamento") compsPorPedido.set(d.pedidoId, [...(compsPorPedido.get(d.pedidoId) || []), d]);
   });
+  // v732/v752: o comprovativo de cada movimento — o seu, o emparelhado, ou (só com uma saída) o do pedido
   const saidasPorPedido = new Map();
   (movs || []).forEach((m) => {
     if (m.movementType === TRF || isIncoming(m)) return;
     pedidosDoMov(m).forEach((id) => saidasPorPedido.set(id, (saidasPorPedido.get(id) || 0) + 1));
   });
-  return (movs || [])
-    .filter((m) => m.movementType !== TRF && m.cardId === conta && String(m.movementDate || "").slice(0, 7) === mes)
-    .sort((a, b) => String(a.movementDate).localeCompare(String(b.movementDate)))
-    .map((m) => {
+  const compsDe = (m) => {
+    const proprios = doMov.get(m.id) || [];
+    if (proprios.length) return { comps: proprios, de: "mov" };
+    if (pares[m.id] && porKey.get(pares[m.id])) return { comps: [porKey.get(pares[m.id])], de: "par" };
+    const P = pedidosDoMov(m);
+    const C = [];
+    P.forEach((id) => (compsPorPedido.get(id) || []).forEach((d) => !C.some((x) => x.key === d.key) && C.push(d)));
+    return { comps: C, de: C.length ? "pedido" : "" };
+  };
+  // quantos movimentos usam cada ficheiro (para o «Comprovativo Repetido»)
+  const uso = new Map();
+  const R0 = (movs || []).filter((m) => m.movementType !== TRF).map((m) => ({ m, ...compsDe(m) }));
+  R0.forEach((x) => x.comps.forEach((d) => uso.set(d.key, (uso.get(d.key) || 0) + 1)));
+  return R0
+    .filter((x) => x.m.cardId === conta && String(x.m.movementDate || "").slice(0, 7) === mes)
+    .sort((a, b) => String(a.m.movementDate).localeCompare(String(b.m.movementDate)))
+    .map(({ m, comps, de }) => {
       const ok = movConciliado(m);
       const P = pedidosDoMov(m);
-      const comps = [];
-      P.forEach((id) => (compsPorPedido.get(id) || []).forEach((d) => !comps.some((x) => x.key === d.key) && comps.push(d)));
-      const rep = !isIncoming(m) && P.some((id) => (saidasPorPedido.get(id) || 0) > (compsPorPedido.get(id) || []).length && (compsPorPedido.get(id) || []).length > 0);
+      // com o comprovativo do pedido (sem o seu), há repetição quando o pedido teve mais saídas do que comprovativos
+      const rep =
+        de === "pedido"
+          ? P.some((id) => (saidasPorPedido.get(id) || 0) > (compsPorPedido.get(id) || []).length)
+          : comps.some((d) => (uso.get(d.key) || 0) > 1);
       const encargo = !isIncoming(m) && !P.length && ENCARGO.test(`${m.description || ""} ${(m.costSummary?.items || []).map((c) => c.description).join(" ")}`);
       let prob = "";
       let nota = "";
       if (!ok) prob = "Por Conciliar";
-      else if (isIncoming(m)) nota = "Entrada";
       else if (m.movementType === "OPERACAO_ANULADA") nota = "Operação anulada";
-      else if (encargo) nota = "Encargo bancário";
+      else if (encargo && !comps.length) nota = "Encargo bancário";
       else if (!comps.length) prob = "Sem Comprovativo";
       else if (rep) prob = "Comprovativo Repetido";
       const env = comps.length > 0 && comps.every((d) => d.xs && d.xs.estado === "ENVIADO");
       const nao = comps.some((d) => d.xs?.estado === "NAO_ENVIAR");
-      return { m, ok, comps, pedidos: P, prob, nota, env, nao };
+      const fora = comps.some((d) => !d.tipo || !["Comprovativo de Pagamento", "Comprovativo de Recebimento"].includes(d.tipo));
+      return { m, ok, comps, de, pedidos: P, prob, nota, env, nao, fora };
     });
 }
 
@@ -124,7 +144,7 @@ function desenharConferencia(el) {
   if (!S.cf.c || !contas.some((c) => c.id === S.cf.c)) S.cf.c = contas[0]?.id || "";
   const meses = [...new Set(movs.filter((m) => m.cardId === S.cf.c && m.movementType !== TRF).map((m) => String(m.movementDate || "").slice(0, 7)).filter(Boolean))].sort().reverse();
   if (!S.cf.m || !meses.includes(S.cf.m)) S.cf.m = meses[0] || "";
-  const R = conferencia(movs, S.d.docs, { conta: S.cf.c, mes: S.cf.m });
+  const R = conferencia(movs, S.d.docs, { conta: S.cf.c, mes: S.cf.m }, S.d.pares || {});
   const n = (f) => R.filter(f).length;
   const U = new Set(R.flatMap((x) => x.comps.map((d) => d.key)));
   const nEnv = [...U].filter((k) => S.d.docs.find((d) => d.key === k)?.xs?.estado === "ENVIADO").length;
@@ -159,15 +179,16 @@ function desenharConferencia(el) {
               <td title="${esc(x.m.description || "")}">${esc(String(x.m.description || "").slice(0, 70))}</td>
               <td class="r${isIncoming(x.m) ? "" : " f0-neg"}">${isIncoming(x.m) ? "" : "−"}${fmt(x.m.amount)}</td>
               <td>${x.pedidos.length ? x.pedidos.map((id) => `<a class="t3-lnk" href="/Financeiro/novoPedido?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(id === x.m.purchaseOrderId ? x.m.pedido?.number || "pedido" : (x.m.reparticao?.pedidos || []).find((p) => p.id === id)?.number || "pedido")}</a>`).join(" · ") : '<span class="fx2-mut">—</span>'}</td>
-              <td>${x.comps.length ? x.comps.map((d) => `<a class="t3-lnk" href="${esc(url(d))}" target="_blank" rel="noopener" title="${esc(d.nome || "")}">${ic("description")}</a>`).join(" ") : '<span class="fx2-mut">—</span>'}</td>
+              <td>${x.comps.length ? x.comps.map((d) => `<a class="t3-lnk" href="${esc(url(d))}" target="_blank" rel="noopener" title="${esc(d.nome || "")}">${ic("description")}</a>`).join(" ") + ` <span class="fx2-mut t3-small">${x.de === "mov" ? "do movimento" : x.de === "par" ? "emparelhado" : "do pedido"}</span>` : '<span class="fx2-mut">—</span>'}</td>
               <td>${!x.comps.length ? '<span class="fx2-mut">—</span>' : x.env ? '<span class="fcal-pill fcal-pill--good">Enviado</span>' : x.nao ? '<span class="fcal-pill fcal-pill--slate">Não enviar</span>' : '<span class="fcal-pill fcal-pill--warn">Por enviar</span>'}</td>
               <td>${pill(x)}</td></tr>`
           ).join("")}</tbody></table></div>`
         : vazio(S.cf.v === "prob" ? "Nenhum problema: cada movimento conciliado tem o seu comprovativo na Gestão Documental." : "Sem movimentos neste mês.")
     }
-    <p class="fcal-nota">O comprovativo de uma saída é o do pedido com que foi conciliada. «Comprovativo Repetido»: o pedido foi pago por mais saídas do que os comprovativos que tem —
+    <p class="fcal-nota">O comprovativo de cada movimento é o que lhe foi anexado (botão «CP» na Conciliação); sem ele, o emparelhado entre os do pedido
+      (data e valor no nome, descrição, tranche, ordem) ou, havendo uma só saída, o do pedido. «Comprovativo Repetido»: o pedido foi pago por mais saídas do que os comprovativos que tem —
       normalmente falta o comprovativo de uma das transferências (ex.: tranches). «Sem Comprovativo»: a saída está conciliada mas o pedido não tem comprovativo.
-      As entradas e os encargos bancários não levam comprovativo de pagamento (o comprovativo de recebimento ainda não se guarda no movimento).</p>`;
+      As entradas levam o Comprovativo de Recebimento; os encargos bancários sem comprovativo aparecem a cinzento.</p>`;
 }
 
 async function carregarMovimentos() {
@@ -211,7 +232,7 @@ function desenharD1() {
       <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><input class="finance-input" id="dxMail" value="${esc(email)}" placeholder="ex.: documentos@…" style="min-width:280px"${ed ? "" : " disabled"}>${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-dxcfg>Gravar</button>` : ""}</div>
       <p class="fx2-mut t3-small" style="margin:6px 0 0">«Enviar» abre o documento e um email já endereçado, com o assunto preenchido: anexe o ficheiro e envie; depois confirme para o marcar como enviado.</p></details>
     <div class="fcal-filtros">
-      ${seg("dxt", "tipo", S.tipo, [["", `Todos (${porTipo("")})`], ...S.d.xsoftTipos.map((t) => [t, `${t === "Comprovativo de Pagamento" ? "Comprovativos" : t === "Fatura" ? "Faturas" : t === "Fatura Emitida" ? "Faturas Emitidas" : t} (${porTipo(t)})`])])}
+      ${seg("dxt", "tipo", S.tipo, [["", `Todos (${porTipo("")})`], ...S.d.xsoftTipos.map((t) => [t, `${t === "Comprovativo de Pagamento" ? "Comprovativos" : t === "Comprovativo de Recebimento" ? "Recebimentos" : t === "Fatura" ? "Faturas" : t === "Fatura Emitida" ? "Faturas Emitidas" : t} (${porTipo(t)})`])])}
       <select class="finance-input" data-dxmes><option value="">Todos os meses</option>${meses.map((k) => `<option value="${k}"${S.mes === k ? " selected" : ""}>${MESES[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}</option>`).join("")}</select>
       <input type="search" class="finance-input" data-dxq placeholder="Pesquisar: requisição, terceiro, valor, ficheiro…" value="${esc(S.q)}" style="min-width:260px">
       <button type="button" class="finance-btn finance-btn--sm${S.verFalta ? " finance-btn--primary" : ""}" data-dxfalta>${ic("report")} Documentos em Falta (${S.d.falta.length})</button>

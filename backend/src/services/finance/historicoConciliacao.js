@@ -8,7 +8,7 @@
 
 const MAX = 40;
 
-const ACOES = ["Conciliado", "Desconciliado", "Conciliação alterada", "Classificação alterada"];
+const ACOES = ["Conciliado", "Desconciliado", "Conciliação alterada", "Classificação alterada", "Comprovativo anexado", "Comprovativo retirado"];
 
 function entrada({ a, t = "", v = null, por = "", d = new Date() } = {}) {
   if (!ACOES.includes(a)) throw new Error(`Ação de conciliação desconhecida: ${a}`);

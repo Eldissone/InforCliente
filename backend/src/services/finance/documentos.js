@@ -10,7 +10,8 @@
  */
 
 const XSOFT_KEY = "finance.xsoft_cfg";
-const TIPOS_XSOFT = ["Fatura", "Autofaturação", "Comprovativo de Pagamento", "Fatura Emitida"];
+// v750: toda a entrada de dinheiro (exceto transferências internas) segue como «Comprovativo de Recebimento».
+const TIPOS_XSOFT = ["Fatura", "Autofaturação", "Comprovativo de Pagamento", "Comprovativo de Recebimento", "Fatura Emitida"];
 const TIPOS_ARQUIVO = ["Contrato", "Certidão", "Licença / Alvará", "Seguro / Apólice", "Extrato bancário", "Garantia bancária", "Procuração", "Outro"];
 const PAGOS = new Set(["EM_PAGAMENTO", "CONCLUIDO"]);
 

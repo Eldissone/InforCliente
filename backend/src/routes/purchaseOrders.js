@@ -30,6 +30,20 @@ const { anexoRepetido } = require("../services/purchase/anexos");
 const HC = require("../services/finance/historicoConciliacao");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 const AD = require("../services/purchase/aprovacaoDispensada");
+const CPM = require("../services/finance/comprovativosMovimento");
+
+/** v732: o comprovativo da conciliação fica também no movimento bancário (cada saída com o seu). */
+async function juntarAoMovimento(movementId, anexos, user, pedidoId) {
+  const ok = (anexos || []).filter((a) => a && a.url);
+  if (!ok.length) return;
+  const m = await prisma.bankMovement.findUnique({ where: { id: movementId }, select: { attachments: true } });
+  if (!m) return;
+  let L = CPM.anexosDe(m);
+  for (const a of ok) {
+    L = CPM.juntarAnexo(L, { url: a.url, nome: a.fileName || "comprovativo", tipo: CPM.TIPO_PAG, tam: a.size || null, por: user?.name || null, em: new Date().toISOString(), pedidoId });
+  }
+  await prisma.bankMovement.update({ where: { id: movementId }, data: { attachments: L } });
+}
 
 const purchaseRouter = express.Router();
 purchaseRouter.use(authRequired);
@@ -646,8 +660,10 @@ purchaseRouter.post(
         const order = orderById.get(a.orderId);
         let requisitionId = order.requisition?.id;
         if (!requisitionId) requisitionId = (await prisma.purchaseRequisition.create({ data: { purchaseOrderId: order.id } })).id;
-        for (const f of comps) await savePurchaseDoc(order.id, requisitionId, f, "comprovativo", req.user);
+        const guardados = [];
+        for (const f of comps) guardados.push(await savePurchaseDoc(order.id, requisitionId, f, "comprovativo", req.user));
         for (const f of fats) await savePurchaseDoc(order.id, requisitionId, f, "fatura", req.user);
+        await juntarAoMovimento(mov.id, guardados, req.user, order.id);
       }
     }
     await logAction(req, { action: "PURCHASE_BANK_RECONCILE", purchaseOrderId: primaryOrderId, details: { movementId: mov.id, allocations, partial } });
@@ -778,8 +794,10 @@ purchaseRouter.post(
     if (comps.length || fats.length) {
       let requisitionId = order.requisition?.id;
       if (!requisitionId) requisitionId = (await prisma.purchaseRequisition.create({ data: { purchaseOrderId: order.id } })).id;
-      for (const f of comps) await savePurchaseDoc(order.id, requisitionId, f, "comprovativo", req.user);
+      const guardados = [];
+      for (const f of comps) guardados.push(await savePurchaseDoc(order.id, requisitionId, f, "comprovativo", req.user));
       for (const f of fats) await savePurchaseDoc(order.id, requisitionId, f, "fatura", req.user);
+      await juntarAoMovimento(mov.id, guardados, req.user, order.id);
     }
     await logAction(req, { action: "PURCHASE_BANK_LINK", purchaseOrderId: order.id, details: { movementId: mov.id, registar, valor } });
     const updated = await prisma.purchaseOrder.findUnique({ where: { id: order.id }, include: PURCHASE_ORDER_INCLUDE });
