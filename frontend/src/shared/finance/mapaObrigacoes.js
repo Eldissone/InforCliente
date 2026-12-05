@@ -15,6 +15,9 @@
 import { apiRequest } from "../../services/api.js";
 import { esc, fmt, codigoNoCabecalho, seg, vazio, erro } from "./f2Ui.js";
 import { addDays, weekOf } from "./calendarioCore.js";
+/** Ícone da fonte Material Symbols (em vez de símbolos de texto). */
+const ic = (n, t = "") => `<span class="material-symbols-outlined fx-ic" aria-hidden="true"${t ? ` title="${t}"` : ""}>${n}</span>`;
+
 
 const root = () => document.getElementById("financeRoot");
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -122,7 +125,7 @@ function desenhar() {
         const ab = S.abertos.has(key);
         const ccLink =
           S.lado === "P" && z.fornKey && z.k !== "—" && z.k !== "Sem beneficiário"
-            ? ` <a class="t3-lnk" style="font-size:11px;margin-left:6px" href="/compras/conta-corrente-fornecedores?fornecedor=${encodeURIComponent(z.fornKey)}&from=mapa-obrigacoes" data-stop title="Abrir Conta Corrente deste fornecedor">Conta Corrente ↗</a>`
+            ? ` <a class="t3-lnk" style="font-size:11px;margin-left:6px" href="/compras/conta-corrente-fornecedores?fornecedor=${encodeURIComponent(z.fornKey)}&from=mapa-obrigacoes" data-stop title="Abrir Conta Corrente deste fornecedor">Conta Corrente ${ic("open_in_new")}</a>`
             : "";
         return `<tr class="p4-n${nv}${tem ? " fx2-k-row" : ""}"${tem ? ` data-p4ab="${esc(key)}"` : ""}>
           <td style="padding-left:${6 + (nv - 1) * 16}px">${tem ? (ab ? "▾ " : "▸ ") : ""}${esc(z.k)}${ccLink}</td>

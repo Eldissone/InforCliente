@@ -12,6 +12,9 @@ const root = () => document.getElementById("financeRoot");
 const S = { d: null, erro: null, vista: "E1", moeda: "", estE1: "", tabE2: "ent", tipoEnt: "", qE2: "", obras: [], aberto: new Set() };
 const TIPO_ENT = { grupo: "Empresa do Grupo", socio: "Sócio", outra: "Outra Entidade" };
 const normE = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Ícone da fonte Material Symbols (em vez de símbolos de texto). */
+const ic = (n, t = "") => `<span class="material-symbols-outlined fx-ic" aria-hidden="true"${t ? ` title="${t}"` : ""}>${n}</span>`;
+
 const podeEditar = () => can("financeiro", "edit");
 const ESTADO = { ATIVA: ["ativa", "blue"], LIQUIDADO: ["liquidado", "good"], LIBERTADA: ["libertada", "slate"] };
 
@@ -89,10 +92,10 @@ function vistaE2() {
           <tfoot><tr class="f0-tot"><td>Total (${LE.length})</td><td></td><td class="r">${fmt(somaE("deveAMbt"))}</td><td class="r">${fmt(somaE("deve"))}</td><td class="r">${fmt(somaE("liquida"))}</td><td class="fx2-mut">${somaE("liquida") >= 0 ? "devem à MBT" : "a MBT deve"}</td></tr></tfoot></table></div>`
         : vazio(P.linhas.length ? "Nada com estes filtros." : "Sem saldos com outras empresas ou entidades.")
     }
-    <p class="fcal-nota">↗ concedido: a MBT emprestou · ↙ obtido: a MBT recebeu emprestado. O tipo de entidade vem da ficha de terceiro (Empresa do grupo / Sócio). Empréstimos aos sócios com ata ficam em E4 Sócios.</p>`;
+    <p class="fcal-nota">${ic("north_east")} concedido: a MBT emprestou · ${ic("south_west")} obtido: a MBT recebeu emprestado. O tipo de entidade vem da ficha de terceiro (Empresa do grupo / Sócio). Empréstimos aos sócios com ata ficam em E4 Sócios.</p>`;
 
   const secObt = `
-    <h3 class="f0-h3">↙ Empréstimos Obtidos</h3>
+    <h3 class="f0-h3">${ic("south_west")} Empréstimos Obtidos</h3>
     ${
       ob.length
         ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Tipo</th><th>Empresa</th><th>Contrato</th><th class="r">Montante</th><th class="r">Em dívida</th><th>Próxima</th><th>Estado</th><th></th></tr></thead><tbody>${ob
@@ -107,7 +110,7 @@ function vistaE2() {
     }`;
 
   const secConc = `
-    <h3 class="f0-h3">↗ Empréstimos Concedidos</h3>
+    <h3 class="f0-h3">${ic("north_east")} Empréstimos Concedidos</h3>
     ${
       conc.length
         ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Pedido</th><th>A quem</th><th class="r">Valor</th><th class="r">Pago</th><th class="r">Devolvido</th><th class="r">Em dívida à MBT</th><th>Devolução até</th><th></th></tr></thead><tbody>${conc
@@ -136,8 +139,8 @@ function vistaE2() {
     ${seg("e2t", "tabE2", S.tabE2, [
       ["ent", "Por Entidade"],
       ["todos", "Todos os Empréstimos"],
-      ["conc", `↗ Concedidos (${conc.length})`],
-      ["obt", `↙ Obtidos (${ob.length})`],
+      ["conc", `Concedidos (${conc.length})`],
+      ["obt", `Obtidos (${ob.length})`],
     ])}
   </div>
   ${S.tabE2 === "ent" ? secEnt + secObt + secConc : S.tabE2 === "conc" ? secConc : S.tabE2 === "obt" ? secObt : secObt + secConc}`;

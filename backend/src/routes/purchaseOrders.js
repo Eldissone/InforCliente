@@ -1166,6 +1166,52 @@ purchaseRouter.post(
   })
 );
 
+/**
+ * P6 Registo de Despesas: editar um pedido recria as linhas. As que estavam ligadas a uma
+ * despesa sem comprovante passam para a linha nova com o mesmo produto (o custo real vai
+ * junto); se o produto saiu do pedido, a linha da despesa fica «por ligar».
+ */
+async function religarDespesas(tx, order, ligadas, req) {
+  const novas = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: order.id }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
+  const nome = (s) => String(s || "").trim().toUpperCase();
+  const usadas = new Set();
+  const troca = new Map();
+  for (const v of ligadas) {
+    const n = novas.find((x) => !usadas.has(x.id) && nome(x.name) === nome(v.name));
+    if (!n) {
+      troca.set(v.id, null);
+      continue;
+    }
+    usadas.add(n.id);
+    troca.set(v.id, n.id);
+    await tx.purchaseOrderItem.update({
+      where: { id: n.id },
+      data: {
+        dscExpenseId: v.dscExpenseId,
+        dscExpenseNumber: v.dscExpenseNumber,
+        dscRealAmount: v.dscRealAmount,
+        dscRealQty: v.dscRealQty,
+        dscRealUnitPrice: v.dscRealUnitPrice,
+        docException: n.docException || v.docException || "DSC",
+      },
+    });
+  }
+  if (!tx.expenseNoReceipt) return;
+  for (const id of new Set(ligadas.map((v) => v.dscExpenseId))) {
+    const d = await tx.expenseNoReceipt.findUnique({ where: { id } });
+    if (!d) continue;
+    let soltas = 0;
+    const lines = (Array.isArray(d.lines) ? d.lines : []).map((l) => {
+      if (!troca.has(l.purchaseOrderItemId)) return l;
+      const novo = troca.get(l.purchaseOrderItemId);
+      if (!novo) soltas++;
+      return novo ? { ...l, purchaseOrderItemId: novo } : { ...l, purchaseOrderItemId: null, purchaseOrderId: null, purchaseOrderNumber: null, link: l.link === "novo" ? "novo" : "pedido" };
+    });
+    const history = [...(Array.isArray(d.history) ? d.history : []), { d: new Date().toISOString(), por: req.user?.name || "", t: `Pedido ${order.number} editado${soltas ? ` — ${soltas} linha(s) deixaram de estar no pedido e ficam por ligar` : ""}` }];
+    await tx.expenseNoReceipt.update({ where: { id }, data: { lines, history } });
+  }
+}
+
 // ─── PATCH /purchase-orders/:id — Actualizar pedido (rascunho/pendente/rejeitado)
 purchaseRouter.patch(
   "/:id",
@@ -1227,6 +1273,8 @@ purchaseRouter.patch(
 
     const updated = await prisma.$transaction(async (tx) => {
       if (itemsWithTotals) {
+        // P6: as linhas ligadas a uma despesa sem comprovante não perdem a ligação ao editar.
+        const ligadas = (order.items || []).filter((i) => i.dscExpenseId);
         await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: order.id } });
         await tx.purchaseOrderItem.createMany({
           data: itemsWithTotals.map((item) => ({
@@ -1234,6 +1282,7 @@ purchaseRouter.patch(
             purchaseOrderId: order.id,
           })),
         });
+        if (ligadas.length) await religarDespesas(tx, order, ligadas, req);
       }
 
       return tx.purchaseOrder.update({

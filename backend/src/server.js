@@ -162,6 +162,8 @@ app.use("/budgets", budgetRoutes);
 app.use("/proposals", proposalRoutes);
 app.use("/requisitions", requisitionRoutes);
 // Área Financeira (faturação, custos, tesouraria, overview)
+// P6 Registo de Despesas sem Comprovante (antes de /finance para não cair nas rotas dele)
+app.use("/finance/despesas-sc", require("./routes/despesasSemComprovante").despesasScRoutes);
 app.use("/finance", financeRoutes);
 // Área Compras e Stock (base de preços, compromissos, conta corrente de fornecedores, stock)
 app.use("/compras-stock", comprasStockRoutes);

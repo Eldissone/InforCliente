@@ -1075,7 +1075,11 @@ function openOrderDetailModal(orderId) {
                   .map(
                     (it) => `<tr>
                       <td class="fx2-mut">${esc(it.code || "")}</td>
-                      <td>${esc(it.name)}${it.docException ? ` <span class="fcp-docpill">${esc(it.docException)}</span>` : ""}</td>
+                      <td>${esc(it.name)}${it.docException ? ` <span class="fcp-docpill">${esc(it.docException)}</span>` : ""}${
+                        it.dscRealAmount != null
+                          ? `<div class="fx2-mut t3-small" title="O pedido mantém o valor previsto; o custo real vem da despesa sem comprovante">custo real ${fmtN(it.dscRealAmount)} · <a class="t3-lnk" href="/Financeiro/despesas-sem-comprovativo">${esc(it.dscExpenseNumber || "despesa")}</a></div>`
+                          : ""
+                      }</td>
                       <td>${esc(it.unit || "UN")}</td>
                       <td class="fx2-mut">${esc(it.notes || "")}</td>
                       <td class="r">${it.quantity}</td>

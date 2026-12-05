@@ -10,6 +10,7 @@
  * existem ainda.
  */
 
+import { R, htmlRegisto, carregarRegisto, abrirDespesa, podeRegistar } from "./despesasRegisto.js";
 import { apiRequest, apiUpload, getAssetUrl } from "../../services/api.js";
 import "../fileViewer.js";
 import { toast } from "../ui.js";
@@ -18,7 +19,28 @@ import { esc, fmt, fmtData, codigoNoCabecalho, seg, kpis, vazio, erro } from "./
 import { MESES } from "./calendarioCore.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { d: null, mes: "", dec: "", q: "", erro: null };
+const S = { d: null, mes: "", dec: "", q: "", erro: null, tab: "reg" };
+/** Ícone da fonte Material Symbols (em vez de emojis). */
+const ic = (n) => `<span class="material-symbols-outlined fx-ic" aria-hidden="true">${n}</span>`;
+
+
+// P6 (protótipo v689): dois separadores — o Registo de Despesas e as linhas dos pedidos.
+function corpoDsc() {
+  const el = root();
+  if (!el.querySelector("[data-dscbody]")) el.innerHTML = '<div data-dsctabs></div><div data-dscbody></div>';
+  el.querySelector("[data-dsctabs]").innerHTML = `<div class="finance-seg" style="margin-bottom:10px">
+    <button type="button" class="${S.tab === "reg" ? "active" : ""}" data-dsctab="reg">${ic("edit_note")} Registo de Despesas</button>
+    <button type="button" class="${S.tab === "lin" ? "active" : ""}" data-dsctab="lin">${ic("description")} Linhas dos Pedidos de Pagamento</button></div>`;
+  return el.querySelector("[data-dscbody]");
+}
+
+function desenhar() {
+  if (S.tab === "reg") {
+    corpoDsc().innerHTML = htmlRegisto();
+    return;
+  }
+  desenharLinhas();
+}
 
 const DECISOES = [
   ["", "Por decidir"],
@@ -33,8 +55,8 @@ const norm = (v) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-function desenhar() {
-  const el = root();
+function desenharLinhas() {
+  const el = corpoDsc();
   if (S.erro) return (el.innerHTML = erro(S.erro));
   if (!S.d) return (el.innerHTML = vazio("A carregar…"));
   const { linhas, totais, encargo } = S.d;
@@ -72,7 +94,7 @@ function desenhar() {
     ${
       L.length
         ? `<div class="fx2-tw"><table class="fx2-t">
-      <thead><tr><th>Data</th><th>Pedido</th><th>Fornecedor</th><th>Produto / Serviço</th><th>Obra / CC</th><th class="r">Valor</th><th>Marcado</th><th>Decisão</th><th>Documento</th><th>Estado do pedido</th></tr></thead>
+      <thead><tr><th>Data</th><th>Pedido</th><th>Fornecedor</th><th>Produto / Serviço</th><th>Obra / CC</th><th class="r">Valor</th><th class="r">Custo real</th><th>Marcado</th><th>Decisão</th><th>Documento</th><th>Estado do pedido</th></tr></thead>
       <tbody>${L.map(
         (l) => `<tr>
           <td>${fmtData(l.data)}</td>
@@ -81,6 +103,7 @@ function desenhar() {
           <td>${esc(l.produto)}</td>
           <td class="fx2-mut">${esc(l.obra)}</td>
           <td class="r">${fmt(l.valor)}${l.encargo ? `<div class="fcal-out fx2-mut">+ ${fmt(l.encargo)}</div>` : ""}</td>
+          <td class="r">${l.custoReal != null ? `${fmt(l.custoReal)}<div class="fx2-mut" title="Despesa sem comprovante">${esc(l.despesa || "")}</div>` : '<span class="fx2-mut">—</span>'}</td>
           <td>${l.marcado === "DSC" ? '<span class="fcal-pill fcal-pill--bad">DSC</span>' : '<span class="fcal-pill fcal-pill--blue">AF</span>'}</td>
           <td>${
             edita
@@ -109,9 +132,31 @@ function desenhar() {
 }
 
 export async function render() {
-  codigoNoCabecalho("P3");
+  codigoNoCabecalho("P6");
+  const acts = document.getElementById("financePageActions");
+  if (acts && podeRegistar()) {
+    acts.innerHTML = '<button type="button" class="finance-btn finance-btn--primary" data-dscnova><span class="material-symbols-outlined fx-ic" aria-hidden="true">add</span> Nova Despesa sem Comprovante</button>';
+    acts.querySelector("[data-dscnova]").onclick = () => abrirDespesa(null, { onSaved: recarregarRegisto });
+  }
+  if (new URLSearchParams(location.search).get("ver") === "linhas") S.tab = "lin";
   const el = root();
   el.addEventListener("click", (e) => {
+    const tb = e.target.closest("[data-dsctab]");
+    if (tb) {
+      S.tab = tb.dataset.dsctab;
+      return desenhar();
+    }
+    const rf = e.target.closest("[data-dsrf]");
+    if (rf) {
+      R.f = rf.dataset.dsrf;
+      return desenhar();
+    }
+    const op = e.target.closest("[data-dsropen]");
+    if (op) {
+      const d = (R.L || []).find((x) => x.id === op.dataset.dsropen);
+      if (d) abrirDespesa(d, { onSaved: recarregarRegisto });
+      return;
+    }
     const b = e.target.closest("[data-dsc]");
     if (!b) return;
     const [k, v] = b.dataset.dsc.split("|");
@@ -148,6 +193,15 @@ export async function render() {
     desenhar();
   });
   el.addEventListener("input", (e) => {
+    if (e.target.dataset.dsrq !== undefined) {
+      R.q = e.target.value;
+      const pos = e.target.selectionStart;
+      desenhar();
+      const n = root().querySelector("[data-dsrq]");
+      n?.focus();
+      n?.setSelectionRange(pos, pos);
+      return;
+    }
     if (e.target.dataset.dscq === undefined) return;
     S.q = e.target.value;
     const pos = e.target.selectionStart;
@@ -159,7 +213,13 @@ export async function render() {
     }
   });
   desenhar();
-  await carregar();
+  await Promise.all([carregar(), carregarRegisto()]);
+  desenhar();
+}
+
+async function recarregarRegisto() {
+  await Promise.all([carregarRegisto(), carregar()]);
+  desenhar();
 }
 
 async function carregar() {

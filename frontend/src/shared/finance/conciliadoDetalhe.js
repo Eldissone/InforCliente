@@ -2,10 +2,10 @@
  * T2 Conciliação › ver um movimento já conciliado (protótipo v728, `FXDRAW.concver`).
  *
  * Mostra o movimento e o(s) pedido(s) a que está ligado, com:
- *  - «✎ Editar o Pedido N.º» (o formulário do pedido; ao gravar volta à conciliação);
+ *  - «Editar o Pedido N.º» (o formulário do pedido; ao gravar volta à conciliação);
  *  - «+ Anexar Fatura» por pedido;
  *  - a tabela «Faturas associadas» (Fatura · Data · Documento) e, em cada linha,
- *    «⟳ Substituir» (o ficheiro) e «× Retirar» (do pedido). Fica no histórico do
+ *    «Substituir» (o ficheiro) e «Retirar» (do pedido). Fica no histórico do
  *    pedido; o valor do pedido não muda.
  *
  * Usa as rotas que já existem: `GET /purchase-orders/:id`,
@@ -20,6 +20,9 @@ import { can } from "../permissions.js";
 const fmt = (n) => (Number(n) || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtD = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const eFatura = (a) => /fatura/i.test(a?.fileName || "");
+/** Ícone da fonte Material Symbols (em vez de emojis). */
+const ic = (n) => `<span class="material-symbols-outlined fx-ic" aria-hidden="true">${n}</span>`;
+
 
 /** Ids dos pedidos ligados ao movimento (um, ou vários numa repartição). */
 function pedidosDe(m) {
@@ -73,8 +76,8 @@ export function abrirConciliado(m, { returnTo = "/Financeiro/conciliacao", onCha
             <td>${x.att.url ? `<a class="t3-lnk" href="${esc(x.att.url)}" target="_blank" rel="noopener">${esc(x.att.fileName || "documento")}</a>` : '<span class="t2-pill t2-warnp">sem ficheiro</span>'}</td>
             <td style="white-space:nowrap;text-align:right">${
               podeAnexar
-                ? `<button type="button" class="finance-btn finance-btn--sm" data-cvsub="${esc(x.o.id)}|${esc(x.att.id)}">⟳ Substituir</button>
-                   <button type="button" class="finance-btn finance-btn--sm" style="color:#b91c1c" data-cvdel="${esc(x.o.id)}|${esc(x.att.id)}" title="Retirar esta fatura do pedido">× Retirar</button>`
+                ? `<button type="button" class="finance-btn finance-btn--sm" data-cvsub="${esc(x.o.id)}|${esc(x.att.id)}">${ic("sync")} Substituir</button>
+                   <button type="button" class="finance-btn finance-btn--sm" style="color:#b91c1c" data-cvdel="${esc(x.o.id)}|${esc(x.att.id)}" title="Retirar esta fatura do pedido">${ic("close")} Retirar</button>`
                 : ""
             }</td></tr>`
           )
@@ -83,8 +86,8 @@ export function abrirConciliado(m, { returnTo = "/Financeiro/conciliacao", onCha
     const botoes = pedidos
       .map(
         (o) =>
-          `<a class="finance-btn finance-btn--sm finance-btn--primary" href="/Financeiro/novoPedido?id=${encodeURIComponent(o.id)}&returnTo=${encodeURIComponent(returnTo)}">✎ Editar o Pedido ${esc(o.number || "")}</a>` +
-          (podeAnexar ? ` <button type="button" class="finance-btn finance-btn--sm" data-cvadd="${esc(o.id)}">+ Anexar Fatura${varios ? ` (${esc(o.number || "")})` : ""}</button>` : "")
+          `<a class="finance-btn finance-btn--sm finance-btn--primary" href="/Financeiro/novoPedido?id=${encodeURIComponent(o.id)}&returnTo=${encodeURIComponent(returnTo)}">${ic("edit")} Editar o Pedido ${esc(o.number || "")}</a>` +
+          (podeAnexar ? ` <button type="button" class="finance-btn finance-btn--sm" data-cvadd="${esc(o.id)}">${ic("attach_file")} Anexar Fatura${varios ? ` (${esc(o.number || "")})` : ""}</button>` : "")
       )
       .join(" ");
     corpo.innerHTML = `
@@ -101,7 +104,7 @@ export function abrirConciliado(m, { returnTo = "/Financeiro/conciliacao", onCha
       </div>
       <h3 class="f0-h3" style="margin-top:12px">Faturas associadas</h3>
       ${tabela}
-      <p class="fcal-nota">Retirar ou substituir uma fatura fica no histórico do pedido; o valor do pedido não muda. Para o n.º e o valor da fatura use «✎ Editar o Pedido».</p>`;
+      <p class="fcal-nota">Retirar ou substituir uma fatura fica no histórico do pedido; o valor do pedido não muda. Para o n.º e o valor da fatura use «Editar o Pedido».</p>`;
   };
 
   const anexar = async (orderId, { substituir = null } = {}) => {

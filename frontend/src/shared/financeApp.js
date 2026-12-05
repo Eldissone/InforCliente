@@ -258,8 +258,9 @@ const PAGES = {
   "despesas-sem-comprovativo": {
     kicker: "Financeiro · Contas a Pagar",
     title: "Despesas sem Comprovante",
-    subtitle: "Linhas de pedidos sem documento fiscal ou em autofaturação, com o custo da decisão.",
+    subtitle: "Despesas feitas sem documento fiscal: cada produto ligado à linha do pedido de pagamento, com o custo real ao lado do previsto.",
     module: "despesasSemComprovativo.js",
+    guards: [["financeiro", "view"], ["pedidosExtras", "create"]],
     placeholder: [],
   },
   "obras-resumo": {

@@ -2988,3 +2988,47 @@ button.fx2-k:hover {
 /* v728 — o ✓ de um movimento conciliado abre o detalhe (pedido e faturas associadas) */
 .t2-ver{cursor:pointer;border:0;font:inherit}
 .t2-ver:hover{filter:brightness(.95);text-decoration:underline}
+
+/* P6 Registo de Despesas sem Comprovante (protótipo v689) — formulário */
+.dsr-sec{margin:0 0 12px}
+.dsr-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dsr-g label,.dsr-l2 label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#475569}
+.dsr-w2{grid-column:span 3}
+.dsr-l{border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:8px;background:#fff}
+.dsr-l1{display:grid;grid-template-columns:28px minmax(0,1fr) 80px 120px 120px 32px;gap:8px;align-items:center}
+.dsr-h{font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;padding:0 8px}
+.dsr-n{width:24px;height:24px;border-radius:50%;background:#eef2ff;color:#3730a3;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.dsr-p{display:flex;flex-direction:column;gap:2px}
+.dsr-l2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin-top:6px}
+.dsr-box{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;background:#f8fafc;cursor:pointer;font-size:13px}
+.dsr-box.vazio{border-style:dashed;border-color:#f59e0b}
+.dsr-box.on{border-color:#0d3fd1}
+.dsr-pan{border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;padding:6px;background:#fff}
+.dsr-pklist{max-height:260px;overflow:auto;margin-top:6px}
+.dsr-pk{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:none;padding:6px;cursor:pointer;font-size:13px}
+.dsr-pk:hover,.dsr-pk.on{background:#eef2ff}
+.dsr-pkv{margin-left:auto;color:#0f172a;font-weight:600}
+.dsr-aviso{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.dsr-err{color:#b91c1c;font-size:13px;min-height:1em}
+.dsr-foot{display:flex;gap:8px;justify-content:flex-start;align-items:center;position:sticky;bottom:0;background:#fff;padding:10px 0 4px;margin-top:6px;border-top:1px solid #e2e8f0;z-index:3}
+.fx2-chip b{margin-left:4px}
+
+/* Ícones da fonte (Material Symbols) dentro de botões, separadores e avisos */
+.fx-ic{font-size:16px;line-height:1;vertical-align:-3px;margin-right:2px}
+
+/* Janela lateral (protótipo fxOpen): à direita, altura toda, por cima do cabeçalho */
+.jl-ov{position:fixed;inset:0;z-index:9990;background:rgba(15,23,42,.45);display:flex;justify-content:flex-end;opacity:0;transition:opacity .18s}
+.jl-ov.on{opacity:1}
+.jl-pan{height:100%;max-width:100%;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.25);display:flex;flex-direction:column;transform:translateX(24px);transition:transform .18s}
+.jl-ov.on .jl-pan{transform:none}
+.jl-head{display:flex;align-items:flex-start;gap:16px;padding:18px 24px 12px;border-bottom:1px solid #e2e8f0}
+.jl-head>div{flex:1;min-width:0}
+.jl-kick{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#15803d}
+.jl-tit{font-size:28px;font-weight:800;color:#0f172a;margin:2px 0 4px;line-height:1.15}
+.jl-sub{font-size:13px;color:#475569;margin:0}
+.jl-x{flex:none}
+.jl-body{flex:1;overflow:auto;padding:16px 24px 12px;background:#f8fafc}
+.jl-body .dsr-sec{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px}
+.jl-body .dsr-foot{background:#f8fafc}
+body.jl-aberta{overflow:hidden}
+@media(max-width:900px){.jl-pan{width:100%!important}.dsr-g{grid-template-columns:1fr}.dsr-w2{grid-column:auto}.dsr-l1{grid-template-columns:24px minmax(0,1fr) 60px 90px}.dsr-l2{grid-template-columns:1fr}}

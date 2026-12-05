@@ -63,6 +63,10 @@ function dscLines(orders) {
         documento: it.dscDocPath || null,
         documentoNome: it.dscDocName || null,
         valor: t.total,
+        // P6 Registo de Despesas: o custo real gasto, ao lado do previsto (o pedido não muda).
+        despesa: it.dscExpenseNumber || null,
+        despesaId: it.dscExpenseId || null,
+        custoReal: it.dscRealAmount != null ? round2(it.dscRealAmount) : null,
         // Encargo de 25% enquanto a linha for (ou puder ficar) sem comprovativo.
         encargo: efetiva(it) === "DSC" ? round2(t.total * DSC_ENCARGO) : 0,
       });

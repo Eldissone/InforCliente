@@ -42,6 +42,9 @@ import {
 import { abrirRegras, abrirTipos, aplicarRegras } from "./extratoRegras.js";
 import { abrirConciliarSaida } from "./conciliarSaida.js";
 import { abrirConciliado } from "./conciliadoDetalhe.js";
+/** Ícone da fonte Material Symbols (em vez de símbolos de texto). */
+const ic = (n, t = "") => `<span class="material-symbols-outlined fx-ic" aria-hidden="true"${t ? ` title="${t}"` : ""}>${n}</span>`;
+
 
 const root = () => document.getElementById("financeRoot");
 const S = {
@@ -159,12 +162,12 @@ function outraConta(m) {
 function concCell(m, ed) {
   const ok = conciliado(m);
   const t = m.movementType;
-  const editar = ed ? ` <button type="button" class="t2-mini" data-t2cl="${esc(m.id)}" title="Ver ou alterar a classificação (obra, documento, fornecedor)">✎</button>` : "";
+  const editar = ed ? ` <button type="button" class="t2-mini" data-t2cl="${esc(m.id)}" title="Ver ou alterar a classificação (obra, documento, fornecedor)">${ic("edit")}</button>` : "";
   if (t === TRF) {
     const o = outraConta(m);
     if (o?.conta) {
       const tit = o.auto ? `Casada sozinha com o movimento oposto em ${contaCod(o.conta)} (${fmtData(o.par.movementDate)} · ${fmt(o.par.amount)})` : "Conta indicada à mão";
-      return `<div class="t2-conc"><span class="t2-pill t2-ok" title="${esc(tit)}">✓ ↔ ${esc(contaCod(o.conta))}</span>${o.auto ? '<span class="t2-auto">auto</span>' : ""}</div>`;
+      return `<div class="t2-conc"><span class="t2-pill t2-ok" title="${esc(tit)}">${ic("check")}${ic("swap_horiz")} ${esc(contaCod(o.conta))}</span>${o.auto ? '<span class="t2-auto">auto</span>' : ""}</div>`;
     }
     return `<span class="t2-pill t2-warnp">Por conciliar · indique a conta de ${isIncoming(m) ? "origem" : "destino"}</span>`;
   }
@@ -174,33 +177,33 @@ function concCell(m, ed) {
       return `<div class="t2-conc" style="flex-wrap:wrap;gap:4px">
         <span class="t2-pill t2-warnp" title="${esc(resumo)}">Parcial · falta ${fmt(m.reparticao.falta)}</span>
         <span class="t3-small fx2-mut">${esc((m.reparticao.pedidos || []).map((p) => p.number).join(" · "))}</span>
-        ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2as="${esc(m.id)}" title="Conciliar o valor restante deste movimento">＋ Conciliar o Resto</button>` : ""}
-        ${ed ? `<button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (os pagamentos registados nos pedidos ficam)">↺</button>` : ""}
+        ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2as="${esc(m.id)}" title="Conciliar o valor restante deste movimento">${ic("add")} Conciliar o Resto</button>` : ""}
+        ${ed ? `<button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (os pagamentos registados nos pedidos ficam)">${ic("undo")}</button>` : ""}
       </div>`;
     }
     if (m.reparticao && (m.reparticao.pedidos || []).length > 1) {
       const resumo = m.reparticao.pedidos.map((p) => `${p.number} (${fmt(p.amount)})`).join(" · ");
       return `<div class="t2-conc">
-        <button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc(resumo)} — ver a conciliação e as faturas">✓ ${esc(m.reparticao.pedidos.map((p) => p.number).join(" + "))}</button>
-        ${ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação">↺</button>` : ""}
+        <button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc(resumo)} — ver a conciliação e as faturas">${ic("check")} ${esc(m.reparticao.pedidos.map((p) => p.number).join(" + "))}</button>
+        ${ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação">${ic("undo")}</button>` : ""}
       </div>`;
     }
     const p = m.pedido || {};
-    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">✓ ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
-      ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (o pagamento registado no pedido fica)">↺</button>` : ""
+    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
+      ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (o pagamento registado no pedido fica)">${ic("undo")}</button>` : ""
     }</div>`;
   }
   if (ok) {
     let lbl;
     if (isIncoming(m)) lbl = t === "RECEBIMENTO_CLIENTE" ? receiptStateHtml(m) : `<span class="t2-pill">auto · ${esc(MOVEMENT_TYPE[t]?.label || t)}</span>`;
     else if (m.isMerchandise) lbl = '<span class="t2-pill">mercadoria · stock</span>';
-    else if (t === "OPERACAO_ANULADA") lbl = '<span class="t2-pill t2-ok">✓ operação anulada</span>';
+    else if (t === "OPERACAO_ANULADA") lbl = `<span class="t2-pill t2-ok">${ic("check")} operação anulada</span>`;
     else lbl = costStatusHtml(m);
     return `<div class="t2-conc">${lbl}${editar}</div>`;
   }
   if (!ed) return '<span class="t2-pill t2-warnp">Por conciliar</span>';
   const custo = !isIncoming(m) && needsCostAssignment(m) && !m.costAssigned && !m.isMerchandise;
-  return `<div class="t2-conc"><button type="button" class="t2-concbtn" data-${custo ? "t2as" : "t2cl"}="${esc(m.id)}" title="${custo ? "Conciliar: associar o custo desta saída" : "Conciliar: classificar este movimento"}">⇄</button>
+  return `<div class="t2-conc"><button type="button" class="t2-concbtn" data-${custo ? "t2as" : "t2cl"}="${esc(m.id)}" title="${custo ? "Conciliar: associar o custo desta saída" : "Conciliar: classificar este movimento"}">${ic("sync_alt")}</button>
     ${isIncoming(m) && t === "RECEBIMENTO_CLIENTE" ? receiptStateHtml(m) : ""}</div>`;
 }
 
@@ -217,7 +220,7 @@ function ccCell(m, ed) {
     const sel = ed
       ? `<select class="finance-input t2-in t2-trf" data-mvtrf="${esc(m.id)}"><option value="">${o?.auto ? `${esc(contaCod(o.conta))} (auto)` : "— conta —"}</option>${opts}</select>`
       : esc(o?.conta ? contaCod(o.conta) : "—");
-    return `<span class="t2-trfcell"><span class="fx2-mut">${ent ? "De ←" : "Para →"}</span>${sel}</span>`;
+    return `<span class="t2-trfcell"><span class="fx2-mut">${ent ? `De ${ic("west")}` : `Para ${ic("east")}`}</span>${sel}</span>`;
   }
   const obra = m.project ? m.project.referencia || m.project.name : "";
   const extra = [m.supplier?.name, m.docNumber].filter(Boolean).join(" · ");
@@ -277,7 +280,7 @@ function desenhar() {
 
   el.innerHTML = `
     <div class="t3-bar">
-      <a class="finance-btn" href="/Financeiro/tesouraria/extratos">⬆ Importar Extrato</a>
+      <a class="finance-btn" href="/Financeiro/tesouraria/extratos">${ic("upload")} Importar Extrato</a>
       <span class="fx2-mut t3-small">a importação faz-se em Extratos Bancários</span>
       <span class="t3-sp"></span>
       <button type="button" class="finance-btn finance-btn--sm" data-t2a="regras">Regras de Classificação</button>
@@ -286,8 +289,8 @@ function desenhar() {
     <div class="t3-bar"><label class="t3-small t2-lbl"><b>Conta / cartão:</b>
       <select class="finance-input t2-conta" data-t2f="conta">${C.map((c) => {
         const n = pend(c.id);
-        return `<option value="${esc(c.id)}"${S.conta === c.id ? " selected" : ""}>${esc(contaCod(c))}${n ? ` · ${n} por conciliar` : " · ✓"}</option>`;
-      }).join("")}<option value=""${all ? " selected" : ""}>Todas as contas${pend("") ? ` · ${pend("")} por conciliar` : " · ✓"}</option></select></label></div>
+        return `<option value="${esc(c.id)}"${S.conta === c.id ? " selected" : ""}>${esc(contaCod(c))}${n ? ` · ${n} por conciliar` : " · tudo conciliado"}</option>`;
+      }).join("")}<option value=""${all ? " selected" : ""}>Todas as contas${pend("") ? ` · ${pend("")} por conciliar` : " · tudo conciliado"}</option></select></label></div>
     <div class="t3-bar t2-filtros">
       <span class="t2-mm"><button type="button" class="finance-input t2-mm-btn" data-t2mm="abrir" title="Escolha um ou vários meses">${esc(mesesSel.length ? mesesSel.map((k) => mesLbl(k)).join(" + ") : "Todos os meses")} ▾</button>${
         S.mmAberto
@@ -302,7 +305,7 @@ function desenhar() {
         .join("")}</select>
       <input type="search" class="finance-input t2-q" data-t2q placeholder="Pesquisar…" value="${esc(S.q)}">
       <label class="t3-small t2-lbl"><input type="checkbox" data-t2f="so"${S.so ? " checked" : ""}> só por conciliar</label>
-      ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2a="regrasaplicar" title="Classifica os movimentos sem tipo e volta a classificar os que foram classificados por regras (nunca os escolhidos à mão nem os conciliados)">⟳ Aplicar regras${semTipo ? ` (${semTipo} sem tipo)` : ""}</button>` : ""}
+      ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2a="regrasaplicar" title="Classifica os movimentos sem tipo e volta a classificar os que foram classificados por regras (nunca os escolhidos à mão nem os conciliados)">${ic("sync")} Aplicar regras${semTipo ? ` (${semTipo} sem tipo)` : ""}</button>` : ""}
       ${conta ? `<b class="t2-saldo">Saldo ${esc(contaCod(conta))}: ${saldo != null ? fmt(saldo) : "—"} ${esc(conta.currency || "AOA")}</b>` : ""}
     </div>
     ${
@@ -343,7 +346,7 @@ function desenhar() {
         }`
         : `<p class="fx2-mut" style="padding:14px">Sem movimentos${S.mes || S.so || S.q || S.tipo ? " com estes filtros" : ""}. Importe o extrato${all ? "" : " desta conta"} ou lance um movimento abaixo.</p>`
     }</section>
-    <p class="fx2-mut t3-small">⇄ conciliar · ✓ conciliado (✎ ver ou alterar) · Valores a <b class="fcal-out">vermelho</b> = saídas · a preto = entradas · <b>⇄</b> numa saída = associar o custo (obra, categoria, fornecedor); numa entrada = classificar e, se for recebimento de cliente, ligar às faturas · ↔ transferência entre contas da MBT: indique a outra conta em «Centro de Custo», ou fica casada sozinha com o movimento oposto na outra conta · operações anuladas ficam conciliadas sozinhas (o levantamento ATM leva custo, item a item) · os movimentos do extrato não se apagam (só a importação inteira, em Tesouraria › Extratos Bancários).</p>
+    <p class="fx2-mut t3-small">${ic("sync_alt")} conciliar · ${ic("check")} conciliado (${ic("edit")} ver ou alterar) · Valores a <b class="fcal-out">vermelho</b> = saídas · a preto = entradas · ${ic("sync_alt")} numa saída = associar o custo (obra, categoria, fornecedor); numa entrada = classificar e, se for recebimento de cliente, ligar às faturas · ${ic("swap_horiz")} transferência entre contas da MBT: indique a outra conta em «Centro de Custo», ou fica casada sozinha com o movimento oposto na outra conta · operações anuladas ficam conciliadas sozinhas (o levantamento ATM leva custo, item a item) · os movimentos do extrato não se apagam (só a importação inteira, em Tesouraria › Extratos Bancários).</p>
     ${
       conta && ed
         ? `<section class="t3-sec"><h3>Lançamento Manual</h3><div class="t3-acts">

@@ -2020,6 +2020,13 @@ model PurchaseOrderItem {
   /// P3: a fatura que apareceu (ou o documento da autofaturação).
   dscDocPath         String?
   dscDocName         String?
+  /// P6 Registo de Despesas (protótipo v689): a despesa sem comprovante ligada a
+  /// esta linha e o custo real gasto (a linha mantém o valor previsto).
+  dscExpenseId       String?
+  dscExpenseNumber   String?
+  dscRealAmount      Decimal?              @db.Decimal(16, 2)
+  dscRealQty         Decimal?              @db.Decimal(16, 4)
+  dscRealUnitPrice   Decimal?              @db.Decimal(16, 4)
 
   createdAt DateTime @default(now())
 
@@ -3520,4 +3527,34 @@ model FleetInsurance {
   updatedAt    DateTime @updatedAt
 
   @@index([endDate])
+}
+
+/// P6 Registo de Despesas sem Comprovante (protótipo v689 `FX.dsc`): despesa feita
+/// sem documento fiscal; cada produto liga-se à linha do pedido de pagamento a que
+/// corresponde (o pedido mantém o valor previsto e guarda o custo real ao lado) ou
+/// fica «sem pedido» até se criar o pedido a partir da despesa.
+model ExpenseNoReceipt {
+  id             String    @id @default(cuid())
+  /// DSC-AAAA-NNNN
+  number         String    @unique
+  date           DateTime
+  responsible    String
+  projectId      String?
+  notes          String?
+  attachmentUrl  String?
+  attachmentName String?
+  total          Decimal   @db.Decimal(16, 2)
+  currency       String    @default("AOA")
+  /// [{ productId, code, description, unit, qty, unitPrice, obs, link: "pedido"|"novo", purchaseOrderId, purchaseOrderItemId }]
+  lines          Json      @default("[]")
+  /// [{ d, por, t }]
+  history        Json      @default("[]")
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([date])
+  @@index([projectId])
 }
