@@ -29,6 +29,7 @@ const PT = require("../services/purchase/purchaseTotals");
 const { anexoRepetido } = require("../services/purchase/anexos");
 const HC = require("../services/finance/historicoConciliacao");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
+const AD = require("../services/purchase/aprovacaoDispensada");
 
 const purchaseRouter = express.Router();
 purchaseRouter.use(authRequired);
@@ -347,7 +348,8 @@ purchaseRouter.get(
     const orders = await prisma.purchaseOrder.findMany({
       where: {
         deletedAt: null,
-        status: { in: ESTADOS_CONCILIAVEIS },
+        // v749: também os pedidos por aprovar — o banco confirma o pagamento e o pedido fica aprovado
+        status: { in: [...ESTADOS_CONCILIAVEIS, ...AD.POR_APROVAR] },
         ...(todos ? {} : { paymentMode: "FORN", requestType: { in: ["SEDE", "OBRA", "FROTA"] } }),
         ...textFilter,
       },
@@ -409,6 +411,7 @@ purchaseRouter.get(
           requestType: o.requestType,
           paymentMode: o.paymentMode,
           status: o.status,
+          porAprovar: AD.porAprovar(o.status),
           total,
           pago,
           conciliado: ja,
@@ -503,8 +506,8 @@ purchaseRouter.post(
       const o = orderById.get(a.orderId);
       if (!o) return res.status(404).json({ error: "NOT_FOUND", message: "Pedido não encontrado." });
       const doMov = o.typeData && o.typeData.movimentoId === mov.id;
-      if (!ESTADOS_CONCILIAVEIS.includes(o.status) && !doMov) {
-        return res.status(409).json({ error: "PEDIDO_NAO_APROVADO", message: `O pedido ${o.number} ainda não está aprovado.` });
+      if (!ESTADOS_CONCILIAVEIS.includes(o.status) && !doMov && !AD.porAprovar(o.status)) {
+        return res.status(409).json({ error: "PEDIDO_NAO_APROVADO", message: `O pedido ${o.number} não pode ser conciliado (${o.status}).` });
       }
     }
 
@@ -534,6 +537,8 @@ purchaseRouter.post(
         const order = orderById.get(a.orderId);
         const valor = a.amount;
         const total = PT.orderTotals(order).total || valor;
+        // v749: o banco confirma o pagamento — o pedido por aprovar passa a aprovado
+        await AD.dispensarAprovacao(tx, order, { motivo: "banco", detalhe: `movimento de ${new Date(mov.movementDate).toISOString().slice(0, 10)} (${valor})`, user: req.user });
         if (a.linkOnly) {
           // Marca a prestação já paga como ligada ao movimento bancário.
           const plan = order.paymentPlan;
@@ -684,8 +689,8 @@ purchaseRouter.post(
       return res.status(409).json({ error: "MOVEMENT_HAS_COST", message: "Este movimento já tem custo associado: desfaça-o antes de o ligar a um pedido." });
     }
     const doMovimento = order.typeData && order.typeData.movimentoId === mov.id;
-    if (!ESTADOS_CONCILIAVEIS.includes(order.status) && !doMovimento) {
-      return res.status(409).json({ error: "PEDIDO_NAO_APROVADO", message: "O pedido ainda não está aprovado." });
+    if (!ESTADOS_CONCILIAVEIS.includes(order.status) && !doMovimento && !AD.porAprovar(order.status)) {
+      return res.status(409).json({ error: "PEDIDO_NAO_APROVADO", message: "Este pedido não pode ser conciliado no estado em que está." });
     }
     const comps = req.files?.comprovativo || [];
     const fats = req.files?.fatura || [];
@@ -697,6 +702,9 @@ purchaseRouter.post(
 
     await prisma.$transaction(async (tx) => {
       await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+      // v749: o banco confirma o pagamento — o pedido por aprovar passa a aprovado
+      // (o pedido criado a partir do extrato já tinha esta exceção; agora fica escrita)
+      await AD.dispensarAprovacao(tx, order, { motivo: "banco", detalhe: `movimento de ${new Date(mov.movementDate).toISOString().slice(0, 10)} (${valor})`, user: req.user });
       await HC.registar(tx, mov.id, {
         a: mov.purchaseOrderId && mov.purchaseOrderId !== order.id ? "Conciliação alterada" : "Conciliado",
         t: `Pedido ${order.number}${order.supplierName ? ` · ${order.supplierName}` : ""}`,
@@ -1172,7 +1180,9 @@ purchaseRouter.post(
 
     await gravarParcelasAcordadas(order);
     await logAction(req, { action: "CREATE_PURCHASE_ORDER", purchaseOrderId: order.id });
-    if (order.status === "PENDENTE_APROVACAO") notifyOrderForApproval(req, order);
+    // v749: o pedido criado com o comprovativo de pagamento fica pago a seguir (POST /:id/ja-pago):
+    // não se pede a aprovação a ninguém.
+    if (order.status === "PENDENTE_APROVACAO" && !(order.typeData && order.typeData.jaPago)) notifyOrderForApproval(req, order);
     if (order.requiresQuote) {
       const { ensureQuotationNeedsFromPedido } = require("../services/quotationNeedService");
       await ensureQuotationNeedsFromPedido(prisma, {
@@ -1792,6 +1802,55 @@ purchaseRouter.post(
       where: { id: order.id },
       include: PURCHASE_ORDER_INCLUDE,
     });
+    return res.json(mapOrder(updated));
+  })
+);
+
+// ─── POST /purchase-orders/:id/ja-pago — criado com o comprovativo de pagamento (v749) ─
+/**
+ * multipart: cardId* (conta de saída), paidAt* (AAAA-MM-DD), reference, comprovativo[]*.
+ * O pedido acabado de criar com um «Comprovativo de Pagamento» anexado fica registado
+ * como pago, sem passar por aprovação: aprovação dispensada (com quem e porquê) e o
+ * pagamento do total na conta indicada — é o que permite conciliar depois com o banco
+ * sem anexar nada de novo. Só para quem regista pagamentos.
+ */
+purchaseRouter.post(
+  "/:id/ja-pago",
+  requirePurchasePay,
+  fileUpload.fields([{ name: "comprovativo", maxCount: 10 }]),
+  asyncHandler(async (req, res) => {
+    const comps = req.files?.comprovativo || [];
+    const cardId = String(req.body?.cardId || "").trim();
+    const paidAt = String(req.body?.paidAt || "").trim();
+    const reference = String(req.body?.reference || "").trim() || null;
+    if (!comps.length) return res.status(400).json({ error: "FALTA_COMPROVATIVO", message: "Anexe o comprovativo de pagamento." });
+    if (!cardId || !/^\d{4}-\d{2}-\d{2}$/.test(paidAt)) {
+      return res.status(400).json({ error: "FALTA_CONTA_DATA", message: "Indique a conta de saída e a data do pagamento." });
+    }
+    const [order, card] = await Promise.all([
+      prisma.purchaseOrder.findUnique({ where: { id: req.params.id }, include: { items: true, requisition: true, paymentPlan: { include: { installments: true } } } }),
+      prisma.pettyCashCard.findUnique({ where: { id: cardId }, select: { id: true, label: true, bank: true, lastDigits: true } }),
+    ]);
+    if (!order || order.deletedAt) return res.status(404).json({ error: "NOT_FOUND" });
+    if (!card) return res.status(400).json({ error: "CONTA", message: "A conta de saída não existe." });
+    if (!AD.porAprovar(order.status) && order.status !== "APROVADO") {
+      return res.status(409).json({ error: "ESTADO", message: "Este pedido já não está à espera de aprovação nem de pagamento." });
+    }
+    if (PT.paidAmount(order) > 0.005) return res.status(409).json({ error: "JA_TEM_PAGAMENTO", message: "Este pedido já tem pagamentos registados." });
+    const total = PT.orderTotals(order).total;
+    if (!(total > 0)) return res.status(400).json({ error: "SEM_VALOR", message: "O pedido não tem valor." });
+    const now = new Date(`${paidAt}T12:00:00Z`);
+    const cardLabel = [card.bank, card.label].filter(Boolean).join(" ") + (card.lastDigits ? ` •${card.lastDigits}` : "");
+
+    await prisma.$transaction(async (tx) => {
+      await AD.dispensarAprovacao(tx, order, { motivo: "comprovativo", detalhe: `pago a ${paidAt} por ${cardLabel}`, user: req.user });
+      await registarPagamentoPedido(tx, order, { paidAmount: total, now, cardId: card.id, cardLabel, reference: reference || "comprovativo anexado", user: req.user, totalOrder: total });
+    });
+    let requisitionId = order.requisition?.id;
+    if (!requisitionId) requisitionId = (await prisma.purchaseRequisition.create({ data: { purchaseOrderId: order.id } })).id;
+    for (const f of comps) await savePurchaseDoc(order.id, requisitionId, f, "comprovativo", req.user);
+    await logAction(req, { action: "PURCHASE_JA_PAGO", purchaseOrderId: order.id, details: { cardId: card.id, paidAt, total } });
+    const updated = await prisma.purchaseOrder.findUnique({ where: { id: order.id }, include: PURCHASE_ORDER_INCLUDE });
     return res.json(mapOrder(updated));
   })
 );

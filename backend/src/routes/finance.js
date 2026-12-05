@@ -33,6 +33,7 @@ const { syncNeedPaymentStatus } = require("../services/needPaymentStatusService"
 const FCAL = require("../services/financeCalendarService");
 const { buildClientAccounts, clientStatement } = require("../services/finance/clientAccounts");
 const FLX = require("../services/finance/flows");
+const IVAE = require("../services/finance/ivaEmpresa");
 const TES = require("../services/finance/treasury");
 const { treasurySummary } = TES;
 const PLAN = require("../services/finance/paymentPlan");
@@ -831,7 +832,44 @@ financeRoutes.get(
     });
     if (!project) return res.status(404).json({ error: "PROJECT_NOT_FOUND" });
     const base = await loadProjectBillingBase(project.id);
-    return res.json({ project: { ...project, ...base } });
+    // v748: as condições do cliente (ficha de terceiro) e o IVA dos Dados da Empresa
+    const [ficha, emp] = await Promise.all([
+      project.clientId ? prisma.supplier.findFirst({ where: { clientId: project.clientId }, select: { profile: true } }) : null,
+      prisma.companySetting.findUnique({ where: { key: IVAE.KEY } }),
+    ]);
+    const clienteCond = ficha?.profile && typeof ficha.profile === "object" ? ficha.profile.cliente || null : null;
+    return res.json({ project: { ...project, ...base }, clienteCond, ivaEmpresa: { ...IVAE.dadosEmpresa(emp?.value), faturas: IVAE.ivaDasFaturas(emp?.value) } });
+  })
+);
+
+/** v748: Dados da Empresa (regime do IVA e IVA nas faturas emitidas). */
+financeRoutes.get(
+  "/iva-empresa",
+  view,
+  asyncHandler(async (_req, res) => {
+    const s = await prisma.companySetting.findUnique({ where: { key: IVAE.KEY } });
+    const d = IVAE.dadosEmpresa(s?.value);
+    return res.json({ ...d, faturas: IVAE.ivaDasFaturas(s?.value), regimes: IVAE.REGIMES, taxas: IVAE.TAXAS, hist: d.hist.slice(-30).reverse() });
+  })
+);
+
+financeRoutes.put(
+  "/iva-empresa",
+  edit,
+  asyncHandler(async (req, res) => {
+    const s = await prisma.companySetting.findUnique({ where: { key: IVAE.KEY } });
+    let value;
+    try {
+      value = IVAE.alterarDadosEmpresa(s?.value, { regime: req.body?.regime, iva: req.body?.iva }, req.user?.name || req.user?.email || "");
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: "VALIDACAO", message: e.message });
+    }
+    await prisma.companySetting.upsert({
+      where: { key: IVAE.KEY },
+      create: { key: IVAE.KEY, value, label: "IVA — Dados da Empresa", updatedById: req.user?.sub || null },
+      update: { value, updatedById: req.user?.sub || null },
+    });
+    return res.json({ ...IVAE.dadosEmpresa(value), faturas: IVAE.ivaDasFaturas(value) });
   })
 );
 

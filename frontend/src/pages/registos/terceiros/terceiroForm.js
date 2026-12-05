@@ -97,6 +97,9 @@ function valoresDe(t) {
     cliIva: c.regimeIva || "",
     cliSegC: sn(c.seguroConstrucao ?? false),
     cliSegG: sn(c.seguroGarantia ?? false),
+    cliCat: sn(c.ivaCativo ?? false),
+    cliSegCP: c.seguroConstrucaoPct ?? "",
+    cliSegGP: c.seguroGarantiaPct ?? "",
     cliMoeda: c.moeda || "AOA",
     cliDesc: sn(c.desconto),
     fornLimite: f.limiteCredito ?? "",
@@ -126,8 +129,11 @@ function secCondicoes(roles) {
         ? `<h3 class="tc-sub">Como cliente</h3><div class="forn-grid">
       ${fld("Cond. pagamento", `<select name="cliCond">${opts(CONDS)}</select>`, "", true)}
       ${fld("Regime de IVA", `<select name="cliIva">${opts(IVAS)}</select>`)}
+      ${fld("IVA cativo", `<select name="cliCat">${opts([["0", "Não"], ["1", "Sim"]], "0", null)}</select>`)}
       ${fld("Seguro construção", `<select name="cliSegC">${opts([["0", "Não"], ["1", "Sim"]], "0", null)}</select>`)}
+      ${fld("Seguro construção %", `<input name="cliSegCP" type="number" min="0" max="100" step="0.01" placeholder="ex.: 1">`)}
       ${fld("Seguro garantia", `<select name="cliSegG">${opts([["0", "Não"], ["1", "Sim"]], "0", null)}</select>`)}
+      ${fld("Garantia %", `<input name="cliSegGP" type="number" min="0" max="100" step="0.01" placeholder="ex.: 5">`)}
       ${fld("Moeda", `<select name="cliMoeda">${opts(MOEDAS, "AOA", null)}</select>`)}</div>`
         : ""
     }
@@ -384,7 +390,17 @@ async function render() {
       setorCliente: roles.has("CLIENTE") ? v("setorCliente") || null : null,
       setorFornecedor: roles.has("FORNECEDOR") ? v("setorFornecedor") || null : null,
       cliente: roles.has("CLIENTE")
-        ? { cond: v("cliCond"), regimeIva: v("cliIva") || null, seguroConstrucao: v("cliSegC") === "1", seguroGarantia: v("cliSegG") === "1", moeda: v("cliMoeda") || "AOA", desconto: yn("cliDesc") }
+        ? {
+            cond: v("cliCond"),
+            regimeIva: v("cliIva") || null,
+            ivaCativo: v("cliCat") === "1",
+            seguroConstrucao: v("cliSegC") === "1",
+            seguroConstrucaoPct: v("cliSegC") === "1" && v("cliSegCP") !== "" ? Number(v("cliSegCP")) : null,
+            seguroGarantia: v("cliSegG") === "1",
+            seguroGarantiaPct: v("cliSegG") === "1" && v("cliSegGP") !== "" ? Number(v("cliSegGP")) : null,
+            moeda: v("cliMoeda") || "AOA",
+            desconto: yn("cliDesc"),
+          }
         : null,
       fornecedor: roles.has("FORNECEDOR")
         ? { limiteCredito: v("fornLimite") === "" ? null : Number(v("fornLimite")), cond: v("fornCond"), regimeIva: v("fornIva") || null, retencao: v("fornRet") === "1", moeda: v("fornMoeda") || "AOA", desconto: yn("fornDesc") }

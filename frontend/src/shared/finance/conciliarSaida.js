@@ -129,7 +129,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
         .map(
           (o, i) => `<tr class="${o.proximo || o.naDescricao ? "cs-prox" : ""}"><td><b>${esc(o.number)}</b>${o.naDescricao ? ' <span class="fcal-pill fcal-pill--good" title="O número deste pedido está na descrição do movimento bancário">n.º no banco</span>' : ""}</td><td>${fmtD(o.dueDate)}</td><td>${esc(o.terceiro || "—")}</td><td>${esc(o.descricao)}</td>
         <td class="r">${fmt(o.total)}</td><td class="r">${o.conciliado ? fmt(o.conciliado) : "—"}</td>
-        <td><span class="t2-pill${o.estado === "Pago" ? " t2-ok" : ""}">${esc(o.estado)}</span></td>
+        <td><span class="t2-pill${o.estado === "Pago" ? " t2-ok" : ""}">${esc(o.estado)}</span>${o.porAprovar ? ' <span class="t2-pill t2-warnp" title="Ao conciliar, o pedido fica aprovado e pago: o banco confirma o pagamento">por aprovar</span>' : ""}</td>
         <td><button type="button" class="finance-btn finance-btn--sm" data-cspick="${i}">Selecionar</button></td></tr>`
         )
         .join("")}</tbody></table></div>`;
@@ -241,6 +241,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
                ${st.registar ? `<p class="fx2-mut t3-small">Fica registado um pagamento de <b>${fmt(st.disp)}</b>${st.disp < o.falta - 0.5 ? ` (faltam ${fmt(o.falta - st.disp)} do pedido)` : ""}.</p>` : ""}`
           : ""
       }
+      ${(repOn ? rows.some((r) => r.o.porAprovar && r.val > 0.005) : o.porAprovar) ? '<p class="t3-small" style="color:#92400e;margin:4px 0">Pedido ainda <b>por aprovar</b>: ao conciliar fica <b>aprovado e pago</b> — o banco confirma o pagamento (fica escrito no histórico do pedido).</p>' : ""}
       ${multiOrdersSection()}
       ${repOn ? reparticaoBox(rows) : ""}
       <div class="cs-doc"><span>Comprovativos de pagamento ${precisaComp ? '<b class="t3-req">*</b>' : '<span class="fx2-mut">(opcional — pagamento já registado)</span>'} <span class="fx2-mut">(pode anexar vários)</span></span>

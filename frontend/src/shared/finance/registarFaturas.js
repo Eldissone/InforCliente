@@ -1161,7 +1161,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
       <section class="fxsec">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
           <h3>Valores</h3>
-          <span class="fx2-mut t3-small">Condições aplicadas pela obra (IVA cativo, retenção na fonte, seguro de construção e garantia).</span>
+          <span class="fx2-mut t3-small" id="inv_condHint">Seguro de construção, garantia e IVA cativo só aparecem se o cliente os tiver na ficha. Venda de Produtos: só IVA.</span>
         </div>
 
         <div class="fxg">
@@ -1172,6 +1172,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
           <label>
             <span>IVA %</span>
             <input id="inv_vat" class="finance-input" type="number" min="0" max="100" step="0.01" value="${esc(isEdit ? pctValue(invoice.vatAmount, invoice.grossAmount) : 14)}" />
+            <small class="fx2-mut" id="inv_vatEmp"></small>
           </label>
           <label>
             <span>Prazo de pagamento (dias)</span>
@@ -1411,8 +1412,8 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
         refreshReceipt();
       });
 
+      // v748: o IVA das faturas emitidas vem dos Dados da Empresa (não da obra nem do cliente).
       const applyBillingConfig = (cfg) => {
-        if (cfg.billingVatPercent !== null && cfg.billingVatPercent !== undefined) $("inv_vat").value = Number(cfg.billingVatPercent);
         if (cfg.billingWithholdingPercent !== null && cfg.billingWithholdingPercent !== undefined) {
           const wp = Number(cfg.billingWithholdingPercent);
           $("inv_withholding").value = wp;
@@ -1422,6 +1423,58 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
         if (cfg.billingGuaranteePercent !== null && cfg.billingGuaranteePercent !== undefined) $("inv_guarantee").value = Number(cfg.billingGuaranteePercent);
         $("inv_vatCativo").value = cfg.billingVatCativo ? "100" : "0";
       };
+
+      // v748: condições da fatura conforme o cliente e a área de negócio.
+      let clienteCond = null;
+      let obraCfg = {};
+      const lbl = (id) => $(id)?.closest("label");
+      const mostra = (id, on) => {
+        const l = lbl(id);
+        if (l) l.style.display = on ? "" : "none";
+      };
+      const aplicarCondicoes = () => {
+        const venda = $("inv_areaNeg").value === "VENDA";
+        const c = clienteCond || {};
+        const o = obraCfg || {};
+        const tem = (id) => Number($(id).value) > 0.0001;
+        const showSeg = !venda && (Boolean(c.seguroConstrucao) || Number(o.billingCarPercent) > 0 || (isEdit && tem("inv_car")));
+        const showGar = !venda && (Boolean(c.seguroGarantia) || Number(o.billingGuaranteePercent) > 0 || (isEdit && tem("inv_guarantee")));
+        const showCat = Boolean(c.ivaCativo) || Boolean(o.billingVatCativo) || (isEdit && Boolean(invoice.flagVatCativo));
+        const showRet = !venda || (isEdit && Number(invoice.withholdingAmount) > 0.005);
+        if (!showSeg) $("inv_car").value = 0;
+        else if (!isEdit && !tem("inv_car")) $("inv_car").value = Number(o.billingCarPercent) > 0 ? Number(o.billingCarPercent) : Number(c.seguroConstrucaoPct) || 0;
+        if (!showGar) $("inv_guarantee").value = 0;
+        else if (!isEdit && !tem("inv_guarantee")) $("inv_guarantee").value = Number(o.billingGuaranteePercent) > 0 ? Number(o.billingGuaranteePercent) : Number(c.seguroGarantiaPct) || 0;
+        if (!showCat) $("inv_vatCativo").value = "0";
+        else if (!isEdit && c.ivaCativo) $("inv_vatCativo").value = "100";
+        if (!showRet) $("inv_retSim").value = "Não";
+        mostra("inv_car", showSeg);
+        mostra("inv_guarantee", showGar);
+        mostra("inv_vatCativo", showCat);
+        mostra("inv_retSim", showRet);
+        const hint = $("inv_condHint");
+        if (hint) {
+          hint.textContent = venda
+            ? "Venda de Produtos: só IVA (sem retenção na fonte, seguro nem garantia)."
+            : clienteCond || currentProject
+              ? `Cliente: ${[showCat ? "IVA cativo" : "sem IVA cativo", showSeg ? "seguro de construção" : "sem seguro de construção", showGar ? "garantia" : "sem garantia"].join(" · ")} (ficha do cliente).`
+              : "Seguro de construção, garantia e IVA cativo só aparecem se o cliente os tiver na ficha.";
+        }
+        refreshPreview();
+      };
+      $("inv_areaNeg").addEventListener("change", aplicarCondicoes);
+
+      // v748: IVA dos Dados da Empresa (Regime Geral · 14 %)
+      if (!isEdit) {
+        apiRequest("/finance/iva-empresa")
+          .then((e) => {
+            $("inv_vat").value = Number(e.faturas) || 0;
+            const n = $("inv_vatEmp");
+            if (n) n.textContent = `${e.regime} · ${Number(e.iva)} % (Dados da Empresa)`;
+            refreshPreview();
+          })
+          .catch(() => {});
+      }
 
       const renderContext = () => {
         const ctx = $("inv_context");
@@ -1504,6 +1557,8 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
           ]);
           if (!isEdit) applyBillingConfig(billing.project || {});
           currentProject = { ...(currentProject || {}), ...(billing.project || {}) };
+          clienteCond = billing.clienteCond || null;
+          obraCfg = billing.project || {};
           if (billing.project?.client?.name) $("inv_client").value = billing.project.client.name;
           if (!$("inv_client").value) $("inv_client").placeholder = "Obra sem cliente associado";
           if (open) {
@@ -1516,7 +1571,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
           toast(err.message || "Falha ao carregar dados da obra.", { type: "error" });
         }
         renderContext();
-        refreshPreview();
+        aplicarCondicoes();
       };
 
       if (isEdit) {
@@ -1720,7 +1775,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
       });
 
       if (projectSel.value || isEdit) loadProjectContext();
-      else refreshPreview();
+      else aplicarCondicoes();
     },
     onPrimary: async ({ btn, close, panel }) => {
       const $ = (id) => panel.querySelector(`#${id}`);

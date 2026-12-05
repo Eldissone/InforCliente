@@ -10,16 +10,38 @@
 import { apiRequest } from "../../services/api.js";
 import { esc, fmt, codigoNoCabecalho, vazio, erro } from "./f2Ui.js";
 import { monthLabel } from "./fluxosCore.js";
+import { toast } from "../ui.js";
+import { can } from "../permissions.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { d: null, erro: null, mes: "" };
+const S = { d: null, erro: null, mes: "", emp: null };
+
+/** v748: Dados da Empresa — o regime do IVA e a taxa que a empresa liquida nas faturas emitidas. */
+function secEmpresa() {
+  const e = S.emp;
+  if (!e) return "";
+  const ed = can("financeiro", "edit");
+  return `<section class="fx2-blk"><h3>Dados da Empresa</h3>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+      <label class="t3-small" style="display:flex;flex-direction:column;gap:2px">Regime do IVA
+        <select class="finance-input" data-g3emp="regime"${ed ? "" : " disabled"}>${e.regimes.map((r) => `<option${e.regime === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+      <label class="t3-small" style="display:flex;flex-direction:column;gap:2px">IVA nas Faturas Emitidas
+        <select class="finance-input" data-g3emp="iva"${ed ? "" : " disabled"}>${e.taxas.map((t) => `<option value="${t}"${Number(e.iva) === t ? " selected" : ""}>${t} %</option>`).join("")}</select></label>
+      ${ed ? '<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-g3empsave>Gravar Dados da Empresa</button>' : ""}
+      <span class="fx2-mut t3-small">Nas faturas novas: <b>${fmt(e.faturas).replace(/,00$/, "")} %</b></span>
+    </div>
+    <p class="fx2-mut t3-small" style="margin:6px 0 0">É o IVA que a empresa liquida nas suas faturas (fora do Regime Geral não se liquida IVA). O cliente não define o IVA;
+      define só se tem IVA cativo, seguro de construção ou garantia (na ficha do cliente).</p>
+    ${e.hist?.length ? `<details class="t3-small" style="margin-top:6px"><summary>Histórico (${e.hist.length})</summary><ul style="margin:4px 0 0 16px">${e.hist.map((h) => `<li>${esc(String(h.d || "").slice(0, 10).split("-").reverse().join("/"))} · ${esc(h.por || "")} — ${esc(h.t)}</li>`).join("")}</ul></details>` : ""}
+  </section>`;
+}
 
 function desenhar() {
   const el = root();
   if (S.erro) return (el.innerHTML = erro(S.erro));
   if (!S.d) return (el.innerHTML = vazio("A carregar…"));
   const { meses, sel, retencoes } = S.d;
-  el.innerHTML = `
+  el.innerHTML = `${secEmpresa()}
     <p class="fx2-lead">Apuramento indicativo, mês a mês: IVA liquidado nas faturas emitidas, IVA suportado nos pedidos de pagamento a
       fornecedores, retenções na fonte feitas pela MBT (a entregar ao Estado) e sofridas (retidas pelos clientes). Valores em AOA.</p>
     <div class="cm-note is-warn g3-nota">Valores de apoio à preparação das declarações; a declaração oficial é feita no Portal do Contribuinte
@@ -59,7 +81,25 @@ async function carregar() {
 
 export async function render() {
   codigoNoCabecalho("G3");
-  root().addEventListener("click", (e) => {
+  apiRequest("/finance/iva-empresa")
+    .then((e) => {
+      S.emp = e;
+      desenhar();
+    })
+    .catch(() => {});
+  root().addEventListener("click", async (e) => {
+    if (e.target.closest("[data-g3empsave]")) {
+      const v = (k) => root().querySelector(`[data-g3emp="${k}"]`)?.value;
+      try {
+        await apiRequest("/finance/iva-empresa", { method: "PUT", body: { regime: v("regime"), iva: Number(v("iva")) } });
+        S.emp = await apiRequest("/finance/iva-empresa");
+        toast("Dados da Empresa gravados.", { type: "success" });
+        desenhar();
+      } catch (er) {
+        toast(er.data?.message || er.message || "Não foi possível gravar.", { type: "error" });
+      }
+      return;
+    }
     const r = e.target.closest("[data-g3mes]");
     if (!r) return;
     S.mes = r.dataset.g3mes;

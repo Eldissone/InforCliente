@@ -180,6 +180,10 @@ const terceiroSchema = z.object({
       regimeIva: z.string().optional().nullable(),
       seguroConstrucao: z.boolean().optional(),
       seguroGarantia: z.boolean().optional(),
+      // v748: as condições do cliente que entram nas faturas emitidas
+      ivaCativo: z.boolean().optional(),
+      seguroConstrucaoPct: z.number().min(0).max(100).nullable().optional(),
+      seguroGarantiaPct: z.number().min(0).max(100).nullable().optional(),
       moeda: z.string().optional().nullable(),
       desconto: z.boolean().nullable().optional(),
     })

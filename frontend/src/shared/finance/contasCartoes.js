@@ -433,6 +433,9 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
     paymentDay: null,
   };
   const isEdit = Boolean(c.id);
+  // Protótipo v746: a conta nova não tem saldo inicial (o saldo vem dos extratos importados);
+  // as contas que já o têm continuam a mostrá-lo.
+  const comSaldoIni = isEdit && (Math.abs(Number(c.initialBalance) || 0) > 0.005 || Boolean(c.initialBalanceDate));
   const editavel = podeEditar();
   const cPs = todasContas.filter((x) => x.active && x.type === "DEBITO" && x.id !== c.id);
   const est = c.damagedReturn;
@@ -440,7 +443,7 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
 
   const modal = openModal({
     kicker: isEdit ? "CONTA" : "NOVA CONTA",
-    title: isEdit ? c.label : "Nova conta ou cartão",
+    title: isEdit ? c.label : "Nova Conta Bancária",
     size: "lg",
     hideFooter: true,
     contentHtml: `
@@ -496,7 +499,9 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
             <option value="EUR"${c.currency === "EUR" ? " selected" : ""}>EUR</option>
           </select>
         </div>
-        <div class="finance-field">
+        ${
+          comSaldoIni
+            ? `<div class="finance-field">
           <label class="finance-label">Saldo inicial</label>
           <input id="ct_sini" class="finance-input" type="number" step="any" value="${c.initialBalance ?? 0}" ${editavel ? "" : "disabled"}>
         </div>
@@ -504,7 +509,9 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
           <label class="finance-label">Data do saldo inicial</label>
           <input id="ct_dini" class="finance-input" type="date" value="${esc(c.initialBalanceDate || "")}" ${editavel ? "" : "disabled"}>
           <small class="fx2-mut" style="font-size:11px">Deixe em branco se vai importar os movimentos desde o início (com a linha de saldo inicial).</small>
-        </div>
+        </div>`
+            : ""
+        }
         <div class="finance-field">
           <label class="finance-label">Estado</label>
           <select id="ct_ativa" class="finance-input" ${editavel ? "" : "disabled"}>
@@ -515,7 +522,7 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
       </div>
 
       <p class="fcal-nota" style="margin-top:10px">
-        Com data do saldo inicial, só os movimentos posteriores a essa data contam para o saldo. Os cartões de <b>Fundo de Maneio</b> aparecem nos pedidos pagos por fundo de maneio e na alocação de cartões; os da <b>Conta Principal</b> não.
+        ${comSaldoIni ? "Com data do saldo inicial, só os movimentos posteriores a essa data contam para o saldo." : "O saldo vem dos extratos bancários importados."} Os cartões de <b>Fundo de Maneio</b> aparecem nos pedidos pagos por fundo de maneio e na alocação de cartões; os da <b>Conta Principal</b> não.
       </p>
 
       <div id="ct_cc_box" style="display:${c.type === "CREDITO" ? "block" : "none"};margin-top:14px;padding-top:12px;border-top:1px solid var(--pt-bdr, #e2e8f0)">
@@ -725,7 +732,7 @@ export async function render() {
 
   const acts = document.getElementById("financePageActions");
   if (acts && podeEditar()) {
-    acts.innerHTML = `<button type="button" class="finance-btn finance-btn--primary" id="t5NovaConta">+ Nova Conta / Cartão</button>`;
+    acts.innerHTML = `<button type="button" class="finance-btn finance-btn--primary" id="t5NovaConta">+ Nova Conta Bancária</button>`;
     document.getElementById("t5NovaConta").onclick = () =>
       abrirModalConta(null, {
         todasContas: S.d?.items || [],

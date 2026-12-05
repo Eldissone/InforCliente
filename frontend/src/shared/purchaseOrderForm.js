@@ -33,7 +33,14 @@ const ST = {
   lockProject: false,
   /** «Registar o Pagamento e Conciliar»: o movimento do extrato que este pedido paga. */
   movimento: null,
+  /** Protótipo v749: criado com o comprovativo de pagamento — fica pago, sem aprovação nem cotação. */
+  jaPago: false,
 };
+
+/** v749: o pedido é criado com o comprovativo de pagamento (sem cotação; não se pede a aprovação). */
+export function marcarJaPago(on) {
+  ST.jaPago = Boolean(on);
+}
 
 let notify = (msg, type = "info") => uiToast(msg, { type });
 let describeError = defaultDescribeError;
@@ -1188,7 +1195,7 @@ async function buildPedidoPayload() {
     notify("Diga se a requisição requer cotação.", "error");
     return null;
   }
-  const requiresQuote = comItens && !fm && $("rqCotSel").value === "S";
+  const requiresQuote = comItens && !fm && !ST.jaPago && $("rqCotSel").value === "S";
 
   const items = comItens ? collectItems() : [];
   if (comItens && !items.length) {
@@ -1205,7 +1212,7 @@ async function buildPedidoPayload() {
     return null;
   }
 
-  const typeData = { ...collectTypeData(type), dataPedido: dataPedido(), ...(ST.movimento ? { movimentoId: ST.movimento.id } : {}) };
+  const typeData = { ...collectTypeData(type), dataPedido: dataPedido(), ...(ST.movimento ? { movimentoId: ST.movimento.id } : {}), ...(ST.jaPago ? { jaPago: true } : {}) };
   const falta = missingTypeData(type, typeData);
   if (falta) {
     notify(falta, "error");

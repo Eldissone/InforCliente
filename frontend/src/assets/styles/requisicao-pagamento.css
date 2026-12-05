@@ -166,3 +166,14 @@ textarea.rq-in { height: auto; min-height: 44px; resize: vertical; }
 
 /* RH-2: colaborador ligado à ficha do funcionário */
 .cc-pes-nome.cc-pes-ligado { border-left: 3px solid #1fa36a; }
+
+/* Protótipo v749 — pedido criado com o comprovativo de pagamento (fica logo pago) */
+.rq-doctipo { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 2px 0 8px; font-size: 12.5px; }
+.rq-doctipo.hidden, .rq-japago.hidden { display: none; }
+.rq-doctipo label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.rq-japago { border: 1px solid #86efac; background: #f0fdf4; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
+.rq-japago h4 { margin: 0 0 4px; font-size: 13px; color: #15803d; }
+.rq-japago p { margin: 0 0 8px; font-size: 12px; }
+.rq-japago-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rq-japago-g label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+@media (max-width: 720px) { .rq-japago-g { grid-template-columns: 1fr; } }
