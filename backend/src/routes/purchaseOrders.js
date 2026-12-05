@@ -31,6 +31,7 @@ const HC = require("../services/finance/historicoConciliacao");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 const AD = require("../services/purchase/aprovacaoDispensada");
 const CPM = require("../services/finance/comprovativosMovimento");
+const DC = require("../services/finance/desconciliar");
 
 /** v732: o comprovativo da conciliação fica também no movimento bancário (cada saída com o seu). */
 async function juntarAoMovimento(movementId, anexos, user, pedidoId) {
@@ -582,11 +583,12 @@ purchaseRouter.post(
             if (match) {
               await tx.purchasePaymentInstallment.update({
                 where: { id: match.id },
-                data: { notes: [match.notes, `Movimento bancário ${mov.id}`].filter(Boolean).join(" · ") },
+                // v740: «Já registado · …» — desconciliar sabe que este pagamento não foi criado pela conciliação
+                data: { notes: [match.notes || "Já registado", `Movimento bancário ${mov.id}`].filter(Boolean).join(" · ") },
               });
             }
           }
-          await tx.purchaseOrderHistory.create({
+          await tx.purchaseHistoryLog.create({
             data: {
               purchaseOrderId: order.id,
               action: "CONCILIADO_BANCO",
@@ -826,26 +828,96 @@ purchaseRouter.post(
   })
 );
 
-/** DELETE /purchase-orders/:id/bank-link/:movementId — desfaz a conciliação (o pagamento registado fica). */
+/**
+ * v740 — desconciliar desfaz tudo (ver services/finance/desconciliar.js).
+ * O plano: o movimento, os pedidos ligados (principal e repartição) e o que acontece a cada um.
+ * Só se o movimento ainda estiver ligado a este pedido (uma vista desatualizada não desliga outro).
+ */
+async function planoDesconciliar(movementId, orderId) {
+  const mov = await prisma.bankMovement.findUnique({ where: { id: movementId }, select: { id: true, purchaseOrderId: true, movementDate: true, amount: true, attachments: true } });
+  const repMap = await loadConcReparticoes();
+  const rep = repMap[movementId];
+  if (!mov || (mov.purchaseOrderId !== orderId && !(rep && rep.aloc && rep.aloc[orderId] != null))) return null;
+  const ids = [...new Set([mov.purchaseOrderId, ...Object.keys(rep?.aloc || {})].filter(Boolean))];
+  const orders = await prisma.purchaseOrder.findMany({ where: { id: { in: ids }, deletedAt: null }, include: { items: true, approvals: true, paymentPlan: { include: { installments: true } } } });
+  return { mov, repMap, planos: orders.map((o) => ({ o, p: DC.planoDesfazer(o, mov) })) };
+}
+
+/** GET /purchase-orders/:id/bank-link/:movementId/desfazer — o que desconciliar vai desfazer (para o aviso). */
+purchaseRouter.get(
+  "/:id/bank-link/:movementId/desfazer",
+  requirePurchasePay,
+  asyncHandler(async (req, res) => {
+    const P = await planoDesconciliar(req.params.movementId, req.params.id);
+    if (!P) return res.status(404).json({ error: "NOT_LINKED", message: "Este movimento já não está ligado a este pedido (a lista estava desatualizada)." });
+    const resumo = P.planos.flatMap((x) => x.p.resumo);
+    return res.json({ pedidos: P.planos.map((x) => x.o.number), resumo: resumo.length ? resumo : ["Só se desliga o movimento: nenhum pagamento foi registado pela conciliação."] });
+  })
+);
+
+/** DELETE /purchase-orders/:id/bank-link/:movementId — desconcilia e desfaz tudo o que a conciliação fez (v740). */
 purchaseRouter.delete(
   "/:id/bank-link/:movementId",
   requirePurchasePay,
   asyncHandler(async (req, res) => {
-    const mov = await prisma.bankMovement.findUnique({ where: { id: req.params.movementId }, select: { id: true, purchaseOrderId: true } });
-    const repMap = await loadConcReparticoes();
-    const hasRep = Boolean(repMap[req.params.movementId]);
-    if (!mov || (mov.purchaseOrderId !== req.params.id && !hasRep)) return res.status(404).json({ error: "NOT_LINKED" });
-    const pedidoDesligado = await prisma.purchaseOrder.findUnique({ where: { id: req.params.id }, select: { number: true } });
+    const P = await planoDesconciliar(req.params.movementId, req.params.id);
+    if (!P) return res.status(404).json({ error: "NOT_LINKED", message: "Este movimento já não está ligado a este pedido (a lista estava desatualizada)." });
+    const { mov, repMap, planos } = P;
+    const dataMov = new Date(mov.movementDate).toISOString().slice(0, 10);
+    const quemFez = { userId: req.user?.sub || null, userName: req.user?.name || null };
+    const resumo = [];
     await prisma.$transaction(async (tx) => {
-      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: null } });
-      await HC.registar(tx, mov.id, { a: "Desconciliado", t: `Pedido ${pedidoDesligado?.number || req.params.id}${hasRep ? " (e a repartição)" : ""}`, por: HC.quem(req) });
+      for (const { o, p } of planos) {
+        resumo.push(...p.resumo);
+        if (p.apagarPedido) {
+          await tx.purchaseOrder.update({
+            where: { id: o.id },
+            data: {
+              status: "CANCELADO",
+              deletedAt: new Date(),
+              deletedReason: `Desconciliado: o pedido tinha sido criado a partir do movimento de ${dataMov}`,
+              history: { create: { action: "ELIMINADO", fromStatus: o.status, toStatus: "CANCELADO", ...quemFez, notes: `Desconciliado do movimento de ${dataMov}: o pedido criado pela conciliação é apagado` } },
+            },
+          });
+          // as linhas da despesa sem comprovante deixam de estar ligadas a este pedido
+          const dscId = o.typeData?.dscOrig?.id;
+          if (dscId && tx.expenseNoReceipt) {
+            const d = await tx.expenseNoReceipt.findUnique({ where: { id: dscId } });
+            if (d) {
+              const lines = (Array.isArray(d.lines) ? d.lines : []).map((l) => (l.purchaseOrderId === o.id ? { ...l, purchaseOrderId: null, purchaseOrderItemId: null, link: "novo" } : l));
+              const history = [...(Array.isArray(d.history) ? d.history : []), { d: new Date().toISOString(), por: req.user?.name || "", t: `Pedido ${o.number} apagado ao desconciliar o movimento de ${dataMov}` }];
+              await tx.expenseNoReceipt.update({ where: { id: d.id }, data: { lines, history } });
+            }
+          }
+          continue;
+        }
+        if (p.reabrir.length) await tx.purchasePaymentInstallment.updateMany({ where: { id: { in: p.reabrir } }, data: { status: "PENDENTE", paidAt: null, notes: null } });
+        for (const x of p.desligar) await tx.purchasePaymentInstallment.update({ where: { id: x.id }, data: { notes: x.notes } });
+        if (p.retirarAprovacao) await tx.purchaseApproval.delete({ where: { id: p.retirarAprovacao } });
+        const insts = o.paymentPlan ? await tx.purchasePaymentInstallment.findMany({ where: { paymentPlanId: o.paymentPlan.id } }) : [];
+        const pagoDepois = insts.filter((i) => i.status === "PAGO").reduce((s2, i) => s2 + Number(i.amount || 0), 0);
+        const total = PT.orderTotals(o).total;
+        const novo = DC.estadoDepois({ total, pagoDepois, retirouAprovacao: Boolean(p.retirarAprovacao), estadoAntes: o.status });
+        if (o.paymentPlan) await tx.purchasePaymentPlan.update({ where: { id: o.paymentPlan.id }, data: { status: pagoDepois >= total - 0.5 && total > 0 ? "PAGO" : pagoDepois > 0.005 ? "PARCIAL" : "PENDENTE" } });
+        await tx.purchaseOrder.update({
+          where: { id: o.id },
+          data: {
+            status: novo,
+            history: { create: { action: "DESCONCILIADO", fromStatus: o.status, toStatus: novo, ...quemFez, notes: p.resumo.join(" ") || `Desligado do movimento bancário de ${dataMov}` } },
+          },
+        });
+      }
+      const ids = new Set(planos.map((x) => x.o.id));
+      const anexos = CPM.anexosDe(mov).filter((a) => !a.pedidoId || !ids.has(a.pedidoId));
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: null, attachments: anexos } });
+      await HC.registar(tx, mov.id, { a: "Desconciliado", t: `Pedido${planos.length > 1 ? "s" : ""} ${planos.map((x) => x.o.number).join(", ")} — desfeito o que a conciliação fez`, por: HC.quem(req) });
       if (repMap[mov.id]) {
         delete repMap[mov.id];
         await saveConcReparticoes(repMap, tx);
       }
     });
-    await logAction(req, { action: "PURCHASE_BANK_UNLINK", purchaseOrderId: req.params.id, details: { movementId: mov.id } });
-    return res.json({ ok: true });
+    await logAction(req, { action: "PURCHASE_BANK_UNLINK", purchaseOrderId: req.params.id, details: { movementId: mov.id, resumo } });
+    return res.json({ ok: true, resumo });
   })
 );
 
@@ -2350,7 +2422,7 @@ purchaseRouter.post(
           uploadedByName: req.user?.name || null,
         },
       });
-      await prisma.purchaseOrderHistory.create({
+      await prisma.purchaseHistoryLog.create({
         data: {
           purchaseOrderId: order.id,
           action: "COMPROVATIVO_ANEXADO",

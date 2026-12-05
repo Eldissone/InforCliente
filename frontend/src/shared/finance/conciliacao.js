@@ -195,7 +195,7 @@ function concCell0(m, ed) {
             : `<span class="t3-small fx2-mut">${esc((m.reparticao.pedidos || []).map((p) => p.number).join(" · "))}</span>`
         }
         ${ed ? `<button type="button" class="finance-btn finance-btn--sm" data-t2as="${esc(m.id)}" title="Conciliar o valor restante deste movimento">${ic("add")} Conciliar o Resto</button>` : ""}
-        ${ed ? `<button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (os pagamentos registados nos pedidos ficam)">${ic("undo")}</button>` : ""}
+        ${ed ? `<button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (desfaz o que a conciliação registou nos pedidos)">${ic("undo")}</button>` : ""}
       </div>`;
     }
     if (m.reparticao && (m.reparticao.pedidos || []).length > 1) {
@@ -207,7 +207,7 @@ function concCell0(m, ed) {
     }
     const p = m.pedido || {};
     return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
-      ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (o pagamento registado no pedido fica)">${ic("undo")}</button>` : ""
+      ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (desfaz o que a conciliação registou no pedido)">${ic("undo")}</button>` : ""
     }</div>`;
   }
   if (ok) {
@@ -441,16 +441,26 @@ async function mudarTipoSel(btn) {
   await carregar();
 }
 
+// Protótipo v740: desconciliar desfaz tudo o que a conciliação fez, em todos os pedidos ligados
+// (pagamentos registados por ela, aprovação dispensada, pedido criado a partir do movimento). Avisa antes.
 async function desfazerPedido(m) {
   if (!m?.purchaseOrderId) return;
-  if (!window.confirm(`Desfazer a conciliação com ${m.pedido?.number || "o pedido"}? O pagamento registado no pedido fica; só se desliga o movimento.`)) return;
+  const base = `/purchase-orders/${encodeURIComponent(m.purchaseOrderId)}/bank-link/${encodeURIComponent(m.id)}`;
+  let resumo = [];
   try {
-    await apiRequest(`/purchase-orders/${encodeURIComponent(m.purchaseOrderId)}/bank-link/${encodeURIComponent(m.id)}`, { method: "DELETE" });
+    resumo = (await apiRequest(`${base}/desfazer`)).resumo || [];
+  } catch (e) {
+    toast(e.data?.message || e.message || "Falha ao preparar.", { type: "error" });
+    return carregar();
+  }
+  if (!window.confirm(`Desconciliar este movimento desfaz o que a conciliação fez:\n\n• ${resumo.join("\n• ")}\n\nContinuar?`)) return;
+  try {
+    await apiRequest(base, { method: "DELETE" });
     toast("Conciliação desfeita.", { type: "success" });
-    await carregar();
   } catch (e) {
     toast(e.data?.message || e.message || "Falha ao desfazer.", { type: "error" });
   }
+  await carregar();
 }
 
 async function lancarManual(btn) {
