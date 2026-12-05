@@ -81,10 +81,10 @@ async function todosOsDocumentos() {
   // 2. Faturas emitidas (Centro de Recebimentos)
   const faturas = await prisma.invoice.findMany({
     where: { documentPath: { not: null } },
-    select: { id: true, docNumber: true, docDate: true, grossAmount: true, documentPath: true, documentName: true, project: { select: { code: true, name: true } } },
+    select: { id: true, docNumber: true, docDate: true, grossAmount: true, documentPath: true, documentName: true, project: { select: { code: true, name: true } }, client: { select: { name: true } } },
   });
   for (const i of faturas) {
-    add({ url: i.documentPath, nome: i.documentName || "fatura", tipo: "Fatura Emitida", origem: "Faturação", ref: i.docNumber || "—", terceiro: i.project ? [i.project.code, i.project.name].filter(Boolean).join(" · ") : "", valor: Number(i.grossAmount) || 0, data: dia(i.docDate), pronto: true });
+    add({ url: i.documentPath, nome: i.documentName || "fatura", tipo: "Fatura Emitida", origem: "Faturação", ref: i.docNumber || "—", terceiro: i.project ? [i.project.code, i.project.name].filter(Boolean).join(" · ") : i.client?.name || "", valor: Number(i.grossAmount) || 0, data: dia(i.docDate), pronto: true });
   }
 
   // 3. Notas de liquidação dos impostos (só arquivo)

@@ -270,7 +270,7 @@ function em7Dias(inv) {
 }
 
 /** Soma por moeda (nunca se somam moedas diferentes). */
-function porMoeda(list, valor, moeda = (i) => i.project?.currency || "AOA") {
+function porMoeda(list, valor, moeda = (i) => i.currency || i.project?.currency || "AOA") {
   const m = {};
   for (const i of list) {
     const k = String(moeda(i) || "AOA").toUpperCase();
@@ -368,7 +368,7 @@ async function exportarExcel() {
       [i.project?.code, i.project?.name].filter(Boolean).join(" · "),
       i.client?.name || "",
       i.measurement?.reportNumber || "",
-      i.project?.currency || "AOA",
+      i.currency || i.project?.currency || "AOA",
       num(i.grossAmount),
       num(i.vatAmount),
       num(i.netAmount),
@@ -576,7 +576,7 @@ function openBulkReceiptModal(selList) {
   if (clientKeys.size > 1) {
     return toast("Selecione apenas faturas do mesmo cliente para emitir um Recibo Único.", { type: "error" });
   }
-  const cur = selList[0]?.project?.currency || "AOA";
+  const cur = selList[0]?.currency || selList[0]?.project?.currency || "AOA";
   const cliName = selList[0]?.client?.name || selList[0]?.project?.client?.name || "Cliente";
   const lines = selList.map((inv) => ({ inv, val: Math.round(num(inv.missingAmount) * 100) / 100 }));
   const today = toDateKey(new Date());
@@ -731,7 +731,7 @@ function renderTable() {
 
   const rows = items
     .map((inv) => {
-      const cur = inv.project?.currency || "AOA";
+      const cur = inv.currency || inv.project?.currency || "AOA";
       const open = state.expanded.has(inv.id);
       const canSel = editable && num(inv.missingAmount) > 0.5;
       const tl = totalLiquidarOf(inv);
@@ -750,7 +750,7 @@ function renderTable() {
         <td class="fx2-mut">${esc(inv.measurement?.reportNumber || "—")}</td>
         <td>
           <div><b>${esc(inv.client?.name || inv.project?.client?.name || "—")}</b></div>
-          <div class="fx2-mut" style="font-size:11.5px">${esc([inv.project?.referencia || inv.project?.code, inv.project?.name].filter(Boolean).join(" · ") || "—")}</div>
+          <div class="fx2-mut" style="font-size:11.5px">${esc([inv.project?.referencia || inv.project?.code, inv.project?.name].filter(Boolean).join(" · ") || (inv.semObra ? `Sem obra · ${AREA_NOME[inv.businessArea] || "Outros"}` : "—"))}</div>
         </td>
         <td>${esc(formatDateOnly(inv.docDate))}</td>
         <td>
@@ -1027,6 +1027,8 @@ const AREAS_NEGOCIO = [
   ["OUT", "Outros"],
 ];
 
+const AREA_NOME = Object.fromEntries(AREAS_NEGOCIO);
+
 function inferAreaFromProject(p) {
   const t = String(p?.projectType || "").toUpperCase();
   if (!t) return "";
@@ -1054,7 +1056,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
   const initDueDate = invoice?.dueDate ? toDateKey(invoice.dueDate) : addDays(initDocDate, 30);
   const initDias = daysBetweenDates(initDocDate, initDueDate);
   const initProj = projectById(invoice?.projectId || "");
-  const initArea = inferAreaFromProject(initProj);
+  const initArea = invoice?.businessArea || (invoice && !invoice.projectId ? "OUT" : inferAreaFromProject(initProj));
   const initRetPct = isEdit ? pctValue(invoice.withholdingAmount, invoice.grossAmount) : "";
   const initRetSim = isEdit ? (Number(invoice.withholdingAmount) > 0.005 ? "Sim" : "Não") : "";
 
@@ -1088,7 +1090,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
               ${AREAS_NEGOCIO.map(([k, l]) => `<option value="${k}"${initArea === k ? " selected" : ""}>${esc(l)}</option>`).join("")}
             </select>
           </label>
-          <label class="w2">
+          <label class="w2" id="inv_tipoWrap">
             <span>Tipo de fatura</span>
             <select id="inv_type" class="finance-input">
               <option value="">— escolher —</option>
@@ -1115,12 +1117,16 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
               ${!isEdit ? `<a href="/registos/terceiros" target="_blank" rel="noopener" class="t3-lnk" style="font-weight:400">+ Criar novo cliente</a>` : ""}
             </span>
             <input id="inv_client" class="finance-input" type="text" value="${esc(invoice?.client?.name || initProj?.clientName || "")}" readonly placeholder="Associado à obra" style="background:#f8fafc" />
+            <select id="inv_clientSel" class="finance-select" style="display:none">
+              <option value="">— escolher o cliente —</option>
+              ${state.clients.map((c) => `<option value="${esc(c.id)}"${invoice?.clientId === c.id ? " selected" : ""}>${esc(c.name || c.code || c.id)}</option>`).join("")}
+            </select>
           </label>
           <label>
             <span>NIF do cliente</span>
             <input id="inv_nif" class="finance-input" type="text" placeholder="ex.: 5000123456" value="" />
           </label>
-          <label class="w2">
+          <label class="w2" id="inv_obraWrap">
             <span style="display:flex;justify-content:space-between;gap:6px">
               <span>Obra / Serviço <b class="rq">*</b></span>
               ${!isEdit ? `<span style="display:flex;gap:8px;font-weight:400"><a href="/registos/obras" target="_blank" rel="noopener" class="t3-lnk">+ Nova obra / serviço</a> <button type="button" id="inv_refreshOpts" class="t3-lnk" style="border:0;background:none;cursor:pointer;padding:0" title="Atualizar lista de obras e clientes">⟳</button></span>` : ""}
@@ -1281,7 +1287,7 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
                   </select>
                 </label>
               </div>`
-            : `<p class="fx2-mut t3-small" style="margin:0">Os recebimentos desta fatura registam-se na lista, com o botão «Registar recebimento» (já recebido: <b>${esc(money(invoice.receivedAmount, invoice.project?.currency || "AOA"))}</b>).</p>`
+            : `<p class="fx2-mut t3-small" style="margin:0">Os recebimentos desta fatura registam-se na lista, com o botão «Registar recebimento» (já recebido: <b>${esc(money(invoice.receivedAmount, invoice.currency || invoice.project?.currency || "AOA"))}</b>).</p>`
         }
 
         <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#334155;font-weight:500">
@@ -1304,7 +1310,14 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
       const amList = $("inv_amList");
       let currentProject = projectById(invoice?.projectId || projectSel.value) || null;
 
-      const cur = () => currentProject?.currency || invoice?.project?.currency || "AOA";
+      // v747: fatura sem obra — a moeda vem da ficha do cliente
+      let moedaSemObra = invoice && !invoice.projectId ? invoice.currency || "AOA" : "AOA";
+      const semObra = () => {
+        const a = $("inv_areaNeg").value;
+        if (isEdit) return !invoice.projectId;
+        return Boolean(a) && a !== "PROJ";
+      };
+      const cur = () => (semObra() ? moedaSemObra : currentProject?.currency || invoice?.project?.currency || "AOA");
 
       const rcvChoice = $("rcv_choice");
       const rcvFields = $("rcv_fields");
@@ -1462,7 +1475,58 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
         }
         refreshPreview();
       };
-      $("inv_areaNeg").addEventListener("change", aplicarCondicoes);
+      // v747: a Obra só aparece (e é obrigatória) em «Projeto de Eletrificação».
+      // Manutenção, Venda de Produtos e Outros: sem obra, cliente escolhido e sempre Fatura Única.
+      const aplicarSemObra = () => {
+        const sem = semObra();
+        const disp = (el, on) => el && (el.style.display = on ? "" : "none");
+        disp($("inv_obraWrap"), !sem);
+        disp($("inv_tipoWrap"), !sem);
+        disp($("inv_amWrap"), !sem);
+        disp($("inv_tipoHint"), !sem);
+        disp(panel.querySelector(".fte-work-row"), !sem);
+        disp(panel.querySelector("#inv_saveConfig"), !sem);
+        disp($("inv_client"), !sem);
+        disp($("inv_clientSel"), sem);
+        if (sem) {
+          $("inv_type").value = "FU";
+          if (!isEdit) {
+            projectSel.value = "";
+            amHidden.value = "";
+            currentProject = null;
+            obraCfg = {};
+            clienteCond = null;
+          }
+        }
+      };
+      const carregarCliente = async () => {
+        const id = $("inv_clientSel").value;
+        clienteCond = null;
+        if (id) {
+          try {
+            const r = await apiRequest(`/finance/clients/${encodeURIComponent(id)}/billing`);
+            clienteCond = r.clienteCond || {};
+            moedaSemObra = isEdit ? moedaSemObra : r.moeda || "AOA";
+            if (r.nif && !$("inv_nif").value) $("inv_nif").value = r.nif;
+          } catch (err) {
+            toast(err.message || "Falha ao ler a ficha do cliente.", { type: "error" });
+          }
+        }
+        aplicarCondicoes();
+      };
+      $("inv_clientSel").addEventListener("change", carregarCliente);
+      $("inv_areaNeg").addEventListener("change", () => {
+        aplicarSemObra();
+        if (semObra()) {
+          renderContext();
+          if ($("inv_clientSel").value) return void carregarCliente();
+        } else if (!isEdit) {
+          if ($("inv_clientSel").value) $("inv_clientSel").value = "";
+          if ($("inv_type").value === "FU" && !amHidden.value) $("inv_type").value = "";
+          clienteCond = null;
+        }
+        aplicarCondicoes();
+      });
 
       // v748: IVA dos Dados da Empresa (Regime Geral · 14 %)
       if (!isEdit) {
@@ -1774,7 +1838,11 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
         }
       });
 
-      if (projectSel.value || isEdit) loadProjectContext();
+      aplicarSemObra();
+      if (semObra()) {
+        if ($("inv_clientSel").value) carregarCliente();
+        else aplicarCondicoes();
+      } else if (projectSel.value || isEdit) loadProjectContext();
       else aplicarCondicoes();
     },
     onPrimary: async ({ btn, close, panel }) => {
@@ -1842,11 +1910,22 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
         let result = null;
 
         if (isEdit) {
-          result = await apiRequest(`/finance/invoices/${invoice.id}`, { method: "PATCH", body: raw });
+          const extra = !invoice.projectId
+            ? { invoiceType: "FU", businessArea: $("inv_areaNeg").value && $("inv_areaNeg").value !== "PROJ" ? $("inv_areaNeg").value : invoice.businessArea || "OUT", ...($("inv_clientSel").value ? { clientId: $("inv_clientSel").value } : {}) }
+            : {};
+          result = await apiRequest(`/finance/invoices/${invoice.id}`, { method: "PATCH", body: { ...raw, ...extra } });
           toast("Fatura atualizada.", { type: "success" });
         } else {
-          const projectId = $("inv_project").value;
-          if (!projectId) {
+          const area = $("inv_areaNeg").value || null;
+          const sem = Boolean(area) && area !== "PROJ";
+          const projectId = sem ? null : $("inv_project").value;
+          const clientId = sem ? $("inv_clientSel").value : undefined;
+          if (sem && !clientId) {
+            setButtonLoading(btn, false);
+            $("inv_clientSel").focus();
+            return toast("Escolha o cliente da fatura.", { type: "error" });
+          }
+          if (!sem && !projectId) {
             setButtonLoading(btn, false);
             return toast("Selecione a obra / serviço.", { type: "error" });
           }
@@ -1854,8 +1933,10 @@ async function openInvoiceModal(invoice, { file = null } = {}) {
             method: "POST",
             body: {
               ...raw,
+              ...(sem ? { invoiceType: "FU", clientId, currency: $("inv_currencyLbl").textContent || "AOA" } : {}),
+              businessArea: area,
               projectId,
-              measurementId: $("inv_measurement").value || null,
+              measurementId: sem ? null : $("inv_measurement").value || null,
               receivedAmount,
               receivedDate: receivedAmount > 0 ? $("inv_receivedDate").value || null : null,
               receivedMethod: receivedAmount > 0 ? $("inv_receivedMethod").value || null : null,

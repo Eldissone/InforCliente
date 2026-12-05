@@ -104,7 +104,7 @@ function fromReceivables(items, hoje) {
         data,
         estimada: Boolean(i.noDueDate ?? i.dueEstimated),
         valor: round2(i.missingAmount),
-        moeda: i.project?.currency || "AOA",
+        moeda: i.currency || i.project?.currency || "AOA",
         entidade: i.client?.name || i.project?.client?.name || "—",
         doc: [i.docNumber ? `Fatura ${i.docNumber}` : "Fatura", auto].filter(Boolean).join(" · "),
         sub: nomeObra(i.project),

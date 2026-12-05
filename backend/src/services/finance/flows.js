@@ -70,7 +70,7 @@ function flowRecords({ receipts, ledgerItems, calendarItems }) {
   for (const r of receipts || []) {
     const inv = r.invoice || {};
     registos.push({
-      moeda: moedaDe(inv.project?.currency),
+      moeda: moedaDe(inv.currency || inv.project?.currency),
       lado: "R",
       data: dayKey(r.receivedDate),
       valor: round2(r.amount),

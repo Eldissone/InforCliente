@@ -79,6 +79,8 @@ const { custosEmpresa } = require("../services/finance/companyCosts");
 
 /** Tipos de fatura do R1 (protótipo): Auto de Medição, Fatura Única/Final, Marco, Adiantamento, Retenção, Devolução de Retenção, Revisão de Preços, Serviços. */
 const INVOICE_TYPES = ["AM", "FU", "MC", "ADI", "RET", "DRET", "REV", "SERV"];
+const { INVOICE_AREAS, regraObraDaFatura } = require("../services/finance/faturaArea");
+const AREA_LABEL = { PROJ: "Projeto de Eletrificação", MANUT: "Manutenção Preventiva / Corretiva", VENDA: "Venda de Produtos", OUT: "Outros" };
 
 const financeRoutes = express.Router();
 
@@ -205,6 +207,10 @@ function mapInvoice(invoice) {
     hasDocument: Boolean(invoice.documentPath),
     // Tipo de fatura; as antigas com auto contam como «AM».
     invoiceType: invoice.invoiceType || (invoice.measurementId ? "AM" : null),
+    // v747: a moeda é a da obra; sem obra, a da própria fatura
+    currency: invoice.currency || invoice.project?.currency || "AOA",
+    businessArea: invoice.businessArea || (invoice.projectId ? "PROJ" : null),
+    semObra: !invoice.projectId,
     scanSource: invoice.scanSource || null,
     scanModel: invoice.scanModel || null,
   };
@@ -842,6 +848,22 @@ financeRoutes.get(
   })
 );
 
+/** v747/v748: fatura sem obra — as condições e a moeda vêm da ficha do cliente (terceiro). */
+financeRoutes.get(
+  "/clients/:id/billing",
+  view,
+  asyncHandler(async (req, res) => {
+    const client = await prisma.client.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, code: true } });
+    if (!client) return res.status(404).json({ error: "CLIENT_NOT_FOUND" });
+    const [ficha, emp] = await Promise.all([
+      prisma.supplier.findFirst({ where: { clientId: client.id }, select: { nif: true, profile: true } }),
+      prisma.companySetting.findUnique({ where: { key: IVAE.KEY } }),
+    ]);
+    const clienteCond = ficha?.profile && typeof ficha.profile === "object" ? ficha.profile.cliente || null : null;
+    return res.json({ client, nif: ficha?.nif || null, clienteCond, moeda: clienteCond?.moeda || "AOA", ivaEmpresa: { ...IVAE.dadosEmpresa(emp?.value), faturas: IVAE.ivaDasFaturas(emp?.value) } });
+  })
+);
+
 /** v748: Dados da Empresa (regime do IVA e IVA nas faturas emitidas). */
 financeRoutes.get(
   "/iva-empresa",
@@ -978,7 +1000,7 @@ financeRoutes.get(
           receivedDate: { gte: new Date(Date.UTC(ry, rm - 1, 1)), lt: new Date(Date.UTC(ry, rm, 1)) },
           invoice: { ...(projectId ? { projectId: String(projectId) } : {}), ...(clientId ? { clientId: String(clientId) } : {}) },
         },
-        select: { amount: true, invoice: { select: { project: { select: { currency: true } } } } },
+        select: { amount: true, invoice: { select: { currency: true, project: { select: { currency: true } } } } },
       }),
       prisma.measurementReport.findMany({
         where: { status: "APPROVED", invoices: { none: {} }, project: projWhere },
@@ -994,7 +1016,7 @@ financeRoutes.get(
     ]);
     const receivedThisMonth = {};
     for (const r of recMes) {
-      const m = String(r.invoice?.project?.currency || "AOA").toUpperCase();
+      const m = String(r.invoice?.currency || r.invoice?.project?.currency || "AOA").toUpperCase();
       receivedThisMonth[m] = round2((receivedThisMonth[m] || 0) + toNumber(r.amount));
     }
     const planeados = await loadPlannedAsReports(projectId || clientId ? { project: projWhere } : {});
@@ -1035,7 +1057,10 @@ financeRoutes.post(
   asyncHandler(async (req, res) => {
     const body = z
       .object({
-        projectId: z.string().min(1),
+        // v747: só «Projeto de Eletrificação» tem obra; as outras áreas têm o cliente.
+        projectId: z.string().min(1).nullable().optional(),
+        businessArea: z.enum(INVOICE_AREAS).nullable().optional(),
+        currency: z.string().min(3).max(3).nullable().optional(),
         clientId: z.string().nullable().optional(),
         measurementId: z.string().nullable().optional(),
         docNumber: z.string().nullable().optional(),
@@ -1059,20 +1084,28 @@ financeRoutes.post(
       })
       .parse(req.body);
 
-    const project = await prisma.project.findUnique({
-      where: { id: body.projectId },
-      select: {
-        id: true,
-        clientId: true,
-        budgetTotal: true,
-        billingVatCativo: true,
-        billingVatPercent: true,
-        billingWithholdingPercent: true,
-        billingCarPercent: true,
-        billingGuaranteePercent: true,
-      },
-    });
-    if (!project) return res.status(404).json({ error: "PROJECT_NOT_FOUND" });
+    const regra = regraObraDaFatura(body);
+    if (regra) return res.status(400).json(regra);
+    const project = body.projectId
+      ? await prisma.project.findUnique({
+          where: { id: body.projectId },
+          select: {
+            id: true,
+            clientId: true,
+            budgetTotal: true,
+            billingVatCativo: true,
+            billingVatPercent: true,
+            billingWithholdingPercent: true,
+            billingCarPercent: true,
+            billingGuaranteePercent: true,
+          },
+        })
+      : null;
+    if (body.projectId && !project) return res.status(404).json({ error: "PROJECT_NOT_FOUND" });
+    if (!project) {
+      const cli = await prisma.client.findUnique({ where: { id: body.clientId }, select: { id: true } });
+      if (!cli) return res.status(404).json({ error: "CLIENT_NOT_FOUND", message: "Cliente não encontrado." });
+    }
 
     const docDate = parseOptionalDate(body.docDate);
     const dueDate = parseOptionalDate(body.dueDate);
@@ -1088,10 +1121,10 @@ financeRoutes.post(
       });
     }
 
-    const amError = await measurementError(body.measurementId, project.id);
+    const amError = project ? await measurementError(body.measurementId, project.id) : null;
     if (amError) return res.status(409).json({ error: "MEASUREMENT_NOT_BILLABLE", message: amError });
 
-    const amounts = computeInvoiceAmounts(body, project);
+    const amounts = computeInvoiceAmounts(body, project || {});
 
     const receivedAmount = round2(body.receivedAmount || 0);
     if (receivedAmount > amounts.netAmount + 0.005) {
@@ -1105,20 +1138,23 @@ financeRoutes.post(
       return res.status(400).json({ error: "RECEIVED_BEFORE_DOC", message: "O recebimento não pode ser anterior à data da fatura." });
     }
 
-    // % Obra = valor ilíquido faturado / venda prevista da obra.
-    const base = await loadProjectBillingBase(project.id);
-    const workPercent = invoiceWorkPercent(amounts.grossAmount, base);
-    const warnings = invoiceWarnings(amounts.grossAmount, base);
+    // % Obra = valor ilíquido faturado / venda prevista da obra (só com obra).
+    const base = project ? await loadProjectBillingBase(project.id) : null;
+    const workPercent = base ? invoiceWorkPercent(amounts.grossAmount, base) : null;
+    const warnings = base ? invoiceWarnings(amounts.grossAmount, base) : [];
 
     // Fatura e recebimento inicial gravam-se juntos (tudo ou nada).
     const invoice = await prisma.$transaction(async (tx) => {
       const created = await tx.invoice.create({
       data: {
-        projectId: body.projectId,
-        clientId: body.clientId ?? project.clientId ?? null,
-        measurementId: body.measurementId || null,
+        projectId: project ? project.id : null,
+        businessArea: body.businessArea || (project ? null : "OUT"),
+        currency: project ? null : (body.currency || "AOA").toUpperCase(),
+        clientId: body.clientId ?? project?.clientId ?? null,
+        measurementId: project ? body.measurementId || null : null,
         docNumber,
-        invoiceType: body.invoiceType || (body.measurementId ? "AM" : null),
+        // v747: sem obra é sempre Fatura Única
+        invoiceType: project ? body.invoiceType || (body.measurementId ? "AM" : null) : "FU",
         docDate,
         dueDate,
         grossAmount: amounts.grossAmount,
@@ -1190,6 +1226,7 @@ financeRoutes.patch(
     const body = z
       .object({
         clientId: z.string().nullable().optional(),
+        businessArea: z.enum(INVOICE_AREAS).nullable().optional(),
         measurementId: z.string().nullable().optional(),
         docNumber: z.string().nullable().optional(),
         invoiceType: z.enum(INVOICE_TYPES).nullable().optional(),
@@ -1225,7 +1262,13 @@ financeRoutes.patch(
       if (dateError) return res.status(dateError.status).json(dateError.body);
     }
 
-    const project = await prisma.project.findUnique({
+    if (!existing.projectId && (body.measurementId || (body.invoiceType && body.invoiceType !== "FU"))) {
+      return res.status(400).json({ error: "SEM_OBRA", message: "Uma fatura sem obra é sempre Fatura Única (sem autos de medição)." });
+    }
+    if (body.businessArea && body.businessArea !== "PROJ" && existing.projectId) {
+      return res.status(400).json({ error: "COM_OBRA", message: "Esta fatura tem obra: a área de negócio é Projeto de Eletrificação." });
+    }
+    const project = !existing.projectId ? null : await prisma.project.findUnique({
       where: { id: existing.projectId },
       select: {
         budgetTotal: true,
@@ -1245,6 +1288,7 @@ financeRoutes.patch(
         where: { id: req.params.id },
         data: {
           ...(body.clientId !== undefined ? { clientId: body.clientId } : {}),
+          ...(body.businessArea !== undefined ? { businessArea: body.businessArea } : {}),
           ...(body.docNumber !== undefined ? { docNumber: body.docNumber } : {}),
           ...(body.invoiceType !== undefined ? { invoiceType: body.invoiceType } : {}),
           ...(body.dueDate !== undefined ? { dueDate: parseOptionalDate(body.dueDate) } : {}),
@@ -1292,14 +1336,15 @@ financeRoutes.patch(
       });
     }
 
-    const base = await loadProjectBillingBase(existing.projectId, { excludeInvoiceId: existing.id });
-    const workPercent = invoiceWorkPercent(amounts.grossAmount, base);
-    const warnings = invoiceWarnings(amounts.grossAmount, base);
+    const base = existing.projectId ? await loadProjectBillingBase(existing.projectId, { excludeInvoiceId: existing.id }) : null;
+    const workPercent = base ? invoiceWorkPercent(amounts.grossAmount, base) : null;
+    const warnings = base ? invoiceWarnings(amounts.grossAmount, base) : [];
 
     const invoice = await prisma.invoice.update({
       where: { id: req.params.id },
       data: {
         ...(body.clientId !== undefined ? { clientId: body.clientId } : {}),
+        ...(body.businessArea !== undefined ? { businessArea: body.businessArea } : {}),
         ...(body.measurementId !== undefined ? { measurementId: body.measurementId } : {}),
         ...(body.docNumber !== undefined ? { docNumber: body.docNumber } : {}),
         ...(body.invoiceType !== undefined ? { invoiceType: body.invoiceType } : {}),
@@ -2723,7 +2768,7 @@ async function dadosEncontro(supplierId = null) {
     prisma.invoice.findMany({
       select: {
         id: true, clientId: true, docNumber: true, invoiceType: true, docDate: true, dueDate: true, netAmount: true, grossAmount: true,
-        receivedAmount: true, creditedAmount: true, carInsuranceAmount: true,
+        receivedAmount: true, creditedAmount: true, carInsuranceAmount: true, currency: true,
         project: { select: { id: true, code: true, name: true, currency: true, clientId: true } },
       },
       orderBy: { docDate: "asc" },
@@ -2736,7 +2781,7 @@ async function dadosEncontro(supplierId = null) {
     lerEncontros(),
   ]);
   const invoices = invRows
-    .filter((i) => (i.project?.currency || "AOA") === "AOA")
+    .filter((i) => (i.currency || i.project?.currency || "AOA") === "AOA")
     .map((i) => ({ ...i, clientId: i.clientId || i.project?.clientId || null, netAmount: toNumber(i.netAmount ?? i.grossAmount), receivedAmount: toNumber(i.receivedAmount), creditedAmount: toNumber(i.creditedAmount), carInsuranceAmount: toNumber(i.carInsuranceAmount) }))
     .filter((i) => i.clientId);
   const orders = ordRows
@@ -2918,10 +2963,10 @@ financeRoutes.get(
     const ledger = await buildCostLedger();
     const [invoices, receipts, porReceber, balances, fin] = await Promise.all([
       prisma.invoice.findMany({
-        select: { docDate: true, grossAmount: true, vatAmount: true, projectId: true, project: { select: { currency: true } } },
+        select: { docDate: true, grossAmount: true, vatAmount: true, projectId: true, currency: true, project: { select: { currency: true } } },
       }),
       prisma.invoiceReceipt.findMany({
-        select: { amount: true, receivedDate: true, invoice: { select: { projectId: true, project: { select: { currency: true } } } } },
+        select: { amount: true, receivedDate: true, invoice: { select: { projectId: true, currency: true, project: { select: { currency: true } } } } },
       }),
       buildReceivables(),
       loadBankBalances(),
@@ -2942,10 +2987,10 @@ financeRoutes.get(
     const base = {
       moeda,
       obra,
-      faturas: invoices.map((i) => ({ docDate: i.docDate, gross: i.grossAmount, vat: i.vatAmount, projectId: i.projectId, moeda: i.project?.currency })),
-      recebimentos: receipts.map((r) => ({ receivedDate: r.receivedDate, amount: r.amount, projectId: r.invoice?.projectId, moeda: r.invoice?.project?.currency })),
+      faturas: invoices.map((i) => ({ docDate: i.docDate, gross: i.grossAmount, vat: i.vatAmount, projectId: i.projectId, moeda: i.currency || i.project?.currency })),
+      recebimentos: receipts.map((r) => ({ receivedDate: r.receivedDate, amount: r.amount, projectId: r.invoice?.projectId, moeda: r.invoice?.currency || r.invoice?.project?.currency })),
       saidas: FLX.paidOutflows(ledger.items),
-      porReceber: porReceber.map((x) => ({ missingAmount: x.missingAmount, daysLate: x.daysLate, projectId: x.project?.id || x.projectId, moeda: x.project?.currency })),
+      porReceber: porReceber.map((x) => ({ missingAmount: x.missingAmount, daysLate: x.daysLate, projectId: x.project?.id || x.projectId, moeda: x.currency || x.project?.currency })),
       porPagar: porPagar.map((x) => ({ payable: x.payable, daysLate: x.daysLate, stage: x.stage, projectId: x.projectId, moeda: x.currency })),
       saldos: balances.items,
       obras: fin.items,
@@ -3357,7 +3402,7 @@ financeRoutes.get(
     const [faturas, pedidos] = await Promise.all([
       prisma.invoice.findMany({
         where: { docDate: { gte: desde } },
-        select: { docDate: true, vatAmount: true, withholdingAmount: true, project: { select: { currency: true } } },
+        select: { docDate: true, vatAmount: true, withholdingAmount: true, currency: true, project: { select: { currency: true } } },
       }),
       prisma.purchaseOrder.findMany({
         where: { deletedAt: null, createdAt: { gte: desde }, status: { in: ["APROVADO", "EM_PAGAMENTO", "CONCLUIDO"] }, requestType: { notIn: ["IMPOSTOS", "PESSOAL", "EMPRESTIMO"] } },
@@ -3369,7 +3414,7 @@ financeRoutes.get(
       ...TAX.ivaRetencoes({
         hoje,
         mes: /^\d{4}-\d{2}$/.test(String(req.query.mes || "")) ? String(req.query.mes) : null,
-        faturas: faturas.map((f) => ({ docDate: f.docDate, vatAmount: f.vatAmount, withholdingAmount: f.withholdingAmount, moeda: f.project?.currency })),
+        faturas: faturas.map((f) => ({ docDate: f.docDate, vatAmount: f.vatAmount, withholdingAmount: f.withholdingAmount, moeda: f.currency || f.project?.currency })),
         pedidos: pedidos.map((o) => {
           const t = taxOrderTotals(o);
           return { id: o.id, number: o.number, createdAt: o.createdAt, fornecedor: o.supplier?.name || o.supplierName, nif: o.supplier?.nif || null, moeda: o.currency, base: t.base, vat: t.vat, withheld: t.withheld };
@@ -4635,7 +4680,7 @@ async function loadInvoicesForAccounts() {
       received: m.receivedAmount,
       credited: m.creditedAmount,
       creditNotes: inv.creditNotes,
-      currency: inv.project?.currency || "AOA",
+      currency: m.currency,
       client: m.client,
       project: inv.project,
       measurement: inv.measurement,
@@ -4725,6 +4770,7 @@ financeRoutes.get(
           invoice: {
             select: {
               docNumber: true,
+              currency: true,
               client: { select: { name: true } },
               project: { select: { code: true, name: true, currency: true, client: { select: { name: true } } } },
             },
@@ -5215,6 +5261,8 @@ financeRoutes.get(
           grossAmount: true,
           vatAmount: true,
           receivedAmount: true,
+          currency: true,
+          businessArea: true,
           project: { select: { projectType: true, currency: true } },
         },
       }),
@@ -5238,8 +5286,9 @@ financeRoutes.get(
           gross: toNumber(f.grossAmount),
           vat: toNumber(f.vatAmount),
           received: toNumber(f.receivedAmount),
-          moeda: f.project?.currency || "AOA",
-          tipo: f.project?.projectType,
+          moeda: f.currency || f.project?.currency || "AOA",
+          // v747: a fatura sem obra conta na sua área de negócio
+          tipo: f.project ? f.project.projectType : AREA_LABEL[f.businessArea] || "Outros",
         })),
         obras: projetos.map((p) => ({ tipo: p.projectType, moeda: p.currency || "AOA", custoPago: pago.get(p.id) || 0 })),
         ano,

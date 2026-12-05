@@ -2397,7 +2397,13 @@ enum CostConfirmationStatus {
 // Fatura emitida ao cliente (receita) — folha "RECEBIMENTOS – REGISTO".
 model Invoice {
   id                 String        @id @default(cuid())
-  projectId          String
+  /// Protótipo v747: só as faturas de «Projeto de Eletrificação» têm obra; Manutenção,
+  /// Venda de Produtos e Outros ficam sem obra (o cliente é escolhido diretamente).
+  projectId          String?
+  /// Área de negócio: PROJ (Projeto de Eletrificação) · MANUT · VENDA · OUT
+  businessArea       String?
+  /// Moeda da fatura sem obra (a das faturas com obra é a da obra)
+  currency           String?
   clientId           String?
   measurementId      String? // Auto de Medição (AM) associado
   docNumber          String?
@@ -2441,7 +2447,7 @@ model Invoice {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project     Project?           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   client      Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
   measurement MeasurementReport? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
   receipts    InvoiceReceipt[]
