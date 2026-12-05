@@ -8,6 +8,7 @@
  *    secção de Alocação atual («+ Nova alocação deste cartão» e «Ver histórico») e botão «Eliminar».
  */
 
+import { abrirGerirCartao } from "./gerirCartao.js";
 import { apiRequest } from "../../services/api.js";
 import { can } from "../permissions.js";
 import { openModal, toast } from "../ui.js";
@@ -135,6 +136,11 @@ function somaMeses(ym, n) {
 }
 export function estadoCartao(c) {
   if (!c) return null;
+  // O servidor já calcula o estado (v742/v746: anulado, novo cartão pedido, sem cartão…).
+  if (c.estado && !c.damagedReturn) {
+    const cls = { ok: "fcal-pill--good", breve: "fcal-pill--warn", semval: "fcal-pill--warn", caducado: "fcal-pill--bad", pedido: "fcal-pill--blue", anulado: "fcal-pill--bad" }[c.estado.k] || "fcal-pill--slate";
+    return { ...c.estado, cls };
+  }
   if (c.active === false) return { k: "inativa", t: "Conta Inativa", cls: "fcal-pill--slate" };
   if (c.damagedReturn) return { k: "estragado", t: "Estragado", cls: "fcal-pill--bad" };
   const v = String(c.validade || "").slice(0, 7);
@@ -298,7 +304,7 @@ function desenhar() {
             <td>${tipoPill(c.type)}</td>
             <td>${c.lastDigits ? `•••• ${esc(c.lastDigits)}` : '<span class="fx2-mut">—</span>'}</td>
             <td>${fmtMes(c.validade)}</td>
-            <td><span class="fcal-pill ${ec.cls}" title="${esc(tituloEc)}">${esc(ec.t)}</span></td>
+            <td data-gcopen="${esc(c.id)}" title="Gerir o cartão"><span class="fcal-pill ${ec.cls}" title="${esc(ec.bloq ? `${tituloEc} — não se pode alocar: ${ec.bloq}` : tituloEc)}" style="cursor:pointer">${esc(ec.t)}</span></td>
             <td>${resp ? esc(resp) : '<span class="fx2-mut">—</span>'}</td>
             <td>${temObra ? esc(obraNome(c.allocation?.project || c.project)) : '<span class="fx2-mut">—</span>'}</td>
             <td>${c.allocation?.startDate ? fmtData(c.allocation.startDate) : '<span class="fx2-mut">—</span>'}</td>
@@ -467,11 +473,18 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
           <input id="ct_iban" class="finance-input" value="${esc(c.iban || "")}" placeholder="AO06 0000 0000 0000 0000 0000 0" ${editavel ? "" : "disabled"}>
         </div>
         <div class="finance-field">
+          <label class="finance-label">Tem Cartão?</label>
+          <select id="ct_temc" class="finance-input" ${editavel ? "" : "disabled"}>
+            <option value="1"${c.hasCard !== false ? " selected" : ""}>Sim</option>
+            <option value="0"${c.hasCard === false ? " selected" : ""}>Não (conta sem cartão)</option>
+          </select>
+          <small class="fx2-mut" style="font-size:11px">sem cartão, a conta não aparece para alocar</small>
+        </div>
+        <div class="finance-field" data-ct-cartao>
           <label class="finance-label">Validade do cartão</label>
           <input id="ct_val" class="finance-input" type="month" value="${esc(c.validade || "")}" ${editavel ? "" : "disabled"}>
-          <small class="fx2-mut" style="font-size:11px">se tiver cartão associado</small>
         </div>
-        <div class="finance-field">
+        <div class="finance-field" data-ct-cartao>
           <label class="finance-label">Últimos 4 dígitos do cartão</label>
           <input id="ct_u4" class="finance-input" maxlength="4" value="${esc(c.lastDigits || "")}" placeholder="ex.: 4821" ${editavel ? "" : "disabled"}>
         </div>
@@ -598,6 +611,14 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
     if (box) box.style.display = ev.target.value === "CREDITO" ? "block" : "none";
   });
 
+  // v746: «Tem Cartão?» — sem cartão, escondem-se a validade e os dígitos
+  const mostrarCartao = () => {
+    const tem = $("#ct_temc")?.value !== "0";
+    panel.querySelectorAll("[data-ct-cartao]").forEach((x) => (x.style.display = tem ? "" : "none"));
+  };
+  $("#ct_temc")?.addEventListener("change", mostrarCartao);
+  mostrarCartao();
+
   // Auto-preencher o banco pelo código IBAN (AO06 + 4 dígitos do banco)
   $("#ct_iban")?.addEventListener("input", (ev) => {
     const clean = String(ev.target.value || "").replace(/\s+/g, "").toUpperCase();
@@ -649,8 +670,9 @@ export function abrirModalConta(conta = null, { todasContas = [], obras = [], ex
       bank,
       accountNumber: ($("#ct_num")?.value || "").replace(/\s+/g, ""),
       iban: ($("#ct_iban")?.value || "").replace(/\s+/g, "").toUpperCase(),
-      validade: ($("#ct_val")?.value || "").trim(),
-      lastDigits: ($("#ct_u4")?.value || "").replace(/\s+/g, "").slice(-4),
+      hasCard: $("#ct_temc")?.value !== "0",
+      validade: $("#ct_temc")?.value === "0" ? "" : ($("#ct_val")?.value || "").trim(),
+      lastDigits: $("#ct_temc")?.value === "0" ? "" : ($("#ct_u4")?.value || "").replace(/\s+/g, "").slice(-4),
       currency: $("#ct_moeda")?.value || "AOA",
       initialBalance: Number($("#ct_sini")?.value) || 0,
       initialBalanceDate: $("#ct_dini")?.value || "",
@@ -722,6 +744,12 @@ export async function render() {
       S.t = "";
       S.e = "A";
       return desenhar();
+    }
+    const gc = e.target.closest("[data-gcopen]");
+    if (gc && S.d?.items) {
+      const conta = S.d.items.find((x) => String(x.id) === String(gc.dataset.gcopen));
+      if (conta) abrirGerirCartao(conta, { onSaved: carregar });
+      return;
     }
     const ord = e.target.closest("[data-t5sort]");
     if (ord) {

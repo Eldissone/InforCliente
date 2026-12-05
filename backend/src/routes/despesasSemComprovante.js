@@ -20,6 +20,7 @@ const { asyncHandler } = require("../utils/http");
 const { uploadToSupabase } = require("../utils/storage");
 const PT = require("../services/purchase/purchaseTotals");
 const D = require("../services/finance/despesasSemComprovante");
+const HC = require("../services/finance/historicoConciliacao");
 const { checkUserPermission } = require("../services/permissionResolver");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 
@@ -148,10 +149,22 @@ router.get(
     const P = await projetosDe(L.map((d) => d.projectId));
     // v705: coluna «Conciliação» — os pedidos ligados já têm a saída do banco conciliada?
     const pedidos = [...new Set(L.flatMap((d) => (Array.isArray(d.lines) ? d.lines : []).map((l) => l.purchaseOrderId)).filter(Boolean))];
-    const conc = new Set(
-      pedidos.length ? (await prisma.bankMovement.findMany({ where: { purchaseOrderId: { in: pedidos } }, select: { purchaseOrderId: true } })).map((m) => m.purchaseOrderId) : []
-    );
-    res.json({ items: L.map((d) => ({ ...mapa(d, P), conciliacao: D.estadoConciliacao(d.lines, conc) })) });
+    // v740 (ponto 4): os movimentos bancários com que cada despesa foi conciliada
+    const movs = pedidos.length
+      ? await prisma.bankMovement.findMany({
+          where: { purchaseOrderId: { in: pedidos } },
+          select: { id: true, purchaseOrderId: true, movementDate: true, amount: true, description: true, card: { select: { label: true } } },
+          orderBy: { movementDate: "asc" },
+        })
+      : [];
+    const conc = new Set(movs.map((m) => m.purchaseOrderId));
+    const movsDe = (d) => {
+      const P0 = new Set((Array.isArray(d.lines) ? d.lines : []).map((l) => l.purchaseOrderId).filter(Boolean));
+      return movs
+        .filter((m) => P0.has(m.purchaseOrderId))
+        .map((m) => ({ id: m.id, data: m.movementDate, valor: Math.abs(Number(m.amount) || 0), conta: m.card?.label || "", descricao: m.description || "" }));
+    };
+    res.json({ items: L.map((d) => ({ ...mapa(d, P), conciliacao: D.estadoConciliacao(d.lines, conc), movimentos: movsDe(d) })) });
   })
 );
 
@@ -422,7 +435,10 @@ router.post(
             ? `Pago e conciliado com a saída de ${conta || "banco"} de ${new Date(dataPag).toISOString().slice(0, 10)} (despesa sem comprovante ${d.number})`
             : `Pago pelo fundo de maneio (despesa sem comprovante ${d.number}). Fica por conciliar com a saída do cartão.`,
         });
-        if (mov) await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+        if (mov) {
+          await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+          await HC.registar(tx, mov.id, { a: "Conciliado", t: `Despesa sem comprovante ${d.number} · pedido ${order.number}`, v: mov.amount, por: req.user?.name || req.user?.email || "" });
+        }
       }
       const nota = pago ? (mov ? " — pago e conciliado" : " — pago (por conciliar)") : " — por aprovar";
       const dd = await tx.expenseNoReceipt.update({ where: { id: d.id }, data: { lines, history: hist(d, `Pedido de pagamento ${order.number} criado para as linhas sem pedido${nota}`, req) } });

@@ -27,6 +27,7 @@ const fileUpload = multer({
 
 const PT = require("../services/purchase/purchaseTotals");
 const { anexoRepetido } = require("../services/purchase/anexos");
+const HC = require("../services/finance/historicoConciliacao");
 const { registarPagamentoPedido } = require("../services/purchase/registarPagamento");
 
 const purchaseRouter = express.Router();
@@ -522,6 +523,13 @@ purchaseRouter.post(
 
     await prisma.$transaction(async (tx) => {
       await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: primaryOrderId } });
+      // v740: histórico de conciliação do movimento
+      await HC.registar(tx, mov.id, {
+        a: mov.purchaseOrderId ? "Conciliação alterada" : "Conciliado",
+        t: `Pedido${allocations.length > 1 ? "s" : ""} ${allocations.map((a) => orderById.get(a.orderId)?.number || a.orderId).join(", ")}${partial ? " (em parte)" : ""}`,
+        v: allocations.reduce((s2, a) => s2 + (Number(a.amount) || 0), 0),
+        por: HC.quem(req),
+      });
       for (const a of allocations) {
         const order = orderById.get(a.orderId);
         const valor = a.amount;
@@ -689,6 +697,12 @@ purchaseRouter.post(
 
     await prisma.$transaction(async (tx) => {
       await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+      await HC.registar(tx, mov.id, {
+        a: mov.purchaseOrderId && mov.purchaseOrderId !== order.id ? "Conciliação alterada" : "Conciliado",
+        t: `Pedido ${order.number}${order.supplierName ? ` · ${order.supplierName}` : ""}`,
+        v: valor,
+        por: HC.quem(req),
+      });
       if (!registar) return;
       const plan = order.paymentPlan;
       if (!plan) {
@@ -774,8 +788,10 @@ purchaseRouter.delete(
     const repMap = await loadConcReparticoes();
     const hasRep = Boolean(repMap[req.params.movementId]);
     if (!mov || (mov.purchaseOrderId !== req.params.id && !hasRep)) return res.status(404).json({ error: "NOT_LINKED" });
+    const pedidoDesligado = await prisma.purchaseOrder.findUnique({ where: { id: req.params.id }, select: { number: true } });
     await prisma.$transaction(async (tx) => {
       await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: null } });
+      await HC.registar(tx, mov.id, { a: "Desconciliado", t: `Pedido ${pedidoDesligado?.number || req.params.id}${hasRep ? " (e a repartição)" : ""}`, por: HC.quem(req) });
       if (repMap[mov.id]) {
         delete repMap[mov.id];
         await saveConcReparticoes(repMap, tx);

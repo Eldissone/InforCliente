@@ -1321,6 +1321,19 @@ model PettyCashCard {
   currentBalance   Decimal           @default(0) @db.Decimal(16, 2)
   active           Boolean           @default(true)
   createdAt        DateTime          @default(now())
+  /// Protótipo v742/v746 — estado do cartão da conta (Gerir Cartão).
+  /// «Tem Cartão?» da ficha da conta.
+  hasCard          Boolean           @default(true)
+  /// ATIVO | PEDIDO (novo cartão pedido) | ANULADO (a conta pode continuar ativa)
+  cardStatus       String            @default("ATIVO")
+  /// O que aconteceu ao cartão anulado: Estragado, Perdido / Roubado, Bloqueado, Outro, Caducado
+  cardReason       String?
+  /// Pedido de novo cartão: { em, por, motivo }
+  cardRequest      Json?
+  /// Histórico de cada conta: [{ d, por, t }]
+  cardHistory      Json              @default("[]")
+  /// Cartões que a conta já teve: [{ ult4, validade, ate, motivo, por }]
+  previousCards    Json              @default("[]")
 
   fund                  PettyCashFund                   @relation(fields: [fundId], references: [id], onDelete: Cascade)
   movements             PettyCashMovement[]
@@ -2513,6 +2526,8 @@ model BankMovement {
   notes           String?
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
+  /// Protótipo v740: histórico de conciliação deste movimento — [{ d, por, a, t, v }] (os 40 mais recentes)
+  reconciliationLog Json              @default("[]")
 
   statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
   card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)

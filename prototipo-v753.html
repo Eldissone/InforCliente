@@ -5755,7 +5755,7 @@ FXDRAW.terc=()=>{try{cotReady();cliSub()}catch(e){}const L=reglLoad(),t=FXD.o,E=
    ${t.isCli?tSel("setCli","Setor / categoria (cliente)",L.setCli,{nw:1,gk:"setCli"}):""}${t.isCli&&t.setCli==="__new"?fxIn("_novoSetCli","Novo setor de cliente",{req:1}):""}
    ${t.isForn?tSel("setForn","Setor / categoria (fornecedor)",L.setForn,{nw:1,gk:"setForn"}):""}${t.isForn&&t.setForn==="__new"?fxIn("_novoSetForn","Novo setor de fornecedor",{req:1}):""}
    ${tSel("pais","País",PAISES,{req:1})}${ao?tSel("provincia","Região / província",PROV_AO.filter(p=>p!=="Fora de Angola"),{req:1}):fxIn("provincia","Região / província")}${fxIn("morada","Morada",{w:2,ph:"rua, n.º, cidade"})}</div></section>
-  ${t.isCli||t.isForn?`<section class="fxsec"><h3>Condições fiscais / financeiras</h3>${t.isCli?`<div class="small muted" style="margin:0 0 4px"><b>Como cliente</b></div><div class="fxg tcnd">${tSel("cli.cond","Cond. pagamento",COND_PAG,{req:1})}${tSel("cli.regIva","Regime de IVA",L.regIva,{r:1})}${/geral|14/i.test(t.cli.regIva||"")?fxIn("cli.ivaCativo","IVA cativo",{t:"sel",req:1,opts:[["","— escolher —"],["Não","Não"],["Sim","Sim"]]}):""}${fxIn("cli.segCons","Seguro construção",{t:"sel",r:1,opts:["Não","Sim"]})}${t.cli.segCons==="Sim"?fxIn("cli.segConsP","Seguro constr. (%)",{t:"number"}):""}${fxIn("cli.segGar","Seguro garantia",{t:"sel",r:1,opts:["Não","Sim"]})}${t.cli.segGar==="Sim"?fxIn("cli.segGarP","Garantia (%)",{t:"number"})+fxIn("cli.segGarPrazo","Prazo garantia",{t:"sel",opts:[["","— escolher —"],"6 meses","1 ano","2 anos","3 anos","5 anos"]}):""}${fxIn("cli.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`:""}
+  ${t.isCli||t.isForn?`<section class="fxsec"><h3>Condições fiscais / financeiras</h3>${t.isCli?`<div class="small muted" style="margin:0 0 4px"><b>Como cliente</b></div><div class="fxg tcnd">${tSel("cli.cond","Cond. pagamento",COND_PAG,{req:1})}${true?fxIn("cli.ivaCativo","IVA cativo",{t:"sel",req:1,opts:[["","— escolher —"],["Não","Não"],["Sim","Sim"]]}):""}${fxIn("cli.segCons","Seguro construção",{t:"sel",r:1,opts:["Não","Sim"]})}${t.cli.segCons==="Sim"?fxIn("cli.segConsP","Seguro constr. (%)",{t:"number"}):""}${fxIn("cli.segGar","Seguro garantia",{t:"sel",r:1,opts:["Não","Sim"]})}${t.cli.segGar==="Sim"?fxIn("cli.segGarP","Garantia (%)",{t:"number"})+fxIn("cli.segGarPrazo","Prazo garantia",{t:"sel",opts:[["","— escolher —"],"6 meses","1 ano","2 anos","3 anos","5 anos"]}):""}${fxIn("cli.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`:""}
    ${t.isForn?`<div class="small muted" style="margin:6px 0 4px"><b>Como fornecedor</b></div><div class="fxg tcnd">${tSel("forn.cond","Cond. pagamento",COND_PAG,{req:1})}${tSel("forn.regIva","Regime de IVA",L.regIva,{nw:1,gk:"regIva"})}${t.forn.regIva==="__new"?fxIn("_novoRegIva","Novo regime de IVA",{req:1}):""}${fxIn("forn.retFonte","Retenção na fonte",{t:"sel",r:1,req:1,opts:[["","— escolher —"],["Não","Não"],["Sim","Sim"]]})}${t.forn.retFonte==="Sim"?((isBlank(t.forn.retFonteP)?t.forn.retFonteP=6.5:0),fxIn("forn.retFonteP","Retenção (%)",{t:"number"})):""}${fxIn("forn.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`:""}</section>`:""}
   <section class="fxsec"><h3>Contas bancárias <span class="small muted" style="font-weight:400">(opcional — IBAN e/ou n.º de conta; pode acrescentar mais tarde)</span></h3>${t.bancos.map((b,i)=>`<div class="fxg" style="align-items:end">${fxIn(`bancos.${i}.iban`,"IBAN",{w:2,r:1,ph:"AO06 0000 0000 0000 0000 0000 0"})}${fxIn(`bancos.${i}.conta`,"N.º de conta",{ph:"ex.: 123456789 10 001"})}${fxIn(`bancos.${i}.banco`,"Banco",{t:"sel",opts:[["","—"],...bancoOpts(b.banco)]})}${fxIn(`bancos.${i}.desc`,"Descrição (opcional)",{w:2,ph:"ex.: conta para pagamentos em USD · conta da obra X"})}<label><span>&nbsp;</span><button type="button" class="lnk small muted" data-fxo="frm|bancos.${i}" style="text-align:left">Retirar</button></label></div>`).join("")}<button type="button" class="btn sm" data-fxo="tercadd|bancos">+ Adicionar conta bancária</button></section>
   <section class="fxsec"><h3>Contactos</h3>${t.contactos.map((c,i)=>`<div class="fxg" style="align-items:end">${fxIn(`contactos.${i}.nome`,"Nome")}${fxIn(`contactos.${i}.cargo`,"Cargo")}${fxIn(`contactos.${i}.tel`,"Telefone")}${fxIn(`contactos.${i}.email`,"Email")}<label><span>&nbsp;</span><button type="button" class="lnk small muted" data-fxo="frm|contactos.${i}" style="text-align:left">Retirar</button></label></div>`).join("")}<button type="button" class="btn sm" data-fxo="tercadd|contactos">+ Adicionar contacto</button></section>
@@ -5985,6 +5985,7 @@ async function concOk0(){const L=concMovs(),o=FXD.o;if(!L.length)return;const m=
     if(md==="fm"||(md==="need"&&!rpFats(r).length)){if(add.length){const E=fatCheck(add,md==="fm");if(E.length){st.textContent="Falta preencher nas faturas: "+E.join(", ")+" (ou apague a linha e junte a fatura depois).";return}}}else{add=[];selI=[]}
     const MX=(o.multi||[]).map(id=>FX.rp.find(q=>q.id===id)).filter(q=>q&&q.id!==r.id),mxTot=MX.reduce((s,q)=>s+Math.max(0,rpTot(q).tot-rpPago(q)),0);
     const __fr=Math.max(0,x.x.val-x.x.pg),__exc=Math.round((tot-mxTot-__fr)*100)/100;let __excOk=false;const __ord=[r,...MX].map(q=>({q,f:q===r?__fr:Math.max(0,rpTot(q).tot-rpPago(q)),d:(((rpFats(q)||[]).map(f=>f.data).filter(Boolean).sort())[0])||q.data||""})).sort((a,b)=>String(a.d).localeCompare(String(b.d))||String(a.q.num||"").localeCompare(String(b.q.num||"")));let __left=tot;const __A=new Map();__ord.forEach(z=>{const v=Math.min(z.f,Math.max(0,__left));__left-=v;__A.set(z.q.id,Math.round(v*100)/100)});
+    if(o.pagar&&x.x.e!=="Pago"&&r.estado==="Por aprovar"){r.estado="Aprovado";r.aprov=Object.assign({},r.aprov||{},{por:meNome(),data:isoToday(),auto:"pago no banco (conciliação)"});r.hist=(r.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Aprovação dispensada: pagamento confirmado pelo banco (conciliação de "+fmtD(m.data)+")"}])}
     if(o.pagar&&x.x.e!=="Pago"&&__exc>0.5&&!["Por aprovar","Rejeitado","Em pausa"].includes(r.estado)){if(!await uiConfirm("A saída de "+fmtN(tot,2)+" é maior do que falta pagar no(s) pedido(s) escolhido(s) ("+fmtN(mxTot+__fr,2)+").\n\nO excesso de "+fmtN(__exc,2)+" fica como ADIANTAMENTO a "+rpTerc(r)+" — aparece na conta corrente e abate nas próximas faturas.\n\nSe esta saída também paga outro pedido (outra fatura), cancele e marque-o em «Esta saída paga vários pedidos?».\n\nContinuar com o excesso como adiantamento?"))return;__excOk=true}
     if(MX.length){const csx=[...(o.comp&&o.comp.url?[o.comp]:[]),...(o.comps||[]).filter(a=>a&&a.url)],__reg=q=>!!(window.concRegMatch&&L.length===1&&concRegMatch(q,L[0]).length),__need=MX.filter(q=>!__reg(q));if(__need.length&&!csx.length&&!movSemCP(L[0])){st.textContent="Anexe o comprovativo de pagamento.";return}for(const q of MX){const fq=__A.get(q.id)||0;if(fq>0.005&&!__reg(q))await payReg(q,{valor:fq,data:m.data,contaId:L[0].contaId,ref:L[0].desc||"",comp:csx[0]||null,comps:csx.slice(1)})}}
     if(o.pagar&&x.x.e!=="Pago"){if(["Por aprovar","Rejeitado","Em pausa"].includes(r.estado)){st.textContent="O pedido "+r.num+" está "+r.estado.toLowerCase()+": não pode ser marcado como pago.";return}
@@ -8189,8 +8190,8 @@ saldoQuebras=function(c){const L=FX.mov.filter(m=>m.contaId===c.id).sort((a,b)=>
     out.push({m:fecho,prev,dif:N(fecho.saldo)-run,ini:k===0&&M.length===1});run=N(fecho.saldo);prev=M[M.length-1]});return out};
 // ============ v296: anexos grandes (folhas Excel, etc.) guardados à parte — o pedido deixa de ultrapassar o limite de gravação
 const ANX_CH=180000;
-storeFile=(function(S0){return async function(file){const r=await S0(file);if(!r||!DB||!r.url||!/^data:/.test(r.url)||r.url.length<40000)return r;
-  try{const id=DB.collection("anexos").doc().id,n=Math.ceil(r.url.length/ANX_CH);for(let k=0;k<n;k++)await DB.collection("anexos").doc(id+"-"+k).set({d:r.url.slice(k*ANX_CH,(k+1)*ANX_CH)});await DB.collection("anexos").doc(id).set({nome:r.nome||"anexo",n,em:new Date().toISOString()});return{url:"anx:"+id,asset:null,nome:r.nome}}catch(e){console.warn(e);return r}}})(storeFile);
+storeFile=(function(S0){return async function(file){const r=await S0(file);if(!r||!DB||!r.url||!/^data:/.test(r.url))return r;
+  try{const id=DB.collection("anexos").doc().id;if(typeof anxPutAsset==="function"){const q=await anxPutAsset(id,r.url,r.nome);if(q)return q}const n=Math.ceil(r.url.length/ANX_CH);for(let k=0;k<n;k++)await DB.collection("anexos").doc(id+"-"+k).set({d:r.url.slice(k*ANX_CH,(k+1)*ANX_CH)});await DB.collection("anexos").doc(id).set({nome:r.nome||"anexo",n,em:new Date().toISOString(),por:(typeof anxWho==="function"?anxWho():"")});return{url:"anx:"+id,asset:null,nome:r.nome}}catch(e){console.warn(e);return r}}})(storeFile);
 const ANX_C={};async function anxData(id){if(ANX_C[id])return ANX_C[id];const h=await DB.collection("anexos").doc(id).get();if(!h||!h.exists)throw new Error("anexo não encontrado");const{n}=h.data();let s="";for(let k=0;k<n;k++){const c=await DB.collection("anexos").doc(id+"-"+k).get();s+=(c&&c.exists?c.data().d:"")}return ANX_C[id]=s}
 async function anxBlob(url){const d=await anxData(url.slice(4));return await (await fetch(d)).blob()}
 (function(){const F0=window.fetch.bind(window);window.fetch=function(u,o){if(typeof u==="string"&&/^anx:/.test(u))return anxBlob(u).then(b=>new Response(b));return F0(u,o)}})();
@@ -15031,7 +15032,7 @@ async function novaObra(x){const nm=String(x.noNome).trim().replace(/\s+/g," ").
   const rec={codigo:cod,codObra:cod,sigla:cod,cc:cod,nome:nm,cliId:x.cliId||"",cliente:c.nome||x.cliente||"",areaNeg:x.noArea,ligeira:true,valorContrato:N(x.noValor),moeda:"AOA",estado:"Em execução",tipos:[],servicos:[],contactos:[],subs:[],temSub:"Não",provincia:"",local:"",orcId:null,orcCod:"",origem:"fatura",proposta:"",pvOrcamento:0,ctPrevisto:0,dataAdj:isoToday(),criado:new Date().toISOString(),por:MYID||null,alteracoes:[]};
   const r=await obWrite(rec,plan,JSON.parse(JSON.stringify(plan)));if(!(OBRAS||[]).some(o=>o.id===r.id))OBRAS.unshift(r);return r}
 const S0=fteSave;fteSave=async function(){const x=FXD&&FXD.o;try{if(x){const E=[];
-  if(!x.obraId&&x.areaNeg!=="VENDA")E.push("obra / serviço (escolha ou crie com «+ Nova obra / serviço»)");
+  if(!x.obraId&&(!x.areaNeg||x.areaNeg==="PROJ"))E.push("obra / serviço (escolha ou crie com «+ Nova obra / serviço»)");
   if(x.obraId==="__nova"){if(!String(x.noNome||"").trim())E.push("nome da obra / serviço");if(!x.noArea)E.push("área de negócio");if(x.tipoFat==="AUTO")E.push("os autos de medição precisam de uma obra com autos — use «Fatura Única»")}
   if(x.obraId==="__pont"&&!String(x.obraPont||"").trim())E.push("nome da obra pontual");
   if(x.cliId==="__novo"&&!String(x.ncNome||"").trim())E.push("nome do novo cliente");if(E.length){FXD.err=E;return fxDraw()}
@@ -16600,7 +16601,7 @@ try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 578"
 const SORT={};
 const spanW=c=>+(c.getAttribute("colspan")||1);
 const cellAt=(tr,pos)=>{let p=0;for(const c of tr.children){const w=spanW(c);if(pos>=p&&pos<p+w)return w===1?c:null;p+=w}return null};
-const val=c=>{if(!c)return{e:1};const t=(c.innerText||"").trim().replace(/[  ]/g," ");if(!t||t==="—"||t==="-")return{e:1};let m=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(t);if(m)return{n:+(m[3]+m[2]+m[1])};
+const val=c=>{if(!c)return{e:1};const t=((c.innerText||"").trim()||[...c.querySelectorAll("input:not([type=checkbox]):not([type=hidden]),select")].map(x=>x.tagName==="SELECT"?((x.options[x.selectedIndex]||{}).text||""):(x.value||"")).join(" ")).trim().replace(/[  ]/g," ");if(!t||t==="—"||t==="-")return{e:1};let m=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(t);if(m)return{n:+(m[3]+m[2]+m[1])};
   const n=t.replace(/\s/g,"");if(/^[-+]?\d+(\.\d{3})*(,\d+)?%?$/.test(n)||/^[-+]?\d+(,\d+)?%?$/.test(n))return{n:parseFloat(n.replace(/\./g,"").replace(",",".").replace("%",""))};return{s:fxNorm(t)}};
 function sortTable(tb,pos,d){const head=tb.tHead&&tb.tHead.rows[0];if(!head)return;const W=[...head.children].reduce((s,c)=>s+spanW(c),0);[...tb.tBodies].forEach(tbody=>{const G=[];[...tbody.rows].forEach(tr=>{const w=[...tr.children].reduce((s,c)=>s+spanW(c),0);const last=G.length?G[G.length-1][0]:null;const sub=!!last&&(tr.classList.contains("fxs")||(!!tr.dataset.rpopen&&last.dataset.rpopen===tr.dataset.rpopen));const main=tr.children.length>1&&w>=W-1&&!sub;if(main||!G.length)G.push([tr]);else G[G.length-1].push(tr)});
   G.sort((a,b)=>{const x=val(cellAt(a[0],pos)),y=val(cellAt(b[0],pos));if(x.e||y.e)return x.e&&y.e?0:x.e?1:-1;let r=x.n!=null&&y.n!=null?x.n-y.n:String(x.s??x.n).localeCompare(String(y.s??y.n),"pt",{numeric:true});return d*r});G.forEach(g=>g.forEach(tr=>tbody.appendChild(tr)))});
@@ -21284,7 +21285,7 @@ const XF=["ivaCativo","segCons","segConsP","segGar","segGarP","segGarPrazo","des
 const TF=tercForm;tercForm=function(row){const t=TF.apply(this,arguments);try{const f=(row&&row.f)||{},c=(row&&row.c)||{};XF.forEach(k=>{if(t.forn[k]==null)t.forn[k]=f[k]!=null?f[k]:(/^seg(Cons|Gar)$|ivaCativo/.test(k)?"Não":k==="descMoeda"?(f.moeda||"AOA"):"")});XC.forEach(k=>{if(t.cli[k]==null)t.cli[k]=c[k]!=null?c[k]:(k==="descMoeda"?(c.moeda||"AOA"):"")})}catch(e){}return t};
 const SN=(p,l)=>fxIn(p,l,{t:"sel",r:1,opts:["Não","Sim"]});
 const blocoF=t=>{const F=t.forn;return`<div class="fxg tcnd">${tSel("forn.cond","Condição de pagamento",condL(),{req:1,nw:1,gk:"condPag"})}${F.cond==="__new"?fxIn("_novoCondF","Nova condição",{req:1,ph:"ex.: 45 dias"}):""}${tSel("forn.regIva","Regime de IVA",reglLoad().regIva,{nw:1,gk:"regIva"})}${F.regIva==="__new"?fxIn("_novoRegIva","Novo regime de IVA",{req:1}):""}${SN("forn.ivaCativo","IVA cativo")}${fxIn("forn.retFonte","Retenção na fonte",{t:"sel",r:1,req:1,opts:[["","— escolher —"],["Não","Não"],["Sim","Sim"]]})}${F.retFonte==="Sim"?((isBlank(F.retFonteP)?F.retFonteP=6.5:0),fxIn("forn.retFonteP","Retenção (%)",{t:"number"})):""}${SN("forn.segCons","Seguro de construção")}${F.segCons==="Sim"?fxIn("forn.segConsP","Seguro constr. (%)",{t:"number"}):""}${SN("forn.segGar","Seguro garantia")}${F.segGar==="Sim"?fxIn("forn.segGarP","Garantia (%)",{t:"number"}):""}${SN("forn.descTem","Desconto")}${F.descTem==="Sim"?fxIn("forn.descP","Desconto (%)",{t:"number",req:1})+fxIn("forn.descMoeda","Moeda do desconto",{t:"sel",opts:MOEDAS_T}):""}${fxIn("forn.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`};
-const blocoC=t=>{const C=t.cli;return`<div class="fxg tcnd">${tSel("cli.cond","Condição de pagamento",condL(),{req:1,nw:1,gk:"condPag"})}${C.cond==="__new"?fxIn("_novoCondC","Nova condição",{req:1,ph:"ex.: 45 dias"}):""}${tSel("cli.regIva","Regime de IVA",reglLoad().regIva,{r:1,gk:"regIva"})}${SN("cli.ivaCativo","IVA cativo")}${SN("cli.segCons","Seguro de construção")}${C.segCons==="Sim"?fxIn("cli.segConsP","Seguro constr. (%)",{t:"number"}):""}${SN("cli.segGar","Seguro garantia")}${C.segGar==="Sim"?fxIn("cli.segGarP","Garantia (%)",{t:"number"})+fxIn("cli.segGarPrazo","Prazo garantia",{t:"sel",opts:[["","— escolher —"],"6 meses","1 ano","2 anos","3 anos","5 anos"]}):""}${SN("cli.descTem","Desconto")}${C.descTem==="Sim"?fxIn("cli.descP","Desconto (%)",{t:"number",req:1})+fxIn("cli.descMoeda","Moeda do desconto",{t:"sel",opts:MOEDAS_T}):""}${fxIn("cli.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`};
+const blocoC=t=>{const C=t.cli;return`<div class="fxg tcnd">${tSel("cli.cond","Condição de pagamento",condL(),{req:1,nw:1,gk:"condPag"})}${C.cond==="__new"?fxIn("_novoCondC","Nova condição",{req:1,ph:"ex.: 45 dias"}):""}${SN("cli.ivaCativo","IVA cativo")}${SN("cli.segCons","Seguro de construção")}${C.segCons==="Sim"?fxIn("cli.segConsP","Seguro constr. (%)",{t:"number"}):""}${SN("cli.segGar","Seguro garantia")}${C.segGar==="Sim"?fxIn("cli.segGarP","Garantia (%)",{t:"number"})+fxIn("cli.segGarPrazo","Prazo garantia",{t:"sel",opts:[["","— escolher —"],"6 meses","1 ano","2 anos","3 anos","5 anos"]}):""}${SN("cli.descTem","Desconto")}${C.descTem==="Sim"?fxIn("cli.descP","Desconto (%)",{t:"number",req:1})+fxIn("cli.descMoeda","Moeda do desconto",{t:"sel",opts:MOEDAS_T}):""}${fxIn("cli.moeda","Moeda",{t:"sel",opts:MOEDAS_T})}</div>`};
 const DT=FXDRAW.terc;FXDRAW.terc=function(){let h=DT.apply(this,arguments);try{const t=FXD.o;const a=h.indexOf('<section class="fxsec"><h3>Condições fiscais / financeiras</h3>');if(a>=0){const e=h.indexOf('</section>',a);
    const sec=`<section class="fxsec"><h3>Condições Financeiras</h3>${t.isCli&&t.isForn?'<div class="small muted" style="margin:0 0 4px"><b>Como fornecedor</b></div>':""}${t.isForn?blocoF(t):""}${t.isCli?(t.isForn?'<div class="small muted" style="margin:8px 0 4px"><b>Como cliente</b></div>':"")+blocoC(t):""}</section>`;h=h.slice(0,a)+sec+h.slice(e+10)}h=h.replace(/<section class="fxsec"><h3>Descontos<\/h3>[\s\S]*?<\/section>/,"")}catch(e){console.warn("v680 terc",e)}return sanf(h)};
 const TS=tercSave;tercSave=async function(btn){try{const t=FXD&&FXD.k==="terc"&&FXD.o;if(t){const st=document.getElementById("fxst");
@@ -22458,7 +22459,7 @@ const matchQ=(d,q)=>{const nq=numQ(q);if(nq){const v=Math.abs(N(d.valor));if(Mat
   const H=hayOf(d);return fxNorm(sp(q)).split(" ").filter(Boolean).every(t=>H.includes(t))};
 const enrich=L=>{const out=[];const dscMov=new Set();(FX.mov||[]).forEach(m=>{if(m.lig&&m.lig.k==="dsc")(m.comps||[]).forEach(a=>a&&a.url&&dscMov.add(a.url))});
   (L||[]).forEach(d=>{try{if(!d||!d.a)return;const r=d.rp?(FX.rp||[]).find(q=>q.id===d.rp):null;
-    if(d.tipo!=="Autofaturação"){if(r&&isDscRp(r))return;if(dscMov.has(d.a.url))return;if(/ · DSC\b/.test(String(d.ref||"")))return}
+    if(d.tipo!=="Autofaturação"&&!/^Comprovativo/i.test(d.tipo||"")){if(r&&isDscRp(r))return;if(dscMov.has(d.a.url))return;if(/ · DSC\b/.test(String(d.ref||"")))return}
     if(d.desc==null){let t="";if(r){try{t=rpDesc(r)||""}catch(e){}const F=(r.faturas||[]).filter(f=>f&&f.num).map(f=>(f.tipo||"FT")+" "+f.num);if(F.length&&d.tipo!=="Fatura")t+=(t?" · ":"")+F.join(", ")}d.desc=sp(t);if(/Comprovativo/i.test(d.tipo||"")&&/\(\d+\)$/.test(String(d.ref||""))||(/Comprovativo/i.test(d.tipo||"")&&r&&(r.pagamentos||[]).some(p=>(p.comps||[]).length&&p.comp&&p.comp.url===d.a.url))){const fn=String(d.a.nome||"").replace(/\.[a-z0-9]{2,5}$/i,"");if(fn)d.desc=fn+(d.desc?" · "+d.desc:"")}}out.push(d)}catch(e){out.push(d)}});return out};
 window.__xsEnrich=enrich;
 xsList=(function(X0){return function(){const q=sp(XSF.q||"");if(!q)return enrich(X0.apply(this,arguments));XSF.q="";let L;try{L=X0.apply(this,arguments)}finally{XSF.q=q}return enrich(L).filter(d=>matchQ(d,q))}})(xsList);
@@ -22664,6 +22665,15 @@ function mapCp(L,A){const out=new Map(),used=new Set(),I=A.map(a=>Object.assign(
   pass((x,m)=>x.d&&(x.d===m.data||x.d===m.dataEf)&&x.v!=null&&Math.abs(x.v-av(m))<0.5);
   pass((x,m)=>x.d&&(x.d===m.data||x.d===m.dataEf));
   pass((x,m)=>!x.d&&x.v!=null&&Math.abs(x.v-av(m))<0.5);
+  /* v752: nome do ficheiro igual à descrição do movimento; tranches por ordem; palavras em comum; por fim, pela ordem */
+  const nz=s=>fxNorm(String(s||"").replace(/\.[a-z0-9]{2,5}$/i,"")).replace(/[^a-z0-9]+/g," ").trim();
+  pass((x,m)=>{const f=nz(x.a.nome);return !!f&&(f===nz(m.dmov)||f===nz(m.desc))});
+  const tr=n=>{const k=String(n||"").toUpperCase().match(/TRANCHE\s*(\d+)/);return k?+k[1]:null};
+  const ordM=X=>X.slice().sort((p,q)=>String(p.data).localeCompare(String(q.data))||N(p.ord)-N(q.ord));
+  {const RA=I.filter(x=>!used.has(x.a.url)&&tr(x.a.nome)!=null).sort((p,q)=>tr(p.a.nome)-tr(q.a.nome)),RM=ordM(L.filter(m=>!out.has(m.id)));if(RA.length>1&&RA.length===RM.length&&RA.every((x,i)=>!x.d||x.d===RM[i].data||x.d===RM[i].dataEf))RA.forEach((x,i)=>{out.set(RM[i].id,x.a);used.add(x.a.url)})}
+  {const tk=s=>new Set(nz(s).split(" ").filter(w=>w.length>1)),S=[];L.filter(m=>!out.has(m.id)).forEach(m=>{const T=tk((m.dmov||"")+" "+(m.desc||""));I.filter(x=>!used.has(x.a.url)).forEach(x=>{const A=tk(x.a.nome);let c=0;A.forEach(w=>{if(T.has(w))c++});const sc=c/Math.max(1,A.size);S.push([sc,m,x])})});
+   S.sort((p,q)=>q[0]-p[0]);const top=new Map();S.forEach(([sc,m,x])=>{if(!top.has(m.id))top.set(m.id,[sc,x])});S.forEach(([sc,m,x])=>{if(out.has(m.id)||used.has(x.a.url)||sc<0.6)return;const alt=S.filter(z=>z[1]===m&&z[2]!==x&&!used.has(z[2].a.url)&&z[0]>=sc-0.05);if(alt.length)return;out.set(m.id,x.a);used.add(x.a.url)})}
+  {const RM=ordM(L.filter(m=>!out.has(m.id))),RA=I.filter(x=>!used.has(x.a.url)).sort((p,q)=>(p.d||"9").localeCompare(q.d||"9")||String(p.a.nome).localeCompare(String(q.a.nome),"pt",{numeric:true}));if(RM.length&&RA.length===RM.length)RA.forEach((x,i)=>{out.set(RM[i].id,x.a);used.add(x.a.url)})}
   return out}
 // grava: pagamento com todos os comprovativos; cada movimento só com o seu (quando se identifica sem dúvida)
 async function fixGrupo(r,L,p,A){if(!r||!p||!L||L.length<2||A.length<2)return false;if(Math.abs(N(p.valor)-L.reduce((q,m)=>q+Math.abs(N(m.valor)),0))>0.5)return false;const M=mapCp(L,A);
@@ -23300,4 +23310,168 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.da
 })();
 </script>
 
+<script>
+/* v747 — Faturas emitidas: a Obra só aparece (e é obrigatória) em «Projeto de Eletrificação». Manutenção, Venda de Produtos e Outros: sem obra e sempre Fatura Única. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 747"}catch(e){}
+const semObra=x=>!!x&&!!x.areaNeg&&x.areaNeg!=="PROJ";
+const F0=FXDRAW.fte;FXDRAW.fte=function(){const x=FXD&&FXD.o;try{if(semObra(x)&&!x.id&&x.obraId){x.obraId="";x.obras=[];delete x.noNome}if(semObra(x)&&!(x.id&&x.obraId)){x.tipoFat="FINAL";x.autos=[]}}catch(e){}
+  let h=F0.apply(this,arguments);try{if(semObra(x)&&!(x.id&&x.obraId)){
+    h=h.replace(/<label[^>]*><span>Obra \/ Serviço[\s\S]*?<\/label>/,"");
+    h=h.replace(/<label[^>]*><span>Tipo de fatura[\s\S]*?<\/select><\/label>/,"");
+    h=h.replace(/<p[^>]*>\s*Autos de Medição: a fatura inclui[\s\S]*?<\/p>/,"");
+    h=h.replace(/(<label[^>]*><span>[^<]*(?:nova obra|novo serviço|Nome da obra)[\s\S]*?<\/label>)/gi,"")}}catch(e){console.warn("v747",e)}return h};
+})();
+</script>
+
+<script>
+/* v748 — Faturas emitidas: seguro de construção / garantia / IVA cativo só se o cliente os tiver; Venda de Produtos só com IVA (sem retenção, seguro ou garantia);
+   IVA das faturas vem dos Dados da Empresa (Regime Geral · 14 %), não do cliente.
+   Pedidos de pagamento: com «Comprovativo de Pagamento» anexado ficam logo pagos (indica-se a conta e a data); na conciliação bancária um pedido por aprovar
+   passa a aprovado e pago (o banco confirma o pagamento). */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 749"}catch(e){}
+const CFGD=()=>(FX.cfg||[]).find(d=>d.id==="ivacfg")||{id:"ivacfg"};
+const EMP=()=>Object.assign({regime:"Regime Geral",iva:14},CFGD().empresa||{});
+window.empIva748=()=>{const e=EMP();return /geral/i.test(e.regime||"")?N(e.iva):0};
+const cliOf=o=>o&&o.cliId?((CLI.list||[]).find(z=>z.id===o.cliId)||null):null;
+// ---------- condições da fatura conforme o cliente e a área
+const FCF=fteCondFields;fteCondFields=function(o,p){let h=FCF.apply(this,arguments);try{const X=(FXD&&FXD.o)||o,k=cliOf(X),venda=X&&X.areaNeg==="VENDA";
+  const rm=(fx)=>{h=h.replace(new RegExp('<label[^>]*><span>[^<]*(?:<b[^>]*>[^<]*</b>)?</span>\\s*<(?:select|input)[^>]*data-fx="'+(p+fx).replace(/\./g,"\\.")+'"[\\s\\S]*?</label>'),"")};
+  const has=v=>N(v)>0.0001;
+  const nova=!(X&&X.id),limpa=(f,z)=>{if(nova||!has(o[f])){o[f]=z;return true}return false};
+  if(venda){if(nova||o.retSim!=="Sim"||!has(o.retP)){o.retSim="Não";o.retP=0;rm("retSim");rm("retP")}}
+  if(venda||!(k&&k.segCons==="Sim")){if(limpa("segP",0))rm("segP")}
+  if(venda||!(k&&k.segGar==="Sim")){if(limpa("garP",0))rm("garP")}
+  if(!(k&&k.ivaCativo&&k.ivaCativo!=="Não")){if(limpa("ivaCatP",0))rm("ivaCatP")}
+ }catch(e){console.warn("v748 cond",e)}return h};
+const FT=FXDRAW.fte;FXDRAW.fte=function(){const x=FXD&&FXD.o;try{if(x&&!x.id&&!x._iva748&&!x.totPdf){x.ivaP=window.empIva748();x._iva748=1}}catch(e){}let h=FT.apply(this,arguments);
+  try{const e=EMP();h=h.replace(/(<label[^>]*><span>IVA %<\/span>)/,`$1`).replace(/(data-fx="ivaP"[^>]*>)/,`$1<small class="muted">${esc(e.regime)} · ${fmtN(N(e.iva),0)} % (Dados da Empresa)</small>`)}catch(e){}return h};
+// ---------- Dados da Empresa no registo do IVA
+const IV=FXDRAW.ivacfg;if(IV)FXDRAW.ivacfg=function(){let h=IV.apply(this,arguments);try{const o=FXD.o||{};if((o.tab||"tx")!=="tx")return h;const e=EMP();if(o._emp==null)o._emp=JSON.parse(JSON.stringify(e));const ed=typeof window.isFiscUser==="function"?window.isFiscUser():true;
+  const T=(typeof window.ivaTaxas==="function"?window.ivaTaxas():[]).filter(t=>!t.isento&&t.ativo!==false);
+  const sec=`<section class="fxsec"><h3>Dados da Empresa — MBT Energia</h3><div class="fxg"><label><span>Regime do IVA</span><select class="in" data-emp748="regime"${ed?"":" disabled"}>${["Regime Geral","Regime Simplificado","Regime de Exclusão"].map(r=>`<option${o._emp.regime===r?" selected":""}>${r}</option>`).join("")}</select></label><label><span>IVA nas Faturas Emitidas</span><select class="in" data-emp748="iva"${ed?"":" disabled"}>${T.map(t=>`<option value="${N(t.pct)}"${N(o._emp.iva)===N(t.pct)?" selected":""}>${fmtN(N(t.pct),0)} % · ${esc(t.desc||"")}</option>`).join("")}</select></label>${ed?`<div style="align-self:end"><button type="button" class="btn sm pri" data-emp748s="1">Gravar Dados da Empresa</button></div>`:""}</div><p class="small muted" style="margin:6px 0 0">É o IVA que a MBT Energia liquida nas suas faturas. O cliente não define o IVA; define só se tem IVA cativo, seguro de construção ou garantia.</p></section>`;
+  const k=h.indexOf('<section class="fxsec">');return k>=0?h.slice(0,k)+sec+h.slice(k):h+sec}catch(e){console.warn("v748 emp",e)}return h};
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.emp748||!FXD||!FXD.o)return;FXD.o._emp=Object.assign({},FXD.o._emp||{},{[t.dataset.emp748]:t.dataset.emp748==="iva"?N(t.value):t.value})},true);
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-emp748s]");if(!b||!FXD||!FXD.o)return;e.preventDefault();const n=FXD.o._emp||EMP();const c=JSON.parse(JSON.stringify(CFGD()));const old=EMP();c.empresa={regime:n.regime,iva:N(n.iva)};c.hist=(c.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Dados da Empresa: "+old.regime+" · "+old.iva+" % → "+n.regime+" · "+n.iva+" %"}]).slice(-300);await fxPut("cfg",c);toast("Dados da Empresa gravados.");fxDraw()});
+// ---------- Pedido de pagamento com comprovativo anexado = pago
+const temCP=r=>!!(r&&r.docs&&r.docs.comprovativo&&r.docs.comprovativo.url);
+const RF=FXDRAW.rpf;FXDRAW.rpf=function(){let h=RF.apply(this,arguments);try{const r=FXD&&FXD.o;if(!r||r.num||FXD.fromMov||!temCP(r))return h;if(!r._pgData)r._pgData=r.data||isoToday();
+  const box=`<section class="fxsec" style="border-color:var(--good)"><h3>✓ Pagamento Já Efetuado</h3><p class="small muted" style="margin:0 0 6px">Anexou um <b>Comprovativo de Pagamento</b>: o pedido fica registado como <b>pago</b> (sem passar por aprovação). Indique de onde saiu o dinheiro — é o que permite conciliar depois com o banco sem anexar nada de novo. Se o documento não for um comprovativo de pagamento, mude o tipo acima.</p><div class="fxg"><label><span>Conta de saída <b class="rq">*</b></span><select class="in" data-fx="_pgConta"><option value="">— escolher —</option>${FX.banco.filter(b=>b.ativo!==false).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true})).map(b=>`<option value="${esc(b.id)}"${r._pgConta===b.id?" selected":""}>${esc(contaCod(b))}</option>`).join("")}</select></label><label><span>Data do pagamento <b class="rq">*</b></span><input class="in" type="date" data-fx="_pgData" value="${esc(r._pgData||"")}"></label><label><span>Referência</span><input class="in" data-fx="_pgRef" value="${esc(r._pgRef||"")}" placeholder="n.º da transferência"></label></div></section>`;
+  const i=h.indexOf('<section class="fxsec"><h3>Documentos</h3>');if(i<0)return h;const j=h.indexOf("</section>",i);return j<0?h:h.slice(0,j+10)+box+h.slice(j+10)}catch(e){console.warn("v748 rpf",e)}return h};
+const RS=rpSave;rpSave=async function(btn){const r=FXD&&FXD.o;const pre=!!(r&&!r.num&&!FXD.fromMov&&temCP(r));
+  if(!pre)return RS.apply(this,arguments);
+  if(!r._pgConta||!r._pgData){toast("Anexou um comprovativo de pagamento: indique a conta de saída e a data do pagamento.");try{const s=document.querySelector('[data-fx="_pgConta"]');if(s)s.focus()}catch(e){}return}
+  const conta=r._pgConta,data=r._pgData,ref=r._pgRef||"";const n0=rpNotify;rpNotify=function(q,ev){if(q===r&&ev==="novo")return;return n0.apply(this,arguments)};
+  try{await RS.apply(this,arguments)}finally{rpNotify=n0}
+  try{const q=(FX.rp||[]).find(z=>z.id===r.id)||r;if(!q.num||!q.id)return;delete q._pgConta;delete q._pgData;delete q._pgRef;if(q.estado==="Por aprovar"||q.estado==="Em cotação"){q.estado="Aprovado";q.aprov={por:meNome(),data:isoToday(),auto:"comprovativo de pagamento"};q.hist=(q.hist||[]).concat([{d:new Date().toISOString(),por:meNome(),t:"Aprovação dispensada: criado com o comprovativo de pagamento (já pago)"}])}
+    const falta=Math.max(0,rpTot(q).tot-rpPago(q));if(falta>0.005)await payReg(q,{valor:falta,data,contaId:conta,ref:ref||"comprovativo anexado",comp:q.docs.comprovativo,comps:[]});else await fxPut("rp",q);toast("Pedido "+q.num+" registado como pago.")}catch(e){console.warn(e);toast("O pedido foi gravado mas não foi possível registar o pagamento ("+(e.message||e)+").")}};
+})();
+</script>
+
+<script>
+/* v750 — Gestão Documental (X-Soft): toda a entrada de dinheiro (valor positivo), exceto transferências internas, é «Comprovativo de Recebimento»
+   — devoluções de fornecedores, devoluções de fundo de maneio, empréstimos recebidos e reembolsos recebidos. Referências dos empréstimos por extenso. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 750"}catch(e){}
+const X0=xsList;xsList=function(){const L=X0.apply(this,arguments);try{const mv=new Map();(FX.mov||[]).forEach(m=>(m.comps||[]).forEach(a=>a&&a.url&&!mv.has(a.url)&&mv.set(a.url,m)));
+  L.forEach(d=>{const m=d&&d.a&&mv.get(d.a.url);if(!m)return;const lg=m.lig||{};
+    if(N(m.valor)>0&&m.tipo!=="TRF INT"&&!/^(Fatura|Autofatura)/i.test(d.tipo||"")){if(d.tipo!=="Comprovativo de Recebimento"){d.tipoOrig=d.tipo;d.tipo="Comprovativo de Recebimento"}if(lg.k==="dev"){if(!/^Devolução/.test(d.ref||""))d.ref="Devolução · "+(d.ref||"");const dm=String(m.dmov||"").split("|").map(x=>x.trim()).filter(Boolean);if(dm.length>1)d.terc=dm[1];else if(m.dmov)d.terc=m.dmov}}
+    if(lg.k==="emp"&&lg.t){const p=String(lg.t).split(" · ");d.ref=p.slice(0,2).join(" de ").replace("Empréstimo obtido","Empréstimo Obtido").replace("Empréstimo concedido","Empréstimo Concedido");if(p[2])d.terc=p.slice(2).join(" · ")}})}catch(e){console.warn("v750",e)}return L};
+})();
+</script>
+
+<script>
+/* v751 — Gestão Documental: «Conferência com o Banco» — por conta e mês, cada movimento do extrato ao lado do comprovativo que vai para o X-Soft.
+   Mostra o que está por conciliar, conciliado sem comprovativo, o mesmo comprovativo usado em vários movimentos, comprovativos fora da Gestão Documental e o estado de envio. */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 751"}catch(e){}
+const mesL=ym=>{try{return mesLbl(ym)}catch(e){return ym}};
+function compsDe(m){const U=[];(m.comps||[]).forEach(a=>a&&a.url&&U.push(a));if(U.length)return{U,de:"mov"};const lg=m.lig||{};if(lg.k!=="rp")return{U,de:""};
+  const ids=[lg.id,...(lg.multi||[]),...(lg.rps||[])].filter(Boolean),R=ids.map(id=>(FX.rp||[]).find(r=>r.id===id)).filter(Boolean),v=Math.abs(N(m.valor));
+  R.forEach(r=>{(r.pagamentos||[]).forEach(p=>{if(p.movId===m.id||p.movLig===m.id||(p.data===m.data&&Math.abs(N(p.valor)-v)<0.5&&(!p.contaId||p.contaId===m.contaId)))[p.comp,...(p.comps||[])].forEach(a=>a&&a.url&&!U.some(x=>x.url===a.url)&&U.push(a))})});
+  if(!U.length&&R.length===1&&R[0].docs&&R[0].docs.comprovativo&&R[0].docs.comprovativo.url)U.push(R[0].docs.comprovativo);return{U,de:U.length?"rp":""}}
+window.xsConf751=compsDe;
+function confView(){const F=FXF.xc751=Object.assign({c:"",m:"",t:"",v:"prob"},FXF.xc751||{});
+  const MV=(FX.mov||[]).filter(m=>m.tipo!=="TRF INT");const cs=[...new Set(MV.map(m=>m.contaId))].map(id=>FX.banco.find(b=>b.id===id)).filter(Boolean).sort((a,b)=>contaCod(a).localeCompare(contaCod(b),"pt",{numeric:true}));
+  if(!F.c&&cs.length)F.c=cs[0].id;const MC=MV.filter(m=>m.contaId===F.c),ms=[...new Set(MC.map(m=>String(m.data||"").slice(0,7)).filter(Boolean))].sort().reverse();if(!F.m||!ms.includes(F.m))F.m=ms[0]||"";
+  const MM=MC.filter(m=>String(m.data||"").slice(0,7)===F.m),ts=[...new Set(MM.map(m=>m.tipo||"(sem tipo)"))].sort();const S=MM.filter(m=>!F.t||(m.tipo||"(sem tipo)")===F.t).sort((a,b)=>String(a.data).localeCompare(String(b.data))||N(a.ord)-N(b.ord));
+  const XS=new Set(xsList().map(d=>d.a&&d.a.url).filter(Boolean)),uso=new Map();
+  const R=S.map(m=>{const c=movConc(m),ok=c==="ok",d=ok?compsDe(m):{U:[],de:""};d.U.forEach(a=>{uso.set(a.url,(uso.get(a.url)||[]).concat([m]))});return{m,c,ok,d}});
+  R.forEach(x=>{const lg=x.m.lig||{};x.rpN=lg.t?String(lg.t).split(" · ")[0]:"";x.rep=x.d.U.some(a=>(uso.get(a.url)||[]).length>1);x.fora=x.d.U.filter(a=>!XS.has(a.url)).length;x.env=x.d.U.length&&x.d.U.every(a=>{const s=xsGet(a.url);return s&&!s.nao});x.nao=x.d.U.some(a=>{const s=xsGet(a.url);return s&&s.nao});
+    x.prob=x.c==="pend"?"Por Conciliar":x.c==="nat"?"":!x.ok?"":!x.d.U.length?"Sem Comprovativo":x.rep?"Comprovativo Repetido":x.fora?"Fora da Gestão Documental":""});
+  const n=k=>R.filter(k).length,nCon=n(x=>x.ok),nPend=n(x=>x.c==="pend"),nSem=n(x=>x.ok&&!x.d.U.length),nRep=n(x=>x.rep),U=new Set(R.flatMap(x=>x.d.U.map(a=>a.url))),nEnv=[...U].filter(u=>{const s=xsGet(u);return s&&!s.nao}).length,nNat=n(x=>x.c==="nat");
+  const L=F.v==="prob"?R.filter(x=>x.prob):R;
+  const kp=(l,v,c,t)=>`<div class="fxk ${c||""}" title="${esc(t||"")}"><span>${l}</span><b>${v}</b></div>`;
+  const stat=x=>x.prob?`<span class="pill ${x.prob==="Por Conciliar"?"warn":"bad"}">${esc(x.prob)}</span>`:x.c==="nat"?'<span class="pill neu">Encargo (mapa mensal)</span>':'<span class="pill good">OK</span>';
+  return`<div class="fxflt" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 8px"><label class="small">Conta<select class="in" data-lf="xc751|c">${cs.map(b=>`<option value="${esc(b.id)}"${F.c===b.id?" selected":""}>${esc(contaCod(b))}</option>`).join("")}</select></label>
+   <label class="small">Mês<select class="in" data-lf="xc751|m">${ms.map(k=>`<option value="${k}"${F.m===k?" selected":""}>${esc(mesL(k))}</option>`).join("")}</select></label>
+   <label class="small">Tipo<select class="in" data-lf="xc751|t"><option value="">Todos (exceto TRF INT)</option>${ts.map(t=>`<option${F.t===t?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
+   <span class="empseg" style="align-self:end">${[["prob","Só com Problemas ("+n(x=>x.prob)+")"],["todos","Todos ("+R.length+")"]].map(([k,l])=>`<button type="button" class="${F.v===k?"on":""}" data-lfv="xc751|v|${k}">${l}</button>`).join("")}</span></div>
+  <div class="fxkp">${kp("Movimentos",R.length)}${kp("Conciliados",nCon,"good")}${kp("Por Conciliar",nPend,nPend?"warn":"")}${kp("Comprovativos Diferentes",U.size,"","ficheiros diferentes que vão para o X-Soft")}${kp("Mesmo Comprovativo em Vários",nRep,nRep?"bad":"","movimentos que usam um ficheiro igual a outro movimento")}${kp("Conciliados sem Comprovativo",nSem,nSem?"bad":"")}${kp("Enviados ao X-Soft",nEnv+" / "+U.size,nEnv===U.size&&U.size?"good":"")}</div>
+  <p class="small muted" style="margin:6px 0 8px">Conta: ${nCon} conciliados ${nNat?"(dos quais "+nNat+" encargos bancários, que vão no mapa mensal de encargos) ":""}→ ${U.size} comprovativos diferentes. A diferença entre movimentos conciliados e comprovativos explica-se pelas linhas abaixo.</p>
+  <section class="blk" style="padding:0"><div class="tw" style="border:0"><table class="g t746"><colgroup><col style="width:8%"><col style="width:6%"><col style="width:20%"><col style="width:10%"><col style="width:10%"><col><col style="width:9%"><col style="width:16%"></colgroup><thead><tr><th class="c">Data</th><th class="c">Tipo</th><th>Descrição</th><th class="r">Valor</th><th>Pedido</th><th>Comprovativo</th><th class="c">X-Soft</th><th class="c">Situação</th></tr></thead><tbody>${L.map(x=>{const m=x.m;return`<tr><td class="c">${fmtD(m.data)}</td><td class="c">${esc(m.tipo||"—")}</td><td title="${esc(m.dmov||m.desc||"")}">${esc(m.dmov||m.desc||"")}</td><td class="r">${fmtN(N(m.valor),2)}</td><td title="${esc((m.lig||{}).t||"")}">${esc(x.rpN||"—")}</td><td title="${esc(x.d.U.map(a=>a.nome).join(" | "))}">${x.d.U.length?x.d.U.map(a=>anexoLink(a)).join(" "):'<span class="muted">—</span>'}${x.rep?` <span class="small" style="color:var(--bad)">· também em ${[...new Set(x.d.U.flatMap(a=>(uso.get(a.url)||[]).filter(z=>z!==m)))].map(z=>fmtD(z.data)+" "+fmtN(N(z.valor),2)).join(", ")}</span>`:""}</td><td class="c">${!x.d.U.length?'<span class="muted">—</span>':x.env?'<span class="pill good">Enviado</span>':x.nao?'<span class="pill neu">Não enviar</span>':'<span class="pill warn">Por enviar</span>'}</td><td class="c">${stat(x)}</td></tr>`}).join("")||`<tr><td colspan="8" class="muted">${F.v==="prob"?"Nenhum problema: cada movimento conciliado tem o seu comprovativo na Gestão Documental.":"Sem movimentos."}</td></tr>`}</tbody></table></div></section>
+  <p class="small muted" style="margin-top:6px">«Comprovativo Repetido»: o mesmo ficheiro foi anexado a mais de um movimento — normalmente falta o comprovativo de uma das transferências (ex.: tranches). «Sem Comprovativo»: o movimento foi conciliado mas não há comprovativo nem no movimento nem no pedido.</p>`}
+const VX=V.fxs;V.fxs=function(){let h=VX.apply(this,arguments);try{const on=FXF.fxsTab==="conf751";h=h.replace(/(<div class="fxflt"[^>]*data-xstabs="1">)([\s\S]*?)(<\/div>)/,(m,a,b,c)=>a+(on?b.replace(/btn sm pri/g,"btn sm"):b)+`<button type="button" class="btn sm${on?" pri":""}" data-xsconf751="1">✓ Conferência com o Banco</button>`+c);
+  if(!on)return h;const k=h.indexOf('data-xstabs="1"');const e=h.indexOf("</div>",k)+6;return h.slice(0,e)+confView()}catch(e){console.warn("v751",e)}return h};
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-xsconf751]");if(b){e.preventDefault();e.stopPropagation();FXF.fxsTab="conf751";go("fxs");return}
+  const t=e.target.closest&&e.target.closest("[data-xstab]");if(t&&FXF.fxsTab==="conf751")FXF.fxsTab=""},true);
+})();
+</script>
+
+<script>
+/* v752 — X-Soft: comprovativos de pagamento das despesas sem comprovante também seguem; todos os comprovativos guardados no pedido entram na lista;
+   conciliação de várias saídas com vários comprovativos: cada saída fica com o seu (tranches, nome igual à descrição, palavras em comum, ordem). */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 752"}catch(e){}
+const X0=xsList;xsList=function(){const L=X0.apply(this,arguments);try{if(typeof XSF!=="undefined"&&XSF.q)return L;const seen=new Set(L.map(d=>d&&d.a&&d.a.url));
+  (FX.rp||[]).forEach(r=>{if(["Rejeitado","Anulado"].includes(r.estado))return;const d=r.docs||{};(d.comps||[]).forEach(a=>{if(!a||!a.url||seen.has(a.url)||typeof xsGet!=="function")return;seen.add(a.url);const p=(r.pagamentos||[]).slice(-1)[0]||{};
+    const x={a,xs:xsGet(a.url),tipo:"Comprovativo de pagamento",rp:r.id,ref:r.num,terc:(typeof rpTerc==="function"?rpTerc(r):r.forn)||"",valor:0,data:p.data||r.data,conta:p.contaId||""};
+    if((!XSF.tipo||XSF.tipo===x.tipo)&&(!XSF.conta||XSF.conta===x.conta)&&((XSF.est==="pend"||XSF.est==="pronto")?!x.xs:XSF.est==="env"?!!x.xs&&!x.xs.nao:true))L.push(x)})})}catch(e){console.warn("v752",e)}return L};
+})();
+</script>
+<script>
+/* v753 — Anexos fora da base de dados: guardados no armazenamento de ficheiros (assets).
+   Na base fica só a ficha (nome, data, quem anexou, ligação). Os anexos antigos em partes base64 são
+   migrados automaticamente quando abre o sistema com sessão de Editor/Dono; só se apagam as partes
+   depois de o ficheiro novo ter sido lido de volta e conferido byte a byte (SHA-256). */
+(function(){try{const v=document.querySelector(".top .ver");if(v)v.textContent="versão 753"}catch(e){}})();
+const ANXH={};
+const anxSha=async b=>{const d=await crypto.subtle.digest("SHA-256",await b.arrayBuffer());return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+const anxNat=(nome,t)=>{const e=(String(nome||"").match(/\.([a-z0-9]{2,5})$/i)||[])[1];const m={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",mp4:"video/mp4",webm:"video/webm"};
+  if(e&&m[e.toLowerCase()])return m[e.toLowerCase()];return Object.values(m).includes(t)?t:""};
+const anxWho=()=>{try{return typeof meNome==="function"?meNome():""}catch(e){return""}};
+/* guarda um ficheiro (data URL) no armazenamento de ficheiros e confere-o; devolve {asset,enc,sha,tam} ou null */
+async function anxUpVer(data,nome,MAP){const blob=dataUrlBlob(data),sha=await anxSha(blob);if(MAP&&MAP[sha])return Object.assign({sha,tam:blob.size},MAP[sha]);
+  const nat=anxNat(nome,blob.type);
+  if(nat){try{const a=await ASSETS.upload(new Blob([blob],{type:nat}),{type:nat});const r=await fetch("/_blob/"+a.id);if(r.ok){const b2=await r.blob();if(b2.size===blob.size&&await anxSha(b2)===sha){const o={asset:a.id,enc:""};if(MAP)MAP[sha]=o;return Object.assign({sha,tam:blob.size},o)}}}catch(e){if(e&&/rate_limited|quota_or_state|upstream_auth|store_unavailable/.test(e.code||""))throw e}}
+  const a=await ASSETS.upload(new Blob([data],{type:"text/plain"}),{type:"text/plain"});const r=await fetch("/_blob/"+a.id);if(!r.ok)throw new Error("verificação falhou");const t=await r.text();if(t!==data)throw new Error("verificação falhou");
+  const o={asset:a.id,enc:"b64"};if(MAP)MAP[sha]=o;return Object.assign({sha,tam:blob.size},o)}
+/* anexos novos: direto para o armazenamento de ficheiros quando a sessão o permite */
+async function anxPutAsset(id,data,nome){if(!ASSETS)return null;try{const o=await anxUpVer(data,nome,null);
+  if(!o.enc)return{url:"/_blob/"+o.asset,asset:o.asset,nome};
+  await DB.collection("anexos").doc(id).set({nome:nome||"anexo",n:0,em:new Date().toISOString(),por:anxWho(),asset:o.asset,url:"/_blob/"+o.asset,enc:o.enc,sha:o.sha,tam:o.tam});return{url:"anx:"+id,asset:null,nome}}catch(e){console.warn("v753 upload",e);return null}}
+/* abrir: se a ficha já aponta para o armazenamento de ficheiros, lê de lá */
+const anxBlob0=anxBlob;
+anxBlob=async function(url){const id=String(url).slice(4);let h=ANXH[id];if(!h){const s=await DB.collection("anexos").doc(id).get();if(!s||!s.exists)throw new Error("anexo não encontrado");h=s.data();if(h.asset)ANXH[id]=h}
+  if(h.asset){const r=await fetch("/_blob/"+h.asset);if(!r.ok)throw new Error("anexo não encontrado");if(h.enc==="b64")return dataUrlBlob(await r.text());return await r.blob()}
+  return anxBlob0(url)};
+/* migração dos anexos antigos (partes base64 na coleção «anexos») */
+let ANXMIG={on:false,feitos:0,falhas:0,total:0};
+function anxMigBar(t){let b=document.getElementById("anxmig");if(!t){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="anxmig";b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:9999;background:#0f3d5e;color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)";document.body.appendChild(b)}b.textContent=t}
+async function anxMigrar(){if(ANXMIG.on||!ASSETS||!DB)return;ANXMIG.on=true;const C=DB.collection("anexos"),MAP={};let LS={};try{LS=JSON.parse(localStorage.getItem("anxmig753")||"{}")}catch(e){}
+  const lsSave=()=>{try{localStorage.setItem("anxmig753",JSON.stringify(LS))}catch(e){}};
+  try{const done=await C.where("n","==",0).limit(1000).get();done.forEach(d=>{const x=d.data();if(x.sha&&x.asset)MAP[x.sha]={asset:x.asset,enc:x.enc||""}})}catch(e){}
+  try{for(let ronda=0;ronda<60;ronda++){const q=await C.where("n",">",0).limit(20).get();const L=[];q.forEach(d=>L.push({id:d.id,x:d.data()}));if(!L.length)break;if(!ANXMIG.total)ANXMIG.total=L.length;
+    let prog=0;
+    for(const {id,x} of L){anxMigBar("A mover anexos para o armazenamento de ficheiros… "+(ANXMIG.feitos+1));
+      const NP=+x.n||0;try{let o=LS[id];
+        if(!o){let s="";for(let k=0;k<NP;k++){const c=await C.doc(id+"-"+k).get();if(!c||!c.exists)throw new Error("parte em falta");s+=c.data().d||""}
+          if(!/^data:/.test(s))throw new Error("conteúdo inválido");o=await anxUpVer(s,x.nome,MAP);LS[id]=o;lsSave()}
+        const upd={n:0,asset:o.asset,url:"/_blob/"+o.asset,enc:o.enc||"",sha:o.sha||"",tam:o.tam||0,migrado:new Date().toISOString(),partes:NP};
+        const dels=async()=>{for(let k=0;k<NP;k++){try{await C.doc(id+"-"+k).delete()}catch(e){}}};
+        try{await C.doc(id).update(upd)}catch(e){await dels();await C.doc(id).update(upd)}
+        await dels();ANXH[id]=Object.assign({},x,upd);delete LS[id];lsSave();ANXMIG.feitos++;prog++;
+      }catch(e){console.warn("v753 migração",id,e);ANXMIG.falhas++;if(e&&/rate_limited/.test(e.code||""))await new Promise(r=>setTimeout(r,20000))}
+      await new Promise(r=>setTimeout(r,250))}
+    if(!prog)break}
+  }finally{ANXMIG.on=false;anxMigBar(ANXMIG.feitos||ANXMIG.falhas?("Anexos movidos: "+ANXMIG.feitos+(ANXMIG.falhas?" · por mover: "+ANXMIG.falhas:"")):"");setTimeout(()=>anxMigBar(""),15000)}}
+(function(){let n=0;const t=setInterval(()=>{n++;if(ASSETS&&DB){clearInterval(t);setTimeout(anxMigrar,4000);setInterval(anxMigrar,5*60*1000)}else if(n>120)clearInterval(t)},1000)})();
+window.__anx753={anxMigrar,anxUpVer,anxPutAsset,ANXMIG};
+</script>
 </body></html>

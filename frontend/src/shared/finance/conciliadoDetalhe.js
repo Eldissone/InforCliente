@@ -12,6 +12,7 @@
  * `POST /purchase-orders/:id/doc/fatura` e `DELETE /purchase-orders/:id/attachments/:attId`.
  */
 
+import { historicoHtml } from "./historicoConciliacao.js";
 import { apiRequest, apiUpload } from "../../services/api.js";
 import { openModal, toast } from "../ui.js";
 import { escapeFinanceHtml as esc } from "../financePage.js";
@@ -104,7 +105,8 @@ export function abrirConciliado(m, { returnTo = "/Financeiro/conciliacao", onCha
       </div>
       <h3 class="f0-h3" style="margin-top:12px">Faturas associadas</h3>
       ${tabela}
-      <p class="fcal-nota">Retirar ou substituir uma fatura fica no histórico do pedido; o valor do pedido não muda. Para o n.º e o valor da fatura use «Editar o Pedido».</p>`;
+      <p class="fcal-nota">Retirar ou substituir uma fatura fica no histórico do pedido; o valor do pedido não muda. Para o n.º e o valor da fatura use «Editar o Pedido».</p>
+      ${historicoHtml(m)}`;
   };
 
   const anexar = async (orderId, { substituir = null } = {}) => {

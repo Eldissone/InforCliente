@@ -487,7 +487,7 @@ function setMais(on) {
   ST.mais = Boolean(on);
   $("ccItemsTable")?.classList.toggle("rq-norf", !ST.mais);
   const b = $("rqMaisBtn");
-  if (b) b.textContent = ST.mais ? "esconder RF e desconto" : "mostrar RF e desconto";
+  if (b) b.textContent = ST.mais ? "Ocultar %RF e %Desc" : "Exibir %RF e %Desc";
 }
 
 function collectItems() {

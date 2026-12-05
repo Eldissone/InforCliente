@@ -16,9 +16,13 @@ import { apiRequest } from "../../services/api.js";
 import { toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmtData, codigoNoCabecalho, seg, vazio, erro } from "./f2Ui.js";
+import { abrirGerirCartao, pillEstado } from "./gerirCartao.js";
 
 const root = () => document.getElementById("financeRoot");
-const S = { al: null, cards: null, obras: [], pessoas: [], erro: null, t: "", est: "", obra: "", hc: "", q: "", hDe: "", hAte: "", hOpen: false };
+const S = { al: null, cards: null, obras: [], pessoas: [], erro: null, t: "", est: "", obra: "", hc: "", q: "", hDe: "", hAte: "", hOpen: false, k: "" };
+
+// Protótipo v742: barra «Estado dos Cartões» (só os estados que há)
+const EST_CHIPS = [["caducado", "⚠ Caducados"], ["breve", "Caducam em ≤ 2 Meses"], ["semval", "Sem Validade"], ["pedido", "Novo Cartão Pedido"], ["anulado", "Anulados"], ["semcartao", "Conta Sem Cartão"]];
 const norm = (v) =>
   String(v ?? "")
     .normalize("NFD")
@@ -85,9 +89,10 @@ function desenhar() {
     // v727: cartão disponível que voltou estragado → só «Estragado».
     const ud = a ? null : ultimaDevolvida(c.id);
     const estrago = ud && ud.returnState === "ESTRAGADO" ? ud : null;
-    return { c, a, val, venc: Boolean(val && val < hoje.slice(0, 7)), est: a ? "Alocado" : estrago ? "Estragado" : "Disponível", estrago };
+    return { c, a, val, venc: Boolean(val && val < hoje.slice(0, 7)), est: a ? "Alocado" : estrago ? "Estragado" : "Disponível", estrago, ec: c.estado || null };
   }).filter(
     (x) =>
+      (!S.k || x.ec?.k === S.k) &&
       (!S.est || x.est === S.est) &&
       (!S.obra || (S.obra === "__sem" ? x.a && !x.a.projectId : x.a?.projectId === S.obra)) &&
       (!q || norm([nomeCartao(x.c), x.c.lastDigits, x.a?.responsible, localDe(x.a), x.a?.notes].join(" ")).includes(q))
@@ -95,6 +100,13 @@ function desenhar() {
   const nAloc = CT.filter((c) => alocAtual(c.id)).length;
   const nEstr = CT.filter((c) => !alocAtual(c.id) && ultimaDevolvida(c.id)?.returnState === "ESTRAGADO").length;
   const obrasComAloc = (S.obras || []).filter((o) => (S.al || []).some((a) => a.projectId === o.id));
+  const nK = (k) => CT.filter((c) => c.estado?.k === k).length;
+  const chips = EST_CHIPS.filter(([k]) => nK(k));
+  const barra = chips.length
+    ? `<div class="b742" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px"><span class="fx2-mut">Estado dos Cartões:</span>${chips
+        .map(([k, t]) => `<button type="button" class="fx2-chip${S.k === k ? " on" : ""}" data-t6k="${k}"><span>${t}</span><b>${nK(k)}</b></button>`)
+        .join("")}${S.k ? `<button type="button" class="finance-btn finance-btn--sm" data-t6k="">✕ Ver Todos</button>` : ""}</div>`
+    : "";
 
   // ── Histórico ──
   const cardsComHist = [...new Map((S.al || []).filter((a) => a.card).map((a) => [a.cardId, a.card])).values()].sort((a, b) =>
@@ -109,6 +121,7 @@ function desenhar() {
 
   el.innerHTML = `
     <div class="t6-tabs">${seg("t6", "t", S.t, [["", "Todos os cartões"], ["PREPAGO", "Fundo de Maneio"], ["CREDITO", "Cartão de Crédito"]])}</div>
+    ${barra}
     <div class="t6-flt">
       <label>Pesquisar<input type="search" class="finance-input" data-t6q placeholder="cartão, responsável, obra…" value="${esc(S.q)}"></label>
       <label>Estado<select class="finance-input" data-t6sel="est">
@@ -133,20 +146,23 @@ function desenhar() {
         <colgroup><col style="width:14%"><col style="width:9%"><col style="width:22%"><col><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup>
         <thead><tr><th>Cartão</th><th>Validade</th><th>Responsável</th><th>Obra / Localização</th><th>Desde</th><th>Estado</th><th></th></tr></thead>
         <tbody>${linhas
-          .map(({ c, a, val, venc, est, estrago }) => {
+          .map(({ c, a, val, venc, est, estrago, ec }) => {
+            const bloq = !a && ec?.bloq;
             const tp = a ? tipoPessoa(a.responsible) : "";
             return `<tr${a && podeEditar() ? ` class="t6-r" data-t6edit="${esc(a.id)}" title="Clique para editar"` : ""}>
               <td><b>${esc(nomeCartao(c))}</b>${c.lastDigits ? ` <span class="fx2-mut">•••• ${esc(c.lastDigits)}</span>` : ""}</td>
-              <td${venc ? ' class="t6-venc"' : ""}>${val ? esc(val.split("-").reverse().join("/")) : "—"}</td>
+              <td${venc ? ' class="t6-venc"' : ""} data-t6gc="${esc(c.id)}" title="Gerir o cartão" style="cursor:pointer">${val ? esc(val.split("-").reverse().join("/")) : ec?.k === "semval" ? '<span style="color:var(--pt-warn)">Sem data</span>' : "—"}</td>
               <td style="white-space:normal">${a ? `<b>${esc(a.responsible)}</b>${tp === "externo" ? `<div class="t6-ext">não é funcionário</div>` : ""}` : '<span class="fx2-mut">—</span>'}</td>
               <td style="white-space:normal">${a ? `${esc(localDe(a) || "N/A")}${a.notes ? `<div class="fx2-mut">${esc(a.notes)}</div>` : ""}` : '<span class="fx2-mut">Área Financeira</span>'}</td>
               <td>${a ? fmtData(a.startDate) : "—"}</td>
-              <td><span class="fcal-pill ${a ? "fcal-pill--warn" : estrago ? "fcal-pill--bad" : "fcal-pill--good"}"${estrago ? ` title="${esc(`Devolvido estragado em ${fmtData(estrago.endDate)}${estrago.returnNotes ? ` · ${estrago.returnNotes}` : ""}`)}"` : ""}>${est}</span></td>
+              <td>${bloq ? pillEstado(ec) : `<span class="fcal-pill ${a ? "fcal-pill--warn" : estrago ? "fcal-pill--bad" : "fcal-pill--good"}"${estrago ? ` title="${esc(`Devolvido estragado em ${fmtData(estrago.endDate)}${estrago.returnNotes ? ` · ${estrago.returnNotes}` : ""}`)}"` : ""}>${est}</span>`}</td>
               <td class="r">${
                 podeEditar()
                   ? a
                     ? `<button type="button" class="finance-btn finance-btn--sm" data-t6dev="${esc(a.id)}">Devolução</button>`
-                    : `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-t6aloc="${esc(c.id)}">Alocar</button>`
+                    : bloq
+                      ? `<button type="button" class="finance-btn finance-btn--sm" data-t6gc="${esc(c.id)}" title="${esc(`Não se pode alocar: ${ec.bloq}`)}">Gerir Cartão</button>`
+                      : `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-t6aloc="${esc(c.id)}">Alocar</button>`
                   : ""
               }</td>
             </tr>`;
@@ -276,7 +292,9 @@ function abrirPainel(a = null, pre = {}) {
           <select class="finance-input" data-f="cardId"><option value="">— escolher —</option>${cartoes
             .map((c) => {
               const ou = emUso.get(c.id);
-              return `<option value="${esc(c.id)}"${c.id === o.cardId ? " selected" : ""}>${esc(nomeCartao(c))}${c.lastDigits ? ` · •••• ${esc(c.lastDigits)}` : ""}${ou ? ` (com ${esc(ou.responsible)})` : ""}</option>`;
+              // v742: cartões caducados, anulados, sem cartão ou à espera de novo não se escolhem
+              const bl = c.estado?.bloq && c.id !== o.cardId;
+              return `<option value="${esc(c.id)}"${c.id === o.cardId ? " selected" : ""}${bl ? " disabled" : ""}>${esc(nomeCartao(c))}${c.lastDigits ? ` · •••• ${esc(c.lastDigits)}` : ""}${ou ? ` (com ${esc(ou.responsible)})` : ""}${bl ? ` — ${esc(c.estado.t)}` : c.estado?.k === "semval" ? " — sem validade" : ""}</option>`;
             })
             .join("")}</select></label>
         <label><span>Data de entrega <b class="t6d-rq">*</b></span><input type="date" class="finance-input" data-f="ini" value="${esc(o.ini)}"></label>
@@ -447,6 +465,17 @@ export async function render() {
       S.hc = S.hDe = S.hAte = "";
       S.hOpen = true;
       return desenhar();
+    }
+    const kb = t.closest("[data-t6k]");
+    if (kb) {
+      S.k = kb.dataset.t6k;
+      return desenhar();
+    }
+    const gc = t.closest("[data-t6gc]");
+    if (gc) {
+      const conta = (S.cards || []).find((c) => c.id === gc.dataset.t6gc);
+      if (conta) abrirGerirCartao({ ...conta, allocation: conta.allocation }, { onSaved: carregar });
+      return;
     }
     const alBtn = t.closest("[data-t6aloc]");
     if (alBtn) return abrirPainel(null, { cardId: alBtn.dataset.t6aloc });

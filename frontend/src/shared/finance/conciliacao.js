@@ -29,6 +29,7 @@ import { toast } from "../ui.js";
 import { can } from "../permissions.js";
 import { esc, fmtData, codigoNoCabecalho } from "./f2Ui.js";
 import { rpBotao, abrirRpLista } from "./rpLigados.js";
+import { temHistorico, abrirHistorico } from "./historicoConciliacao.js";
 import {
   MOVEMENT_TYPE,
   isIncoming,
@@ -161,6 +162,14 @@ function outraConta(m) {
 
 /** A coluna «Conc.». */
 function concCell(m, ed) {
+  const h = concCell0(m, ed);
+  // v740: histórico de conciliação do movimento (quem conciliou / desconciliou e quando)
+  if (!temHistorico(m)) return h;
+  const b = `<button type="button" class="t2-mini" data-t2hist="${esc(m.id)}" title="Histórico de conciliação (${m.reconciliationLog.length})">${ic("history")}</button>`;
+  return h.endsWith("</div>") ? `${h.slice(0, -6)} ${b}</div>` : `<div class="t2-conc">${h} ${b}</div>`;
+}
+
+function concCell0(m, ed) {
   const ok = conciliado(m);
   const t = m.movementType;
   const editar = ed ? ` <button type="button" class="t2-mini" data-t2cl="${esc(m.id)}" title="Ver ou alterar a classificação (obra, documento, fornecedor)">${ic("edit")}</button>` : "";
@@ -545,6 +554,8 @@ export async function render() {
         returnTo: location.pathname + location.search,
       });
     }
+    const hb = t.closest("[data-t2hist]");
+    if (hb) return abrirHistorico(S.itens.find((m) => m.id === hb.dataset.t2hist));
     const rp = t.closest("[data-t2rp]");
     if (rp) {
       const mov = S.itens.find((m) => m.id === rp.dataset.t2rp);

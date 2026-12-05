@@ -72,7 +72,7 @@ export function htmlRegisto() {
               <td class="fx2-mut">${esc((d.lines || []).map((l) => l.description).join(" · "))}</td><td class="r"><b>${fmt(d.total)}</b></td>
               <td class="fx2-mut">${ped.length ? esc(ped.join(", ")) : (d.lines || []).some((l) => l.purchaseOrderItemId) ? "sim" : "—"}</td>
               <td><span class="fcal-pill fcal-pill--${EST[d.estado][1]}">${esc(EST[d.estado][0])}</span></td>
-              <td>${concHtml(d.conciliacao)}</td></tr>`;
+              <td title="${esc(movsTitulo(d.movimentos))}">${concHtml(d.conciliacao)}</td></tr>`;
           }).join("")}</tbody></table></div>`
         : vazio(R.L.length ? "Sem despesas nesta seleção." : "Ainda não há despesas registadas. Use «+ Nova Despesa sem Comprovante».")
     }`;
@@ -85,6 +85,17 @@ async function apoio() {
   ]);
   R.obras = obras;
   R.prods = prods;
+}
+
+/** v740 (ponto 4): os movimentos bancários com que a despesa foi conciliada. */
+const movLinha = (x) => `${fmtD(String(x.data || "").slice(0, 10))} · ${x.conta || "banco"} · ${fmt(x.valor)}${x.descricao ? ` · ${x.descricao}` : ""}`;
+function movsTitulo(M) {
+  return Array.isArray(M) && M.length ? `Conciliada com: ${M.map(movLinha).join(" | ")}` : "";
+}
+function movsSecao(M) {
+  if (!Array.isArray(M) || !M.length) return "";
+  return `<section class="dsr-sec"><h3 class="f0-h3">Movimentos Bancários Conciliados (${M.length})</h3>
+    <ul class="t3-small" style="margin:0;padding-left:18px">${M.map((x) => `<li>${esc(movLinha(x))}</li>`).join("")}</ul></section>`;
 }
 
 /** v705: estado da conciliação dos pedidos ligados à despesa. */
@@ -198,6 +209,7 @@ export async function abrirDespesa(d0, { onSaved, movimento = null, onConciliado
               : '<span class="fx2-mut">—</span>'
       }</label></section>
       ${semPedido ? `<div class="dsr-aviso">${ic("warning")} Há linhas sem pedido. Carregue em <b>«Criar Pedido de Pagamento»</b> — cria o pedido já preenchido e, como a despesa já foi paga, fica aprovado e pago (por conciliar com a saída do cartão).</div>` : ""}
+      ${movsSecao(o.movimentos)}
       ${o.history?.length ? `<section class="dsr-sec"><h3 class="f0-h3">Histórico</h3><ul class="t3-small" style="margin:0;padding-left:18px">${o.history.slice().reverse().map((h) => `<li>${esc(fmtD(h.d))} — ${esc(h.por || "")}: ${esc(h.t || "")}</li>`).join("")}</ul></section>` : ""}
       <p class="dsr-err" data-dsrerr></p>
       <div class="dsr-foot">

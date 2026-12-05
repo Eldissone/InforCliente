@@ -250,7 +250,159 @@ function fundoManeio({ cartoes, movFundo, movBanco, pedidos, alocacoes }) {
   });
 }
 
+// ─── Protótipo v742/v746: estado do cartão e «Gerir Cartão» ───────────────────
+
+const MOTIVOS_CARTAO = ["Estragado", "Perdido / Roubado", "Bloqueado", "Outro"];
+const MOTIVO_TXT = { Estragado: "Estragado", "Perdido / Roubado": "Perdido / Roubado", Bloqueado: "Bloqueado" };
+
+function somaMeses(ym, n) {
+  const [y, m] = String(ym).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+const fmtMes = (v) => (v ? String(v).slice(0, 7).split("-").reverse().join("/") : "—");
+
+/**
+ * Estado do cartão de uma conta. `c` = { active, hasCard, cardStatus, cardReason,
+ * cardRequest, lastDigits, validade }; `hoje` = "AAAA-MM" (ou data).
+ * Devolve { k, t, bloq } — `bloq` diz porque não se pode alocar (ou null).
+ * Conta sem dígitos nem validade conta como «Sem Cartão» (contas antigas sem «Tem Cartão?»).
+ */
+function estadoCartao(c, hoje = new Date().toISOString()) {
+  if (!c) return null;
+  const mes = String(hoje).slice(0, 7);
+  if (c.active === false) return { k: "inativa", t: "Conta Inativa", bloq: "a conta está inativa" };
+  const v = String(c.validade || "").slice(0, 7);
+  // Sem cartão: marcado na ficha («Tem Cartão?» = Não) ou conta principal sem dados de cartão.
+  // Um cartão de Fundo de Maneio / Crédito sem dados fica «Sem Validade» (avisa, mas deixa alocar).
+  const contaSemDados = c.type === "DEBITO" && !c.lastDigits && !v;
+  if (c.hasCard === false || (contaSemDados && c.cardStatus !== "ANULADO" && c.cardStatus !== "PEDIDO")) {
+    return { k: "semcartao", t: "Sem Cartão", bloq: "a conta não tem cartão" };
+  }
+  if (c.cardStatus === "ANULADO") {
+    const t = MOTIVO_TXT[c.cardReason] || "Anulado";
+    return { k: "anulado", t, bloq: `o cartão está ${t.toLowerCase()}` };
+  }
+  if (c.cardStatus === "PEDIDO") {
+    const em = c.cardRequest?.em ? ` (pedido em ${String(c.cardRequest.em).slice(0, 10).split("-").reverse().join("/")})` : "";
+    return { k: "pedido", t: "Novo Cartão Pedido", bloq: `está a aguardar o novo cartão${em}` };
+  }
+  if (!v) return { k: "semval", t: "Sem Validade", bloq: null };
+  if (v < mes) return { k: "caducado", t: "Caducado", bloq: `o cartão caducou em ${fmtMes(v)}` };
+  if (v <= somaMeses(mes, 2)) return { k: "breve", t: "Caduca em Breve", bloq: null };
+  return { k: "ok", t: "Válido", bloq: null };
+}
+
+/**
+ * Aplica uma ação de «Gerir Cartão». Não grava: devolve { erro } ou { patch, msg }.
+ * `patch` tem só os campos que mudam: active, hasCard, cardStatus, cardReason,
+ * cardRequest, lastDigits, validade, cardHistory, previousCards.
+ *
+ * Ações: editar · pedir · recebido · cancelarPedido · anular · anularConta · reativar.
+ * `ctx` = { por, hoje: "AAAA-MM-DD", alocado: nome do responsável ou null }.
+ */
+function gerirCartao(c, acao, dados = {}, ctx = {}) {
+  const hoje = String(ctx.hoje || new Date().toISOString()).slice(0, 10);
+  const por = ctx.por || "";
+  const hist = Array.isArray(c.cardHistory) ? c.cardHistory.slice() : [];
+  const ant = Array.isArray(c.previousCards) ? c.previousCards.slice() : [];
+  const marca = (t) => hist.push({ d: hoje, por, t });
+  const arquivar = (motivo) => {
+    if (c.lastDigits || c.validade) ant.push({ ult4: c.lastDigits || "", validade: String(c.validade || "").slice(0, 7), ate: hoje, motivo, por });
+  };
+  const motivo = String(dados.motivo || "").trim();
+  if (motivo && !MOTIVOS_CARTAO.includes(motivo)) return { erro: "Motivo desconhecido." };
+  const est = estadoCartao(c, hoje);
+  const mot = motivo || (est?.k === "caducado" ? "Caducado" : "");
+  const ult4 = String(dados.ult4 || "").replace(/\D/g, "").slice(-4);
+  const val = String(dados.validade || "").slice(0, 7);
+  const semCartao = c.hasCard === false || c.cardStatus === "ANULADO";
+
+  switch (acao) {
+    case "editar": {
+      if (ult4 === String(c.lastDigits || "") && val === String(c.validade || "").slice(0, 7)) return { erro: "Sem alterações." };
+      marca(`Dados do cartão alterados: •••• ${c.lastDigits || "—"} val. ${fmtMes(c.validade)} → •••• ${ult4 || "—"} val. ${fmtMes(val)}`);
+      return { patch: { lastDigits: ult4 || null, validade: val, cardHistory: hist }, msg: "Cartão atualizado." };
+    }
+    case "pedir": {
+      if (c.active === false) return { erro: "A conta está inativa." };
+      if (c.cardStatus === "PEDIDO") return { erro: "Já há um novo cartão pedido." };
+      marca(`Pedido novo cartão${mot ? ` (${mot})` : ""}`);
+      return {
+        patch: { cardStatus: "PEDIDO", cardRequest: { em: hoje, por, motivo: mot || "novo cartão" }, cardHistory: hist },
+        msg: "Pedido de novo cartão registado.",
+      };
+    }
+    case "recebido": {
+      if (ult4.length !== 4 || !val) return { erro: "Indique os 4 dígitos e a validade do novo cartão." };
+      if (val < hoje.slice(0, 7)) return { erro: "A validade indicada já passou." };
+      if (!semCartao) arquivar(`substituído (${c.cardRequest?.motivo || "novo cartão"})`);
+      marca(`${semCartao ? "Cartão registado" : "Novo cartão recebido"}: •••• ${ult4} val. ${fmtMes(val)}`);
+      return {
+        patch: {
+          lastDigits: ult4,
+          validade: val,
+          hasCard: true,
+          cardStatus: "ATIVO",
+          cardReason: null,
+          cardRequest: null,
+          cardHistory: hist,
+          previousCards: ant,
+        },
+        msg: "Novo cartão registado.",
+      };
+    }
+    case "cancelarPedido": {
+      if (c.cardStatus !== "PEDIDO") return { erro: "Não há pedido de novo cartão." };
+      marca("Pedido de novo cartão cancelado");
+      return { patch: { cardStatus: "ATIVO", cardRequest: null, cardHistory: hist }, msg: "Pedido cancelado." };
+    }
+    case "anular":
+    case "anularConta": {
+      if (c.active === false) return { erro: "A conta já está inativa." };
+      if (ctx.alocado) return { erro: `O cartão está alocado a ${ctx.alocado}. Registe primeiro a devolução.` };
+      if (acao === "anular" && semCartao) return { erro: "A conta já não tem cartão." };
+      if (c.cardStatus !== "ANULADO") arquivar(`anulado${mot ? ` (${mot})` : ""}`);
+      marca(acao === "anularConta" ? `Cartão e conta anulados${mot ? ` (${mot})` : ""}` : `Cartão anulado — conta fica sem cartão${mot ? ` (${mot})` : ""}`);
+      return {
+        patch: {
+          lastDigits: null,
+          validade: "",
+          cardStatus: "ANULADO",
+          cardReason: mot || null,
+          cardRequest: null,
+          cardHistory: hist,
+          previousCards: ant,
+          ...(acao === "anularConta" ? { active: false } : {}),
+        },
+        msg: acao === "anularConta" ? "Cartão e conta anulados." : "Cartão anulado.",
+      };
+    }
+    case "reativar": {
+      if (c.active !== false) return { erro: "A conta já está ativa." };
+      marca("Conta reativada");
+      return { patch: { active: true, cardHistory: hist }, msg: "Conta reativada." };
+    }
+    default:
+      return { erro: "Ação desconhecida." };
+  }
+}
+
+/** Histórico para mostrar: cartões retirados + eventos, do mais recente para o mais antigo. */
+function historicoCartao(c) {
+  const ant = (Array.isArray(c.previousCards) ? c.previousCards : []).map((x) => ({
+    d: x.ate,
+    t: `Cartão •••• ${x.ult4 || "—"} (val. ${fmtMes(x.validade)}) retirado: ${x.motivo}`,
+    por: x.por,
+  }));
+  const ev = (Array.isArray(c.cardHistory) ? c.cardHistory : []).map((x) => ({ d: String(x.d).slice(0, 10), t: x.t, por: x.por }));
+  return [...ant, ...ev].sort((a, b) => String(b.d).localeCompare(String(a.d)));
+}
+
 module.exports = {
+  MOTIVOS_CARTAO,
+  estadoCartao,
+  gerirCartao,
+  historicoCartao,
   BANCOS_REG,
   IBAN_BANK_MAP,
   bancoSig,

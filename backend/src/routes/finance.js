@@ -45,6 +45,7 @@ const OBR = require("../services/finance/projects");
 const DSB = require("../services/finance/dashboard");
 const TAX = require("../services/finance/taxes");
 const CARDS = require("../services/finance/cards");
+const HC = require("../services/finance/historicoConciliacao");
 const FIN = require("../services/finance/financing");
 const PT = require("../services/purchase/purchaseTotals");
 const { orderTotals: taxOrderTotals, derivedStatus: taxDerivedStatus } = PT;
@@ -1467,6 +1468,9 @@ financeRoutes.post(
           createdBy: req.user?.name || req.user?.email || null,
         },
       });
+      if (body.bankMovementId) {
+        await HC.registar(tx, body.bankMovementId, { a: "Conciliado", t: `Recebimento da fatura ${invoice.docNumber || ""}`.trim(), v: amount, por: HC.quem(req) });
+      }
       return syncInvoiceReceived(tx, invoice.id);
     });
 
@@ -1483,6 +1487,10 @@ financeRoutes.delete(
     if (!receipt || receipt.invoiceId !== req.params.id) return res.status(404).json({ error: "RECEIPT_NOT_FOUND" });
     const updated = await prisma.$transaction(async (tx) => {
       await tx.invoiceReceipt.delete({ where: { id: receipt.id } });
+      if (receipt.bankMovementId) {
+        const inv = await tx.invoice.findUnique({ where: { id: receipt.invoiceId }, select: { docNumber: true } });
+        await HC.registar(tx, receipt.bankMovementId, { a: "Desconciliado", t: `Recebimento da fatura ${inv?.docNumber || ""} anulado`.trim(), v: receipt.amount, por: HC.quem(req) });
+      }
       return syncInvoiceReceived(tx, receipt.invoiceId);
     });
     return res.json({ invoice: mapInvoice(updated) });
@@ -3464,6 +3472,13 @@ financeRoutes.get(
               }
             : null,
           damagedReturn: estragado,
+          // Protótipo v742/v746: estado do cartão (Gerir Cartão)
+          hasCard: c.hasCard !== false,
+          cardStatus: c.cardStatus || "ATIVO",
+          cardReason: c.cardReason || null,
+          cardRequest: c.cardRequest || null,
+          estado: CARDS.estadoCartao({ ...c, validade: meta.validade }),
+          historico: CARDS.historicoCartao(c),
           project: al?.project || c.fund?.project || null,
           responsible: al?.responsible || c.responsibleName || null,
           balance,
@@ -3499,6 +3514,8 @@ const cardPayloadSchema = z.object({
   responsibleName: z.string().optional().nullable(),
   projectId: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
+  // Protótipo v746: «Tem Cartão?» na ficha da conta.
+  hasCard: z.boolean().optional(),
 });
 
 /** T5 › + Nova Conta / Cartão. */
@@ -3573,6 +3590,7 @@ financeRoutes.post(
           initialBalance: initialBalanceStr,
           currentBalance: initialBalanceStr,
           active: body.active !== false,
+          hasCard: body.hasCard !== false,
         },
       });
     });
@@ -3682,6 +3700,7 @@ financeRoutes.patch(
           ...(body.holderName !== undefined ? { holderName: body.holderName || null } : {}),
           ...(body.responsibleName !== undefined ? { responsibleName: body.responsibleName || null } : {}),
           ...(body.active !== undefined ? { active: body.active } : {}),
+          ...(body.hasCard !== undefined ? { hasCard: body.hasCard } : {}),
         },
       });
       await tx.pettyCashFund.update({
@@ -3698,6 +3717,49 @@ financeRoutes.patch(
     });
 
     return res.json({ item: updated });
+  })
+);
+
+/**
+ * Protótipo v742/v746 — «Gerir Cartão»: corrigir dados, pedir novo cartão,
+ * registar o cartão recebido, cancelar o pedido, anular o cartão (a conta fica)
+ * ou cartão e conta, reativar a conta. Guarda o histórico na própria conta.
+ */
+financeRoutes.post(
+  "/cards/:id/gerir",
+  edit,
+  asyncHandler(async (req, res) => {
+    const b = z
+      .object({
+        acao: z.enum(["editar", "pedir", "recebido", "cancelarPedido", "anular", "anularConta", "reativar"]),
+        ult4: z.string().max(30).optional().nullable(),
+        validade: z.string().max(10).optional().nullable(),
+        motivo: z.string().max(40).optional().nullable(),
+      })
+      .parse(req.body);
+    const id = String(req.params.id);
+    const card = await prisma.pettyCashCard.findUnique({ where: { id }, include: { fund: true } });
+    if (!card) return res.status(404).json({ error: "CARD_NOT_FOUND", message: "Conta ou cartão não encontrado." });
+    const meta = CARDS.parseCardMeta(card, card.fund);
+    const aberta = await prisma.cardAllocation.findFirst({ where: { cardId: id, endDate: null }, select: { responsible: true } });
+    const r = CARDS.gerirCartao({ ...card, validade: meta.validade }, b.acao, b, {
+      por: req.user?.name || req.user?.email || "",
+      hoje: new Date().toISOString().slice(0, 10),
+      alocado: aberta?.responsible || null,
+    });
+    if (r.erro) return res.status(400).json({ error: "GERIR_CARTAO", message: r.erro, errors: [r.erro] });
+    const { validade, ...resto } = r.patch;
+    const mudaValidade = validade !== undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.pettyCashCard.update({
+        where: { id },
+        data: { ...resto, ...(mudaValidade ? { expiresAt: validade ? parseValidadeDate(validade) : null } : {}) },
+      });
+      if (mudaValidade) {
+        await tx.pettyCashFund.update({ where: { id: card.fundId }, data: { notes: CARDS.serializeCardMeta({ ...meta, validade }) } });
+      }
+    });
+    return res.json({ ok: true, message: r.msg });
   })
 );
 
@@ -3823,6 +3885,17 @@ financeRoutes.post(
       })
       .parse(req.body);
     if (b.fim && b.fim < b.inicio) return res.status(400).json({ error: "DATA", errors: ["A devolução não pode ser antes da entrega."] });
+    // Protótipo v742: cartões caducados, anulados, sem cartão ou à espera de novo cartão não se alocam.
+    // Só vale para alocações em curso (sem devolução): registar uma alocação antiga continua possível.
+    if (!b.fim) {
+      const card = await prisma.pettyCashCard.findUnique({ where: { id: b.cardId }, include: { fund: { select: { notes: true } } } });
+      if (!card) return res.status(404).json({ error: "CARD_NOT_FOUND", errors: ["Conta ou cartão não encontrado."] });
+      const est = CARDS.estadoCartao({ ...card, validade: CARDS.parseCardMeta(card, card.fund).validade });
+      if (est?.bloq) {
+        const msg = `Não é possível alocar ${card.label}: ${est.bloq}.`;
+        return res.status(409).json({ error: "CARTAO_BLOQUEADO", message: msg, errors: [msg] });
+      }
+    }
     const abertas = await prisma.cardAllocation.findMany({ where: { cardId: b.cardId, endDate: null } });
     if (abertas.length && b.autoClose === false) {
       const v = CARDS.podeAlocar(abertas, b.cardId);
@@ -6563,7 +6636,7 @@ financeRoutes.patch(
 
     const current = await prisma.bankMovement.findUnique({
       where: { id: req.params.id },
-      select: { id: true, cardId: true, direction: true, costAssigned: true, _count: { select: { receipts: true } } },
+      select: { id: true, cardId: true, direction: true, costAssigned: true, movementType: true, transferCardId: true, _count: { select: { receipts: true } } },
     });
     if (!current) return res.status(404).json({ error: "MOVEMENT_NOT_FOUND" });
     if (body.transferCardId) {
@@ -6594,6 +6667,17 @@ financeRoutes.patch(
     // Um tipo escolhido à mão deixa de ser das regras (que já não o mudam).
     const data = body.movementType ? { ...body, typeAuto: false } : body;
     const movement = await prisma.bankMovement.update({ where: { id: req.params.id }, data });
+    // v740: histórico — só quando muda o tipo ou a conta da transferência (não as notas)
+    const mudouTipo = body.movementType && body.movementType !== current.movementType;
+    const mudouTrf = body.transferCardId !== undefined && (body.transferCardId || null) !== (current.transferCardId || null);
+    if (mudouTipo || mudouTrf) {
+      await HC.registar(prisma, movement.id, {
+        a: "Classificação alterada",
+        t: [mudouTipo ? `Tipo: ${current.movementType || "—"} → ${body.movementType}` : "", mudouTrf ? (body.transferCardId ? "Transferência: outra conta indicada" : "Transferência: conta retirada") : ""].filter(Boolean).join(" · "),
+        v: movement.amount,
+        por: HC.quem(req),
+      });
+    }
     return res.json({ movement });
   })
 );
@@ -6776,6 +6860,7 @@ financeRoutes.post(
           .updateMany({ where: { costPaymentId: cost.id }, data: { status: "PAGO" } })
           .catch((e) => console.error("freightOrder PAGO sync:", e));
       }
+      await HC.registar(prisma, movement.id, { a: "Conciliado", t: `Custo já registado${docNumber ? ` · doc. ${docNumber}` : ""}`, v: movement.amount, por: HC.quem(req) });
       return res.json({ movement: updated, costs: [linked], linked: true, settled: settles });
     }
 
@@ -6859,6 +6944,12 @@ financeRoutes.post(
       return { costs, movement: updated };
     });
 
+    await HC.registar(prisma, req.params.id, {
+      a: "Conciliado",
+      t: `Custo associado (${(created?.costs || []).length || 1} linha${(created?.costs || []).length > 1 ? "s" : ""})`,
+      v: created?.movement?.amount,
+      por: HC.quem(req),
+    });
     return res.status(201).json(created);
   })
 );
