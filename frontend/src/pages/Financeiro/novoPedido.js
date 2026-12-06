@@ -411,6 +411,17 @@ function preencherLinhaDoEndereco() {
     const q = new URLSearchParams(window.location.search);
     const desc = (q.get("linhaDesc") || "").trim();
     const venc = q.get("venc") || "";
+    // Frota › viatura: «Requisição de Combustível», «Requisição de Fundos», «Solicitar pagamento»
+    const viat = (q.get("viatura") || "").trim();
+    const nat = (q.get("natureza") || "").trim();
+    const vEl = document.getElementById("ccPedidoViatura");
+    if (viat && vEl) vEl.value = viat;
+    const nEl = document.getElementById("rqFrotaNatureza");
+    if (nat && nEl) {
+        if (![...nEl.options].some((o) => o.value === nat)) nEl.add(new Option(nat, nat));
+        nEl.value = nat;
+        nEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     if (/^\d{4}-\d{2}-\d{2}$/.test(venc)) {
         const d = document.getElementById("ccPedidoData");
         if (d) d.value = venc;

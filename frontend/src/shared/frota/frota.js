@@ -527,6 +527,12 @@ function formAbastecimento(o) {
       { k: "paymentMethod", l: "Pagamento", t: "select", opts: lista(L().pagamentos) },
       { k: "receipt", l: "N.º do recibo" },
       { k: "projectId", l: "Obra", t: "select", opts: optsObras() },
+      { sec: "Requisição de Fundos" },
+      {
+        k: "purchaseOrderId", l: "Requisição de combustível ligada", t: "select", full: 1,
+        opts: [["", "— nenhuma (pago pelo motorista / outro) —"], ...(o.purchaseOrderId ? [[o.purchaseOrderId, o.conciliation?.number || "pedido ligado"]] : [])],
+        hint: "Fica provisório. Quando o Financeiro pagar e anexar a fatura, fica «Pronto a conciliar»; a frota confere e concilia — passa a definitivo.",
+      },
       { k: "notes", l: "Observações", full: 1 },
       {
         k: "_calc", t: "calc",
@@ -540,9 +546,43 @@ function formAbastecimento(o) {
       { k: "justification", l: "Justificação", full: 1, mostrar: (v) => analiseAbast({ ...v, _id: o.id }).mau || Boolean(v.justification), reqSe: (v) => analiseAbast({ ...v, _id: o.id }).mau, hint: "ex.: conta-quilómetros substituído" },
     ],
     ficheiros: (x) => anexosHtml("Comprovativo", "Recibo / talão (imagem ou PDF)", x),
-    onRender: ({ panel, atualizar }) => {
+    botoes: o.id
+      ? o.conciliation?.purchaseOrderId
+        ? `<span class="fx2-mut">${pill("Definitivo", "good")} conciliado com <b>${esc(o.conciliation.number || "")}</b> em ${fmtData(o.conciliation.d)} por ${esc(o.conciliation.por || "")}.</span>${pode("edit") ? ` <button type="button" class="finance-btn" data-fr-desconc>Desfazer conciliação</button>` : ""}`
+        : `<span class="fx2-mut">${pill("Provisório", "warn")} ainda não conciliado com o pagamento do Financeiro.</span> <a class="finance-btn" href="/frota/conciliar-combustivel">Conciliar</a>`
+      : "",
+    onRender: ({ panel, atualizar, close }) => {
+      // Requisição de combustível: os pedidos da viatura com valor por conciliar
+      const rp = panel.querySelector("#ff_purchaseOrderId");
+      const carregarRps = async () => {
+        const vid = panel.querySelector("#ff_vehicleId").value;
+        if (!rp || !vid) return;
+        const q = new URLSearchParams({ vehicleId: vid, date: panel.querySelector("#ff_date").value || "", amount: panel.querySelector("#ff_amount").value || "0", atual: o.purchaseOrderId || "" });
+        try {
+          const r = await apiRequest(`/fleet/combustivel/pedidos?${q}`);
+          const atual = rp.value;
+          rp.innerHTML = [["", "— nenhuma (pago pelo motorista / outro) —"], ...r.items.map((x) => [x.id, `${x.number} · ${fmtData(x.data)} · ${fmt(x.total)} (${fmt(x.livre)} livre)${x.validado ? " · validada pelo Financeiro" : " · por validar"}`])]
+            .map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`)
+            .join("");
+          rp.value = r.items.some((x) => x.id === atual) ? atual : !o.id && r.items.filter((x) => x.livre > 0.5).length === 1 ? r.items[0].id : "";
+        } catch {}
+      };
+      carregarRps();
+      panel.querySelector("#ff_date")?.addEventListener("change", carregarRps);
+      panel.querySelector("[data-fr-desconc]")?.addEventListener("click", async () => {
+        if (!confirm("Desfazer a conciliação? O abastecimento volta a provisório.")) return;
+        try {
+          await apiRequest(`/fleet/combustivel/${o.id}/desconciliar`, { method: "POST", body: {} });
+          toast("Conciliação desfeita.", { type: "success" });
+          close?.();
+          await carregar();
+        } catch (e) {
+          toast(e.data?.message || e.message, { type: "error" });
+        }
+      });
       // como no protótipo: a viatura sugere o combustível e o motorista habitual
       const sel = panel.querySelector("#ff_vehicleId");
+      sel.addEventListener("change", carregarRps);
       sel.addEventListener("change", () => {
         const v = vById(sel.value);
         if (!v) return;
@@ -608,6 +648,10 @@ function formIntervencao(o) {
       { k: "nextOdometer", l: "Próximo km", t: "number" },
       { k: "notes", l: "Observações", t: "textarea", full: 1 },
     ],
+    botoes:
+      o.id && podePedirSeg()
+        ? `<a class="finance-btn" href="${esc(urlPedidoFrota(v0, { natureza: /corret|repara|avaria/i.test(o.type || "") ? "Manutenção Corretiva" : "Manutenção Preventiva", linha: `${o.type || "Intervenção"} — ${o.description || ""}`.slice(0, 200), valor: (Number(o._total) || (Number(o.laborCost) || 0) + (Number(o.partsCost) || 0) + (Number(o.otherCost) || 0)) * 1.14, obs: [o.code, o.workshop].filter(Boolean).join(" · ") }))}">Solicitar pagamento</a>`
+        : "",
     extraHtml: `<datalist id="frOficinas"><option value="OFICINA MBT">${[...new Set(S.d.intervencoes.map((i) => i.workshop).filter(Boolean))].map((w) => `<option value="${esc(w)}">`).join("")}</datalist>`,
     ficheiros: (x) => anexosHtml("Documentos", "Fatura, orçamento, fotografias", x),
     onRender: ({ panel, atualizar }) => {
@@ -869,6 +913,7 @@ function vistaPainel() {
         ...REGISTOS,
         // Plano v746 Frota fase 2: Baremes da Frota (custo por dia / hora de cada viatura)
         ["/frota/baremes", "price_change", "Baremes da Frota"],
+        ["/frota/conciliar-combustivel", "rule", "Abastecimentos por Conciliar"],
         // Protótipo: «Pedidos de Pagamento» da frota — o Centro de Pagamentos só com os pedidos FROTA (é do Financeiro).
         ...(can("financeiro", "view") ? [["/Financeiro/centro-pagamentos?area=frota", "request_quote", "Pedidos de Pagamento"]] : []),
       ]
@@ -1154,6 +1199,21 @@ function vistaDocumentos() {
 }
 
 // RG6 (protótipo): selecionar várias apólices e pedir o pagamento de uma vez.
+/**
+ * Plano v746 Frota fase 2: o pedido de pagamento de Frota já preenchido (viatura, natureza e a linha),
+ * como a «Requisição de Combustível» / «Requisição de Fundos» do protótipo.
+ */
+function urlPedidoFrota(v, { natureza = "", linha = "", valor = 0, iva = 14, obs = "" } = {}) {
+  const q = new URLSearchParams({ type: "FROTA", lockType: "1", viatura: v?.plate || "" });
+  if (natureza) q.set("natureza", natureza);
+  if (linha) q.set("linhaDesc", linha);
+  if (valor > 0) q.set("linhaValor", String(Math.round(valor * 100) / 100));
+  q.set("linhaIva", String(iva));
+  if (obs) q.set("linhaObs", obs);
+  q.set("returnTo", `${window.location.pathname}${window.location.search}`);
+  return `/Financeiro/novoPedido?${q.toString()}`;
+}
+
 const SEGSEL = new Set();
 const podePedirSeg = () => can("pedidosExtras", "create") || can("financeiro", "create");
 
@@ -1515,12 +1575,15 @@ function vpEventos(v) {
 
 function vpNovos(v) {
   const B = (ic, l, s, at) => `<button type="button" class="fr-nb" ${at}><span class="material-symbols-outlined">${ic}</span><b>${esc(l)}</b><span>${esc(s)}</span></button>`;
+  const A = (ic, l, s, href) => `<a class="fr-nb" href="${esc(href)}" style="text-decoration:none;color:inherit"><span class="material-symbols-outlined">${ic}</span><b>${esc(l)}</b><span>${esc(s)}</span></a>`;
   const G = (t, s, L) => `<section class="fx2-blk"><h3>${esc(t)}</h3><p class="fx2-mut" style="margin:-.3rem 0 .6rem">${esc(s)}</p><div class="fr-nbg">${L.join("")}</div></section>`;
   return (
     G("Dia a Dia", "o que acontece todos os dias com a viatura", [
       B("local_gas_station", "Abastecimento", "litros, km, data, hora, valor e posto", `data-frnovo="fab"`),
+      ...(podePedirSeg() ? [A("credit_card", "Requisição de Combustível", "pedir a verba para abastecer", urlPedidoFrota(v, { natureza: "Combustível", linha: `${String(v.fuel || "Gasóleo").toUpperCase()} — ${v.plate}`, iva: 0 }))] : []),
       B("description", "Documento", "inspecção, taxa de circulação, livrete…", `data-frnovo="fdoc"`),
       B("verified_user", "Seguro", "apólice para esta viatura", `data-frnovo="seg"`),
+      ...(podePedirSeg() ? [A("payments", "Requisição de Fundos", "peças, serviços, outros custos", urlPedidoFrota(v))] : []),
     ]) +
     G("Oficina", "as nossas necessidades para a oficina — marcação, reparação, lavagem", [
       B("outbox", "Pedido à Oficina", "marcação, manutenção, reparação ou lavagem", `data-frnovo="ofi"`),

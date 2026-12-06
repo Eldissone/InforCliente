@@ -18,6 +18,7 @@ const PAGES = {
   documentos: { code: "V9", title: "Documentos", subtitle: "Livrete, inspecção, taxa de circulação e outros documentos de cada viatura, com a validade." },
   seguros: { code: "V10", title: "Seguros", subtitle: "Apólices de seguro da frota. As que expiram nos próximos 30 dias ficam a laranja; as expiradas a vermelho." },
   configuracoes: { code: "", title: "Configurações da Frota", subtitle: "Tudo o que é preciso criar e registar para a frota funcionar: motoristas, seguros, planos preventivos, tipologias, documentos, oficinas e responsáveis." },
+  "conciliar-combustivel": { code: "", title: "Abastecimentos por Conciliar", subtitle: "À esquerda o que o motorista registou (litros, valor, km); à direita o pagamento de combustível feito pelo Financeiro. Conciliar passa o abastecimento de provisório a definitivo. O Financeiro não é alterado.", module: "./frota/conciliarCombustivel.js" },
   baremes: { code: "", title: "Baremes da Frota", subtitle: "O custo de cada viatura por dia (ou por hora), calculado pelos custos reais, ao lado do barem em vigor. Revisão a cada 6 meses; alerta quando varia mais de 10 %.", module: "./frota/baremes.js" },
   custos: { code: "V13", title: "Custos por Viatura", subtitle: "Quanto custa cada viatura: combustível, manutenção, ocorrências e documentos." },
   // Oficina (protótipo v667): ordens de trabalho

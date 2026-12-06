@@ -143,11 +143,11 @@ function detalhe(id) {
       panel.querySelectorAll("[data-bmc]").forEach((i) => (body[i.dataset.bmc] = i.value));
       try {
         await apiRequest(`/fleet/baremes/${encodeURIComponent(x.id)}/dados`, { method: "PATCH", body });
-        toast("Dados guardados. O barem calculado foi atualizado.", "success");
+        toast("Dados guardados. O barem calculado foi atualizado.", { type: "success" });
         close();
         await carregar();
       } catch (e) {
-        toast(e.message || "Não foi possível guardar.", "error");
+        toast(e.message || "Não foi possível guardar.", { type: "error" });
       }
     },
   });
@@ -155,7 +155,7 @@ function detalhe(id) {
 
 function aprovar(ids) {
   const L = S.d.items.filter((x) => ids.includes(x.id) && x.calc.custo > 0);
-  if (!L.length) return toast("Nenhuma viatura com barem calculado.", "error");
+  if (!L.length) return toast("Nenhuma viatura com barem calculado.", { type: "error" });
   abrirPainel({
     title: L.length === 1 ? `Aprovar o barem — ${L[0].matricula}` : `Aprovar o barem de ${L.length} viaturas`,
     subtitle: "O calculado passa a ser o barem em vigor; o anterior fica no histórico da viatura.",
@@ -167,12 +167,12 @@ function aprovar(ids) {
     onPrimary: async ({ panel, close }) => {
       try {
         const r = await apiRequest("/fleet/baremes/aprovar", { method: "POST", body: { ids: L.map((x) => x.id), nota: panel.querySelector("[data-bmnota]").value } });
-        toast(`${r.aprovados} barem(ns) aprovado(s).`, "success");
+        toast(`${r.aprovados} barem(ns) aprovado(s).`, { type: "success" });
         S.sel.clear();
         close();
         await carregar();
       } catch (e) {
-        toast(e.message || "Não foi possível aprovar.", "error");
+        toast(e.message || "Não foi possível aprovar.", { type: "error" });
       }
     },
   });
@@ -207,7 +207,7 @@ export async function render() {
       S.f = f.dataset.bmf;
       return desenhar();
     }
-    if (t.closest("[data-bmrec]")) return carregar().then(() => toast("Baremes recalculados.", "success"));
+    if (t.closest("[data-bmrec]")) return carregar().then(() => toast("Baremes recalculados.", { type: "success" }));
     if (t.closest("[data-bmaprsel]")) return aprovar([...S.sel]);
     const a = t.closest("[data-bmapr]");
     if (a) return aprovar([a.dataset.bmapr]);

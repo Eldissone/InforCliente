@@ -3440,6 +3440,10 @@ model FleetFuel {
   time          String?
   /// Ficheiros: [{ nome, url, tipo, d, por }]
   attachments   Json     @default("[]")
+  /// Plano v746 Frota fase 2: o pedido de pagamento de combustível ligado no registo (provisório)
+  purchaseOrderId String?
+  /// Conciliado com o pagamento (definitivo): { purchaseOrderId, number, valor, d, por }
+  conciliation  Json?
   createdById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

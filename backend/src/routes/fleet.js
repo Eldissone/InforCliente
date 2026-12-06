@@ -12,6 +12,7 @@
 
 const express = require("express");
 const { prisma } = require("../db");
+const { Prisma } = require("@prisma/client");
 const { asyncHandler } = require("../utils/http");
 const { authRequired, requirePermission, requireAnyPermission } = require("../middlewares/auth");
 const F = require("../services/fleet/fleetCore");
@@ -50,7 +51,7 @@ const COLECOES = {
     porAno: true,
     campos: {
       date: T.t, vehicleId: T.s, driverId: T.s, odometer: T.d, liters: T.d, pricePerLiter: T.d, amount: T.d, fuelType: T.s, fullTank: T.b,
-      station: T.s, paymentMethod: T.s, receipt: T.s, projectId: T.s, justification: T.s, notes: T.s, time: T.s,
+      station: T.s, paymentMethod: T.s, receipt: T.s, projectId: T.s, justification: T.s, notes: T.s, time: T.s, purchaseOrderId: T.s,
     },
     req: [["date", "data"], ["vehicleId", "viatura"], ["odometer", "km"], ["liters", "litros"]],
     ordem: [{ date: "desc" }, { createdAt: "desc" }],
@@ -685,6 +686,95 @@ fleetRoutes.post(
       n++;
     }
     res.json({ ok: true, aprovados: n, semCusto: L.length - n });
+  })
+);
+
+// ── Plano v746 Frota fase 2: abastecimentos ↔ pedidos de pagamento de combustível ──
+const CP = require("../services/fleet/combustivelPagamentos");
+const DOCS_FIN = require("../services/finance/documentos");
+
+/** Os pedidos de pagamento de combustível (Frota), resumidos. */
+async function pedidosCombustivel() {
+  const L = await prisma.purchaseOrder.findMany({
+    where: { deletedAt: null, requestType: "FROTA", status: { notIn: ["RASCUNHO", "NAO_APROVADO", "CANCELADO"] } },
+    select: {
+      id: true, number: true, status: true, requestType: true, typeData: true, totalValue: true, supplierName: true, createdAt: true,
+      items: { select: { name: true } },
+      paymentPlan: { select: { installments: { where: { status: "PAGO" }, select: { paidAt: true, amount: true } } } },
+      requisition: { select: { attachments: { select: { id: true, fileName: true } } } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 3000,
+  });
+  return L.filter(CP.eCombustivel).map((o) => {
+    const meta = new Map((Array.isArray(o.typeData?.faturas) ? o.typeData.faturas : []).map((f) => [f.attId, f]));
+    return CP.resumoPedido({
+      ...o,
+      pagamentos: o.paymentPlan?.installments || [],
+      temFatura: (o.requisition?.attachments || []).some((a) => ["Fatura", "Autofaturação"].includes(DOCS_FIN.tipoDoAnexo(a.fileName, meta.get(a.id)))),
+    });
+  });
+}
+
+const kzFmt = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+async function quadroCombustivel() {
+  const [abastecimentos, viaturas, pedidos] = await Promise.all([
+    prisma.fleetFuel.findMany({ select: { id: true, code: true, date: true, vehicleId: true, driverId: true, odometer: true, liters: true, amount: true, purchaseOrderId: true, conciliation: true } }),
+    prisma.fleetVehicle.findMany({ select: { id: true, plate: true } }),
+    pedidosCombustivel(),
+  ]);
+  return { ...CP.quadro({ abastecimentos, viaturas, pedidos }), viaturas, abastecimentos, pedidos };
+}
+
+/** «Abastecimentos por Conciliar»: o que o motorista registou, ao lado do pagamento do Financeiro. */
+fleetRoutes.get(
+  "/combustivel",
+  verFrota,
+  asyncHandler(async (_req, res) => {
+    const Q = await quadroCombustivel();
+    res.json({ pendentes: Q.pendentes, semRegisto: Q.semRegisto, contagem: Q.contagem });
+  })
+);
+
+/** Os pedidos de combustível de uma viatura (para ligar no registo do abastecimento). */
+fleetRoutes.get(
+  "/combustivel/pedidos",
+  verFrota,
+  asyncHandler(async (req, res) => {
+    const v = await prisma.fleetVehicle.findUnique({ where: { id: String(req.query.vehicleId || "") }, select: { plate: true } });
+    if (!v) return res.json({ items: [] });
+    const [abastecimentos, pedidos] = await Promise.all([
+      prisma.fleetFuel.findMany({ where: { conciliation: { not: Prisma.DbNull } }, select: { amount: true, conciliation: true } }),
+      pedidosCombustivel(),
+    ]);
+    const a = { date: dataOk(req.query.date) || hojeIso(), amount: Number(req.query.amount) || 0, purchaseOrderId: req.query.atual || null };
+    res.json({ items: CP.candidatos(a, v.plate, pedidos, CP.usadoPorPedido(abastecimentos)) });
+  })
+);
+
+fleetRoutes.post(
+  "/combustivel/:id/conciliar",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const Q = await quadroCombustivel();
+    const a = Q.pendentes.find((x) => x.id === req.params.id);
+    if (!a) return res.status(400).json({ error: "VALIDACAO", message: "Este abastecimento já está conciliado (ou não existe)." });
+    const c = CP.conciliar(a, String(req.body?.purchaseOrderId || ""), a.candidatos, nomeDe(req));
+    if (c.excede && !req.body?.confirmar) return res.status(409).json({ error: "EXCEDE", message: `O pedido ${c.number} só tem ${kzFmt(a.candidatos.find((x) => x.id === c.purchaseOrderId).livre)} por conciliar e o abastecimento é de ${kzFmt(a.amount)}.` });
+    await prisma.fleetFuel.update({ where: { id: a.id }, data: { conciliation: c, purchaseOrderId: c.purchaseOrderId } });
+    res.json({ ok: true, conciliacao: c });
+  })
+);
+
+fleetRoutes.post(
+  "/combustivel/:id/desconciliar",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const a = await prisma.fleetFuel.findUnique({ where: { id: req.params.id }, select: { id: true, conciliation: true } });
+    if (!a) return res.status(404).json({ error: "NOT_FOUND" });
+    await prisma.fleetFuel.update({ where: { id: a.id }, data: { conciliation: Prisma.DbNull } });
+    res.json({ ok: true });
   })
 );
 
