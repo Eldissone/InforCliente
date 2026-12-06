@@ -674,6 +674,8 @@ function buildWarehouseCards(warehouses = [], items = [], movMes = new Map(), mo
         grupo: WAREHOUSE_GROUP[w.type] || WAREHOUSE_GROUP.CENTRAL,
         ativo: w.active !== false,
         obra: w.project ? [w.project.code, w.project.name].filter(Boolean).join(" · ") : null,
+        local: w.location || null,
+        responsavel: w.responsible || null,
         valor: round2(a ? a.valor : 0),
         artigos: a ? a.artigos.size : 0,
         movMes: movMes.get(w.id) || 0,

@@ -1874,6 +1874,12 @@ async function openRegistryWarehouseFicha(warehouse, warehouseId, projects) {
                             ${(projects || []).map((p) => `<option value="${p.id}" ${warehouse?.projectId === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
                         </select>
                     </label>
+                    <label class="rf-field"><span>Local</span>
+                        <input type="text" name="location" value="${esc(warehouse?.location || "")}" placeholder="Ex: Luanda, Viana — Km 12">
+                    </label>
+                    <label class="rf-field"><span>Responsável</span>
+                        <input type="text" name="responsible" value="${esc(warehouse?.responsible || "")}" placeholder="Quem responde pelo armazém">
+                    </label>
                     <label id="warehouseVisibilityRow" class="rf-check span-2 ${warehouse?.projectId || !warehouse ? "" : "is-disabled"}">
                         <input type="checkbox" name="visibleToClient" value="true" ${visibleChecked}>
                         <span>Visível para o cliente

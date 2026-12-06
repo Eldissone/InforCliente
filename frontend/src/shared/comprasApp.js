@@ -55,6 +55,14 @@ const PAGES = {
     subtitle: "O que está em cada armazém, ao custo médio. O stock não é custo: o custo nasce na saída.",
     module: "stockArmazem.js",
   },
+  ferramentas: {
+    code: "S5",
+    kicker: "Stock",
+    title: "Ferramentas e Equipamentos",
+    subtitle: "Cada unidade: onde está, quem a tem, transferências, avarias e baixas com o motivo.",
+    module: "ferramentas.js",
+    guards: [["ferramentas", "view"], ["stock", "view"], ["logistica", "view"]],
+  },
   "movimentos-armazem": {
     code: "S4",
     kicker: "Stock",
@@ -71,7 +79,7 @@ const PAGES = {
     console.warn("Página de Compras e Stock desconhecida:", key);
     return;
   }
-  const ok = await initFinancePage({ ...meta, guards: GUARDS });
+  const ok = await initFinancePage({ ...meta, guards: meta.guards || GUARDS });
   if (!ok) return;
   try {
     const mod = await import(`./compras/${meta.module}`);

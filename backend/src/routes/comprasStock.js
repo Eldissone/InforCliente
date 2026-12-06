@@ -304,7 +304,7 @@ comprasStockRoutes.get(
         include: { product: { select: { sku: true, name: true, category: true, unit: true, minStock: true } } },
       }),
       prisma.warehouse.findMany({
-        select: { id: true, name: true, type: true, active: true, project: { select: { code: true, name: true } } },
+        select: { id: true, name: true, type: true, active: true, location: true, responsible: true, project: { select: { code: true, name: true } } },
       }),
       prisma.stockMovement.groupBy({ by: ["warehouseId"], where: { createdAt: { gte: inicioMes } }, _count: { _all: true } }),
       prisma.stockMovement.groupBy({ by: ["warehouseId"], where: { createdAt: { gte: inicioDia } }, _count: { _all: true } }),
@@ -449,6 +449,143 @@ comprasStockRoutes.post(
     if (ativos !== ids.length) return res.status(400).json({ error: "ARMAZEM", message: "Um dos armazéns não existe ou está inativo." });
     const r = await prisma.$transaction((tx) => OP.executar(tx, plano, req.user.sub));
     return res.status(201).json({ ok: true, movimentos: r.movimentos.length, avisos: r.avisos });
+  })
+);
+
+// ─── S6 Armazéns e Categorias: que categorias entram em stock e a data de arranque ───
+const SC = require("../services/stock/stockConfig");
+
+comprasStockRoutes.get(
+  "/config",
+  viewStock,
+  asyncHandler(async (_req, res) => {
+    const [s, cats, armazens, nProd] = await Promise.all([
+      prisma.companySetting.findUnique({ where: { key: SC.KEY } }),
+      prisma.catalogCategory.findMany({ where: { active: true, parentId: null, kind: "PRODUTO" }, select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+      prisma.warehouse.findMany({ where: { active: true }, select: { id: true, name: true, type: true, location: true, responsible: true, project: { select: { code: true } } }, orderBy: { name: "asc" } }),
+      prisma.product.groupBy({ by: ["catalogCategoryId"], where: { active: true }, _count: { _all: true } }),
+    ]);
+    const c = SC.config(s?.value);
+    const np = new Map(nProd.map((x) => [x.catalogCategoryId, x._count._all]));
+    // Sem categorias no catálogo (RG2), servem as categorias de base dos produtos
+    let lista = cats.map((k) => ({ id: k.id, nome: k.name, produtos: np.get(k.id) || 0 }));
+    if (!lista.length) {
+      const base = await prisma.product.groupBy({ by: ["category"], where: { active: true, kind: { not: "SERVICO" } }, _count: { _all: true } });
+      const nb = new Map(base.map((x) => [x.category, x._count._all]));
+      lista = Object.entries(SC.CATEGORIAS_BASE).map(([k, nome]) => ({ id: `BASE:${k}`, nome, produtos: nb.get(k) || 0, base: true }));
+    }
+    return res.json({
+      desde: c.desde,
+      tipos: SC.TIPOS,
+      armazens,
+      categoriasDoCatalogo: cats.length > 0,
+      categorias: lista.map((k) => ({ ...k, tipo: c.cats[k.id]?.tipo || "", armazemId: c.cats[k.id]?.armazemId || "" })),
+      sugestoes: Object.fromEntries(SC.TIPOS.map((t) => [t.k, SC.armazemSugerido(t.k, armazens)])),
+      hist: c.hist.slice(-30).reverse(),
+    });
+  })
+);
+
+comprasStockRoutes.put(
+  "/config",
+  gereStock,
+  asyncHandler(async (req, res) => {
+    const s = await prisma.companySetting.findUnique({ where: { key: SC.KEY } });
+    const ids = Object.keys(req.body?.cats || {});
+    const nomes = {
+      ...Object.fromEntries(Object.entries(SC.CATEGORIAS_BASE).map(([k, n]) => [`BASE:${k}`, n])),
+      ...Object.fromEntries((ids.length ? await prisma.catalogCategory.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((k) => [k.id, k.name])),
+    };
+    let value;
+    try {
+      value = SC.alterar(s?.value, { desde: req.body?.desde, cats: req.body?.cats }, req.user?.name || req.user?.email || "", nomes);
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: "VALIDACAO", message: e.message });
+    }
+    await prisma.companySetting.upsert({ where: { key: SC.KEY }, create: { key: SC.KEY, value, label: "Stock — Armazéns e Categorias" }, update: { value } });
+    return res.json({ ok: true });
+  })
+);
+
+// ─── S5 Ferramentas e Equipamentos: cada unidade — local, responsável, transferências, avarias, baixas ───
+const FER = require("../services/stock/ferramentas");
+const viewTools = requireAnyPermission([
+  ["ferramentas", "view"],
+  ["stock", "view"],
+]);
+const editTools = requireAnyPermission([
+  ["ferramentas", "edit"],
+  ["stock", "manage"],
+]);
+
+comprasStockRoutes.get(
+  "/ferramentas",
+  viewTools,
+  asyncHandler(async (_req, res) => {
+    const [items, armazens, obras] = await Promise.all([
+      prisma.item.findMany({
+        include: {
+          product: { select: { id: true, name: true, sku: true, category: true } },
+          warehouse: { select: { id: true, name: true, type: true, project: { select: { id: true, code: true, referencia: true, name: true } } } },
+          responsible: { select: { name: true } },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 5000,
+      }),
+      prisma.warehouse.findMany({ where: { active: true }, select: { id: true, name: true, type: true, projectId: true }, orderBy: { name: "asc" } }),
+      prisma.project.findMany({ where: { active: true }, select: { id: true, code: true, referencia: true, name: true }, orderBy: { code: "asc" } }),
+    ]);
+    const L = items.map((i) => ({
+      id: i.id,
+      codigo: i.internalTag || i.serialNumber || i.product?.sku || "",
+      serie: i.serialNumber || null,
+      produto: i.product?.name || "—",
+      categoria: i.product?.category || null,
+      estado: i.status,
+      estadoLbl: FER.ESTADO[i.status] || i.status,
+      grupo: FER.grupo(i.status),
+      armazemId: i.warehouseId,
+      local: i.warehouse ? (i.warehouse.project ? `Obra ${i.warehouse.project.referencia || i.warehouse.project.code}` : i.warehouse.name) : "—",
+      obraId: i.projectId || i.warehouse?.project?.id || null,
+      responsavel: i.responsibleName || i.responsible?.name || null,
+      // as marcas internas (ex.: «dailyPlan:<id>») não são notas para ler
+      nota: i.lastStatusNote && !/^[a-zA-Z]+:[a-z0-9]{10,}$/.test(i.lastStatusNote) ? i.lastStatusNote : null,
+      desde: i.assignedAt || i.updatedAt,
+      historico: Array.isArray(i.history) ? i.history.slice().reverse() : [],
+    }));
+    const n = (g) => L.filter((x) => x.grupo === g).length;
+    return res.json({ items: L, contagem: { uso: n("uso"), avariadas: n("avariadas"), abatidas: n("abatidas"), todas: L.length }, armazens, obras });
+  })
+);
+
+comprasStockRoutes.post(
+  "/ferramentas/:id/acao",
+  editTools,
+  asyncHandler(async (req, res) => {
+    const item = await prisma.item.findUnique({ where: { id: req.params.id }, include: { warehouse: { select: { name: true, project: { select: { code: true, referencia: true } } } } } });
+    if (!item) return res.status(404).json({ error: "NOT_FOUND" });
+    const b = req.body || {};
+    let armazemDaObra = null;
+    let destinoNome = "";
+    if (b.obraId) {
+      const w = await prisma.warehouse.findFirst({ where: { projectId: String(b.obraId), active: true }, select: { id: true, project: { select: { code: true, referencia: true } } } });
+      armazemDaObra = w?.id || null;
+      destinoNome = w ? `Obra ${w.project?.referencia || w.project?.code || ""}`.trim() : "";
+    } else if (b.armazemId) {
+      const w = await prisma.warehouse.findUnique({ where: { id: String(b.armazemId) }, select: { name: true, active: true } });
+      if (!w || !w.active) return res.status(400).json({ error: "ARMAZEM", message: "O armazém não existe ou está inativo." });
+      destinoNome = w.name;
+    }
+    const origem = item.warehouse ? (item.warehouse.project ? `Obra ${item.warehouse.project.referencia || item.warehouse.project.code}` : item.warehouse.name) : "—";
+    let r;
+    try {
+      r = FER.aplicar(item, { ...b, armazemDaObra }, { origem, destino: destinoNome });
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: "VALIDACAO", message: e.message });
+    }
+    const quem = req.user?.name || req.user?.email || "";
+    await prisma.item.update({ where: { id: item.id }, data: { ...r.data, history: FER.juntar(item.history, r.registo, quem) } });
+    return res.json({ ok: true, estado: r.data.status || item.status });
   })
 );
 

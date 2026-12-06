@@ -620,6 +620,9 @@ model Warehouse {
   active           Boolean               @default(true)
   visibleToClient  Boolean               @default(false)
   projectId        String?
+  /// Plano v746 (S6): onde fica o armazém e quem responde por ele
+  location         String?
+  responsible      String?
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
   items            Item[]
@@ -717,6 +720,10 @@ model Item {
   assignedAt        DateTime?
   imageUrl          String?
   returnedAt        DateTime?
+  /// S5 Ferramentas e Equipamentos: quem tem a ferramenta (pessoa, mesmo sem conta no sistema)
+  responsibleName   String?
+  /// [{ d, por, a, t }] — transferências, avarias, reparações e baixas (com o motivo)
+  history           Json       @default("[]")
   product           Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   responsible       User?      @relation(fields: [responsibleId], references: [id])
   warehouse         Warehouse? @relation(fields: [warehouseId], references: [id])
