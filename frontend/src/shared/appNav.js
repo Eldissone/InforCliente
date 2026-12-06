@@ -371,6 +371,7 @@ export const APP_MENU = [
           { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
           { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Pneus", icon: "tire_repair", href: "/frota/pneus", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },

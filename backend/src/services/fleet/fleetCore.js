@@ -5,6 +5,7 @@
  * como Number) e devolvem estados e listas prontas a mostrar.
  */
 
+const PN = require("./pneusFrota");
 const AV_DOC = 30; // dias de aviso para documentos e seguros
 const AV_CARTA = 60; // dias de aviso para a carta de condução
 const AV_PLANO_FRAC = 0.1; // aviso quando falta ≤ 10% do intervalo do plano
@@ -199,7 +200,7 @@ function calcularAbastecimentos(abastecimentos, viaturas) {
 }
 
 /** Linhas de custo por viatura (`custosLin` do protótipo). */
-function linhasDeCusto({ abastecimentos = [], intervencoes = [], ocorrencias = [], documentos = [] }) {
+function linhasDeCusto({ abastecimentos = [], intervencoes = [], ocorrencias = [], documentos = [], pneus = [] }) {
   const L = [];
   const add = (d, vid, cat, v, origem, ref, desc) => {
     if (!vid || !n(v)) return;
@@ -211,6 +212,8 @@ function linhasDeCusto({ abastecimentos = [], intervencoes = [], ocorrencias = [
     add(o.closedAt || o.date, o.vehicleId, /multa|infrac|velocid/i.test(o.type || "") ? "Multas" : "Ocorrências e Sinistros", o.cost, "ocorrencia", o.code, `${o.type} · ${o.description}`)
   );
   documentos.forEach((d) => add(d.issueDate, d.vehicleId, "Documentos e Taxas", d.cost, "documento", d.number || d.type, d.type));
+  // Plano v746 Frota fase 2: o custo de cada pneu montado
+  pneus.forEach((p) => add(p.installDate, p.vehicleId, "Pneus", p.cost, "pneu", p.code, [p.position, p.brand, p.size].filter(Boolean).join(" · ")));
   return L.sort((a, b) => b.d.localeCompare(a.d));
 }
 
@@ -219,7 +222,7 @@ function linhasDeCusto({ abastecimentos = [], intervencoes = [], ocorrencias = [
  * Como o `alertas` do protótipo, sem pneus nem peças (ainda não há esses registos).
  */
 function alertas(dados, hoje) {
-  const { viaturas = [], motoristas = [], abastecimentos = [], ocorrencias = [], documentos = [], seguros = [] } = dados;
+  const { viaturas = [], motoristas = [], abastecimentos = [], ocorrencias = [], documentos = [], seguros = [], pneus = [] } = dados;
   const A = [];
   const add = (p, vid, area, problema, detalhe, link) => A.push({ p, vid, area, problema, detalhe, link });
   const mat = new Map(viaturas.map((v) => [v.id, v.plate]));
@@ -250,6 +253,15 @@ function alertas(dados, hoje) {
   });
 
   const vAtivas = new Set(viaturas.filter(ativa).map((v) => v.id));
+  // Plano v746 Frota fase 2: pneus a substituir / com desgaste
+  const porId = new Map(viaturas.map((v) => [v.id, v]));
+  pneus.forEach((p) => {
+    if (p.status === "Removido" || !vAtivas.has(p.vehicleId)) return;
+    const c = PN.calcular(p, porId.get(p.vehicleId)?.odometer);
+    const det = `${p.position || p.pos || ""} · ${p.code}${c.deg !== null ? ` · degradação ${Math.round(c.deg * 100)}%` : ""}`;
+    if (c.e[0] === "Substituir") add(1, p.vehicleId, "Pneus", "Pneu a substituir", det, `/frota/pneus?viatura=${p.vehicleId}`);
+    else if (c.e[0] === "Atenção") add(3, p.vehicleId, "Pneus", "Pneu com desgaste", det, `/frota/pneus?viatura=${p.vehicleId}`);
+  });
   documentos.forEach((d) => {
     if (!vAtivas.has(d.vehicleId) || ultimoDocumento(d.vehicleId, d.type, documentos) !== d) return;
     const e = estadoDocumento(d, hoje);

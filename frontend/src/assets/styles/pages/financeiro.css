@@ -7517,3 +7517,25 @@ a.fx2-k:hover {
 .t6-hist[open] > .t6-hsum {
   border-bottom: 1px solid var(--pt-line, #e5e9ee);
 }
+
+/* Plano v746 Frota fase 2 — esquema dos pneus (protótipo v597) */
+.fr-tmwrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin: 6px 0; }
+.fr-tmap { display: inline-flex; flex-direction: column; gap: 8px; padding: 10px 14px; border: 1px solid #dfe5ec; border-radius: 12px; background: #f7f9fb; }
+.fr-tmfr { font-size: 11px; color: #6b7785; text-align: center; letter-spacing: .05em; text-transform: uppercase; }
+.fr-tmax { display: flex; align-items: center; gap: 6px; }
+.fr-tmn { font-size: 11px; color: #6b7785; width: 22px; }
+.fr-tmside { display: inline-flex; gap: 3px; min-width: 66px; justify-content: center; }
+.fr-tmbar { width: 70px; height: 6px; background: #9aa8b8; border-radius: 3px; }
+.fr-tmsup { display: flex; gap: 6px; align-items: center; justify-content: center; border-top: 1px dashed #dfe5ec; padding-top: 6px; }
+.fr-tmt { width: 30px; height: 48px; border-radius: 6px; border: 2px solid #9aa8b8; background: #fff; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; padding: 0; color: #1b2736; cursor: pointer; }
+.fr-tmt.good { background: #e3f5ec; border-color: #1d8a55; }
+.fr-tmt.warn { background: #fff3d6; border-color: #d39b17; }
+.fr-tmt.bad { background: #fde6e6; border-color: #c2352b; }
+.fr-tmt.neu { background: #eef1f5; }
+.fr-tmt.vz { background: #fff; border-style: dashed; color: #8a97a6; }
+.fr-tmt.on { outline: 3px solid #1f7a4d; outline-offset: 1px; }
+.fr-tmt:hover { filter: brightness(.95); }
+.fr-tmleg { display: grid; gap: 4px; max-width: 340px; font-size: 12px; }
+.fr-tmleg i.fr-tmt { width: 12px; height: 16px; vertical-align: -3px; margin: 0 3px 0 8px; cursor: default; border-width: 1.5px; }
+.fr-pnbar { display: inline-block; width: 48px; height: 6px; border-radius: 3px; background: #e6ebf0; vertical-align: middle; overflow: hidden; }
+.fr-pnbar i { display: block; height: 100%; }

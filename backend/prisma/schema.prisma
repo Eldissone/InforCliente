@@ -3383,6 +3383,7 @@ model FleetVehicle {
   interventions FleetIntervention[]
   incidents     FleetIncident[]
   documents     FleetDocument[]
+  tyres         FleetTyre[]
 
   @@index([active])
   @@index([projectId])
@@ -3775,4 +3776,43 @@ model DocumentDelivery {
   reason String?
   byName String?
   at     DateTime @default(now())
+}
+
+/// Plano v746 Frota fase 2 (protótipo V11 «Pneus»): instalação, desgaste e posição de cada pneu.
+model FleetTyre {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  vehicleId       String
+  /// E1E, E2DI, SUP1… (esquema dos eixos da viatura)
+  pos             String?
+  /// O rótulo da posição («Eixo 1 (dianteiro) · Esquerdo»)
+  position        String?
+  brand           String?
+  size            String?
+  installDate     DateTime
+  installOdometer Decimal?  @db.Decimal(14, 1)
+  cost            Decimal?  @db.Decimal(16, 2)
+  supplierId      String?
+  treadInitial    Decimal?  @db.Decimal(6, 2)
+  lifeKm          Decimal?  @db.Decimal(14, 1)
+  treadCurrent    Decimal?  @db.Decimal(6, 2)
+  measureDate     DateTime?
+  /// Montado · Removido
+  status          String    @default("Montado")
+  removalDate     DateTime?
+  removalOdometer Decimal?  @db.Decimal(14, 1)
+  mountReason     String?
+  removalReason   String?
+  replacedBy      String?
+  notes           String?
+  /// [{ d, por, t }]
+  history         Json      @default("[]")
+  attachments     Json      @default("[]")
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicle FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, status])
 }

@@ -16,6 +16,7 @@ const PAGES = {
   planos: { code: "V7", title: "Planos Preventivos", subtitle: "Os planos de manutenção de cada viatura, por km / horas ou por meses, e quando vence o próximo." },
   ocorrencias: { code: "V8", title: "Ocorrências e Acidentes", subtitle: "Avarias, acidentes, multas e outras ocorrências, do registo ao fecho." },
   documentos: { code: "V9", title: "Documentos", subtitle: "Livrete, inspecção, taxa de circulação e outros documentos de cada viatura, com a validade." },
+  pneus: { code: "V11", title: "Pneus", subtitle: "Instalação e desgaste de cada pneu, e a posição no esquema dos eixos da viatura. Montar um pneu numa posição ocupada tira o que lá estava (ou troca as posições, numa rotação)." },
   seguros: { code: "V10", title: "Seguros", subtitle: "Apólices de seguro da frota. As que expiram nos próximos 30 dias ficam a laranja; as expiradas a vermelho." },
   configuracoes: { code: "", title: "Configurações da Frota", subtitle: "Tudo o que é preciso criar e registar para a frota funcionar: motoristas, seguros, planos preventivos, tipologias, documentos, oficinas e responsáveis." },
   "conciliar-combustivel": { code: "", title: "Abastecimentos por Conciliar", subtitle: "À esquerda o que o motorista registou (litros, valor, km); à direita o pagamento de combustível feito pelo Financeiro. Conciliar passa o abastecimento de provisório a definitivo. O Financeiro não é alterado.", module: "./frota/conciliarCombustivel.js" },

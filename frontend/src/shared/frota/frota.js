@@ -842,6 +842,7 @@ const REGISTOS = [
   ["/frota/ocorrencias", "car_crash", "Ocorrências e Acidentes"],
   ["/frota/documentos", "description", "Documentos"],
   ["/frota/seguros", "verified_user", "Seguros"],
+  ["/frota/pneus", "tire_repair", "Pneus"],
   ["/frota/custos", "price_check", "Custos por Viatura"],
   ["/frota/alertas", "notifications_active", "Alertas"],
 ];
@@ -1569,6 +1570,7 @@ function vpEventos(v) {
   S.d.intervencoes.filter((i) => i.vehicleId === v.id).forEach((i) => E.push({ d: i.date, ic: i.workOrderStatus ? "car_repair" : "build", t: i.workOrderStatus ? `Oficina · ${i.workOrderStatus}` : i.type, x: `${i.code} · ${i.description}`, v: i._total, abre: i.workOrderStatus ? null : ["frint", i.id] }));
   S.d.ocorrencias.filter((o) => o.vehicleId === v.id).forEach((o) => E.push({ d: o.date, ic: "car_crash", t: o.type, x: `${o.code} · ${o.description} · ${o.status}`, v: o.cost, abre: ["frocr", o.id] }));
   S.d.documentos.filter((d) => d.vehicleId === v.id).forEach((d) => E.push({ d: d.issueDate || d.expiryDate, ic: "description", t: d.type, x: `${d.number || ""}${d.expiryDate ? ` · válido até ${fmtData(d.expiryDate)}` : ""}`, v: d.cost, abre: ["frdoc", d.id] }));
+  (S.d.pneus || []).filter((p) => p.vehicleId === v.id).forEach((p) => E.push({ d: p.installDate, ic: "tire_repair", t: "Pneu montado", x: [p.pos, p.brand, p.size, p.mountReason, p.code].filter(Boolean).join(" · "), v: p.cost, abre: ["frpn", p.id] }));
   S.d.seguros.filter((s) => (s.vehicleIds || []).includes(v.id)).forEach((s) => E.push({ d: s.startDate, ic: "verified_user", t: "Seguro", x: `${s.insurer} · ${s.policyNumber} · até ${fmtData(s.endDate)}`, v: 0, abre: ["frseg", s.id] }));
   return E.filter((e) => e.d).sort((a, b) => String(b.d).localeCompare(String(a.d)));
 }
@@ -1588,6 +1590,7 @@ function vpNovos(v) {
     G("Oficina", "as nossas necessidades para a oficina — marcação, reparação, lavagem", [
       B("outbox", "Pedido à Oficina", "marcação, manutenção, reparação ou lavagem", `data-frnovo="ofi"`),
       B("build", "Manutenção / Intervenção", "relatório da oficina", `data-frnovo="fint"`),
+      B("tire_repair", "Pneu", "instalação, troca e desgaste", `data-frnovo="fpneu"`),
     ]) +
     G("Incidentes", "avarias, acidentes, multas e danos", [
       B("car_crash", "Ocorrência / Acidente", "avaria, barulho, batida, com fotografias", `data-frnovo="focr"`),
@@ -1596,10 +1599,14 @@ function vpNovos(v) {
   );
 }
 
-const HSUB = [["tudo", "Tudo"], ["fab", "Abastecimentos"], ["fint", "Manutenções"], ["focr", "Ocorrências e Multas"], ["ofi", "Oficina"], ["fdoc", "Documentos"], ["cus", "Custos"], ["mot", "Motoristas"]];
+const HSUB = [["tudo", "Tudo"], ["fab", "Abastecimentos"], ["fint", "Manutenções"], ["focr", "Ocorrências e Multas"], ["ofi", "Oficina"], ["fpneu", "Pneus"], ["fdoc", "Documentos"], ["cus", "Custos"], ["mot", "Motoristas"]];
 
 function vpHistorico(v, sub) {
   const unid = un(v);
+  if (sub === "fpneu") {
+    const P = (S.d.pneus || []).filter((p) => p.vehicleId === v.id).sort((a, b) => Number(a.status === "Removido") - Number(b.status === "Removido") || String(a.pos || "").localeCompare(String(b.pos || "")));
+    return `<section class="fx2-blk"><h3>Esquema dos pneus</h3>${pnMapa(v)}</section><section class="fx2-blk" style="padding:0">${pnTabela(P, { comViatura: false })}</section>`;
+  }
   if (sub === "fab") {
     const A = S.d.abastecimentos.filter((a) => a.vehicleId === v.id);
     const cons = A.map((a) => a._calc?.cons).filter((x) => x > 0);
@@ -1739,6 +1746,7 @@ async function acaoViatura(e) {
     if (k === "multa") formOcorrencia({ date: S.d.hoje, vehicleId: v.id, driverId: v.driverId || "", type: "Multa", severity: "Baixa", status: "Aberta", immobilizes: false });
     if (k === "fdoc") formDocumento({ vehicleId: v.id, type: "Inspecção Periódica", situation: "Em vigor" });
     if (k === "seg") formSeguro(null, v.id);
+    if (k === "fpneu") pnAbrir(v.id, "", "");
     if (k === "ofi") window.location.href = `/frota/oficina?pedido=${encodeURIComponent(v.id)}`;
     return true;
   }
@@ -1770,7 +1778,192 @@ async function ficheiroViatura(e) {
   }
 }
 
+// ─── Pneus (protótipo V11 «Pneus» e v597 «esquema da viatura») — plano v746 Frota fase 2 ───
+
+const PN_TOM = { good: "good", warn: "warn", bad: "bad", neu: "neu" };
+const pnCfg = () => S.d.pneusCfg || { pisoNovo: 8, pisoMin: 3, vidaKm: 60000, motivosMontagem: [], motivosRemocao: [] };
+const pnMontados = (vid, ex) => (S.d.pneus || []).filter((p) => p.vehicleId === vid && p.status !== "Removido" && p.id !== ex);
+
+/** O desgaste (como no servidor), para o formulário mostrar enquanto se escreve. */
+function pnCalc(p) {
+  const c = pnCfg();
+  const vz = (x) => x === null || x === undefined || x === "";
+  const v = vById(p.vehicleId);
+  const at = Number(v?.odometer) || 0;
+  const ini = vz(p.treadInitial) ? c.pisoNovo : Number(p.treadInitial);
+  const vida = Number(p.lifeKm) || 0;
+  const fim = p.status === "Removido" && !vz(p.removalOdometer) ? Number(p.removalOdometer) : at;
+  const perc = !vz(p.installOdometer) && fim ? Math.max(0, fim - Number(p.installOdometer)) : null;
+  const dk = perc !== null && vida > 0 ? perc / vida : null;
+  const dp = !vz(p.treadCurrent) && ini > c.pisoMin ? Math.max(0, (ini - Number(p.treadCurrent)) / (ini - c.pisoMin)) : null;
+  const tem = dk !== null || dp !== null;
+  const deg = tem ? Math.max(dk || 0, dp || 0) : null;
+  let e = ["Sem dados", "neu"];
+  if (p.status === "Removido") e = ["Removido", "neu"];
+  else if (tem) e = deg >= 0.8 || (!vz(p.treadCurrent) && Number(p.treadCurrent) <= c.pisoMin) ? ["Substituir", "bad"] : deg >= 0.6 ? ["Atenção", "warn"] : ["Bom", "good"];
+  return { perc, deg, rest: vida > 0 && perc !== null ? Math.max(0, vida - perc) : null, e };
+}
+
+/** O esquema dos eixos da viatura, com cada pneu pintado pelo estado. */
+function pnMapa(v, { pick = false, sel = "", ex = "" } = {}) {
+  if (!v) return "";
+  const P = v._posicoes || [];
+  const M = {};
+  pnMontados(v.id, ex).forEach((p) => p.pos && (M[p.pos] = p));
+  const pneu = (q) => {
+    const p = M[q.c];
+    const c = p ? p._calc || pnCalc(p) : null;
+    const cls = p ? PN_TOM[c.e[1]] : "vz";
+    const tt = `${q.l}${p ? ` — ${[p.code, p.brand, p.size].filter(Boolean).join(" · ")} · ${c.e[0]}${c.deg !== null ? ` (${Math.round(c.deg * 100)}%)` : ""}` : " — sem pneu registado"}`;
+    return `<button type="button" class="fr-tmt ${cls}${sel === q.c ? " on" : ""}" data-pnpos="${pick ? "pick" : "abrir"}|${esc(v.id)}|${esc(q.c)}|${p ? esc(p.id) : ""}" title="${esc(tt)}">${esc(q.c.replace(/^E\d/, "").replace(/^SUP/, "S"))}</button>`;
+  };
+  const eixos = [...new Set(P.filter((q) => q.ax).map((q) => q.ax))];
+  const linhas = eixos
+    .map((n) => {
+      const Q = P.filter((q) => q.ax === n);
+      const E = Q.filter((q) => q.c.slice(2, 3) === "E").sort((a, b) => (a.c.endsWith("EE") ? 0 : 1) - (b.c.endsWith("EE") ? 0 : 1));
+      const D = Q.filter((q) => q.c.slice(2, 3) === "D").sort((a, b) => (a.c.endsWith("DI") ? 0 : 1) - (b.c.endsWith("DI") ? 0 : 1));
+      return `<div class="fr-tmax"><span class="fr-tmn">E${n}</span><span class="fr-tmside">${E.map(pneu).join("")}</span><span class="fr-tmbar"></span><span class="fr-tmside">${D.map(pneu).join("")}</span></div>`;
+    })
+    .join("");
+  const sup = P.filter((q) => !q.ax);
+  const eixoTxt = (L().eixos.find(([k]) => k === v._eixos) || [0, `Eixos ${v._eixos || ""}`])[1];
+  return `<div class="fr-tmwrap"><div class="fr-tmap"><div class="fr-tmfr">${v.tipologia === "TRAILER" ? "◂ engate" : "▲ frente"}</div>${linhas}${sup.length ? `<div class="fr-tmsup"><span class="fx2-mut">Suplente</span>${sup.map(pneu).join("")}</div>` : ""}</div>
+    <div class="fr-tmleg fx2-mut"><div><b>${esc(eixoTxt)}</b></div><div><i class="fr-tmt good"></i> Bom <i class="fr-tmt warn"></i> Atenção <i class="fr-tmt bad"></i> Substituir <i class="fr-tmt vz"></i> Sem pneu</div><div>E = esquerdo · D = direito · EE/DE = exterior · EI/DI = interior.${pick ? " Clique na posição para a escolher." : " Clique num pneu para o abrir; numa posição vazia para registar o pneu."}</div></div></div>`;
+}
+
+const pnOptsPos = (v, o) => [
+  ["", v ? "— escolher no esquema —" : "— escolha primeiro a viatura —"],
+  ...((v?._posicoes || []).map((q) => {
+    const oc = pnMontados(v.id, o.id).find((p) => p.pos === q.c);
+    return [q.c, `${q.c} · ${q.l}${oc ? ` — ocupado (${oc.brand || oc.code})` : ""}`];
+  })),
+];
+
+function formPneu(o) {
+  const c = pnCfg();
+  o = o || { vehicleId: S.v || "", installDate: S.d.hoje, status: "Montado", treadInitial: c.pisoNovo, lifeKm: c.vidaKm };
+  const v0 = vById(o.vehicleId);
+  if (!o.id && v0 && (o.installOdometer === undefined || o.installOdometer === "")) o.installOdometer = v0.odometer ?? "";
+  if (!o.id && !o.mountReason) o.mountReason = pnMontados(o.vehicleId).some((p) => p.pos === o.pos) ? "Desgaste" : "Primeira montagem";
+  const antigaPos = o.id && o.status !== "Removido" ? o.pos : "";
+  formRegisto({
+    col: "tyres",
+    titulo: o.id ? `${o.code} · ${vMat(o.vehicleId)}` : "Novo Pneu",
+    o,
+    campos: [
+      { sec: "Pneu" },
+      { k: "vehicleId", l: "Viatura", t: "select", req: 1, opts: optsViaturas(o.vehicleId) },
+      { k: "pos", l: "Posição", t: "select", req: 1, opts: pnOptsPos(v0, o) },
+      { k: "brand", l: "Marca / modelo" },
+      { k: "size", l: "Medida", ph: "ex.: 265/65 R17" },
+      { k: "installDate", l: "Data de instalação", t: "date", req: 1 },
+      { k: "installOdometer", l: "Km na instalação", t: "number" },
+      { k: "cost", l: "Custo do pneu (Kz)", t: "number" },
+      { k: "mountReason", l: "Motivo da montagem / troca", t: "select", opts: lista(["", ...c.motivosMontagem]) },
+      { k: "treadInitial", l: "Piso inicial (mm)", t: "number" },
+      { k: "lifeKm", l: "Vida útil estimada (km)", t: "number" },
+      { k: "treadCurrent", l: "Piso actual (mm)", t: "number" },
+      { k: "measureDate", l: "Data da medição", t: "date" },
+      { k: "status", l: "Estado", t: "select", opts: lista(["Montado", "Removido"]) },
+      { k: "removalDate", l: "Data de remoção", t: "date", mostrar: (v) => v.status === "Removido" },
+      { k: "removalOdometer", l: "Km na remoção", t: "number", mostrar: (v) => v.status === "Removido" },
+      { k: "removalReason", l: "Motivo da remoção", t: "select", opts: lista(["", ...c.motivosRemocao]), mostrar: (v) => v.status === "Removido" },
+      { k: "notes", l: "Observações", full: 1 },
+      {
+        k: "_pn", t: "calc",
+        html: (v) => {
+          const x = pnCalc({ ...o, ...v });
+          const veh = vById(v.vehicleId);
+          const oc = veh && v.pos && v.status !== "Removido" ? pnMontados(veh.id, o.id).find((p) => p.pos === v.pos) : null;
+          const nota = oc
+            ? `<div class="fr-al fr-al--warn" style="margin-top:8px">${
+                antigaPos && antigaPos !== v.pos && o.vehicleId === v.vehicleId
+                  ? `Rotação: o pneu <b>${esc(oc.code)}</b> que está em ${esc(v.pos)} passa para ${esc(antigaPos)} ao gravar.`
+                  : `Troca de pneu: o pneu <b>${esc([oc.code, oc.brand, oc.size].filter(Boolean).join(" · "))}</b> (montado em ${fmtData(oc.installDate)}) fica <b>Removido</b> em ${fmtData(v.installDate)} ao gravar.`
+              }</div>`
+            : "";
+          return `<div class="fr-perfil"><div><span>Estado</span><b>${pill(x.e[0], x.e[1])}</b></div><div><span>Km feitos</span><b>${x.perc !== null ? fmt0(x.perc) : "—"}</b></div><div><span>Degradação</span><b>${x.deg !== null ? `${Math.round(x.deg * 100)}%` : "—"}</b></div><div><span>Km restantes (estimativa)</span><b>${x.rest !== null ? fmt0(x.rest) : "—"}</b></div></div>
+            ${veh ? `<div style="margin-top:10px"><b class="fx2-mut">Esquema da viatura — ${esc(veh.plate)}</b>${pnMapa(veh, { pick: true, sel: v.pos, ex: o.id })}</div>` : ""}${nota}`;
+        },
+      },
+    ],
+    botoes: o.id && o.status !== "Removido" && pode("create") ? `<button type="button" class="finance-btn" data-pntroca>Trocar este pneu</button>` : "",
+    onRender: ({ panel, atualizar, close }) => {
+      const sv = panel.querySelector("#ff_vehicleId");
+      const sp = panel.querySelector("#ff_pos");
+      sv.addEventListener("change", () => {
+        const veh = vById(sv.value);
+        sp.innerHTML = pnOptsPos(veh, o).map(([x, l]) => `<option value="${esc(x)}">${esc(l)}</option>`).join("");
+        const io = panel.querySelector("#ff_installOdometer");
+        if (veh && !io.value && veh.odometer !== null && veh.odometer !== undefined) io.value = veh.odometer;
+        atualizar();
+      });
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest('[data-pnpos^="pick|"]');
+        if (b) {
+          sp.value = b.dataset.pnpos.split("|")[2];
+          atualizar();
+          return;
+        }
+        if (e.target.closest("[data-pntroca]")) {
+          close?.();
+          formPneu({ vehicleId: o.vehicleId, pos: o.pos, installDate: S.d.hoje, status: "Montado", treadInitial: pnCfg().pisoNovo, lifeKm: pnCfg().vidaKm, brand: o.brand, size: o.size, mountReason: "Desgaste" });
+        }
+      });
+    },
+  });
+}
+
+/** Abrir um pneu (ou registar um novo na posição vazia) a partir do esquema. */
+function pnAbrir(vid, pos, id) {
+  if (id) return formPneu((S.d.pneus || []).find((p) => p.id === id));
+  if (!pode("create")) return;
+  formPneu({ vehicleId: vid, pos, installDate: S.d.hoje, status: "Montado", treadInitial: pnCfg().pisoNovo, lifeKm: pnCfg().vidaKm });
+}
+
+function pnTabela(L, { comViatura = true } = {}) {
+  return tabela(
+    [...(comViatura ? ["Matrícula"] : []), "Posição", "Marca / Medida", "Instalação", ["Km inst.", "r"], ["Km feitos", "r"], ["Vida útil", "r"], ["Piso (mm)", "r"], ["Degradação", "r"], ["Km restantes", "r"], "Estado", ["Custo", "r"]],
+    L.map((p) => {
+      const c = p._calc || pnCalc(p);
+      const cor = c.e[1] === "bad" ? "#c2352b" : c.e[1] === "warn" ? "#d39b17" : "#1d8a55";
+      return linha("frpn", p.id, [
+        ...(comViatura ? [`<td><b>${esc(vMat(p.vehicleId))}</b></td>`] : []),
+        `<td>${esc(p.pos || "")} <span class="fx2-mut">${esc(p.position || "")}</span></td>`,
+        `<td class="fx2-mut">${esc([p.brand, p.size].filter(Boolean).join(" · ") || "—")}</td>`,
+        `<td>${fmtData(p.installDate)}</td>`,
+        `<td class="r">${num(p.installOdometer)}</td>`,
+        `<td class="r">${c.perc !== null ? fmt0(c.perc) : "—"}</td>`,
+        `<td class="r">${num(p.lifeKm)}</td>`,
+        `<td class="r">${p.treadCurrent !== null && p.treadCurrent !== undefined ? fmt(p.treadCurrent) : "—"}</td>`,
+        `<td class="r">${c.deg !== null ? `<span class="fr-pnbar"><i style="width:${Math.min(100, c.deg * 100)}%;background:${cor}"></i></span> ${Math.round(c.deg * 100)}%` : "—"}</td>`,
+        `<td class="r">${c.rest !== null ? fmt0(c.rest) : "—"}</td>`,
+        `<td>${pill(c.e[0], c.e[1])}</td>`,
+        `<td class="r">${p.cost ? fmt(p.cost) : "—"}</td>`,
+      ]);
+    }),
+    "Sem pneus registados."
+  );
+}
+
+function vistaPneus() {
+  const A = S.d.pneus || [];
+  const mont = A.filter((p) => p.status !== "Removido");
+  const Lx = A.filter((p) => (S.e === "rem" ? p.status === "Removido" : p.status !== "Removido" && (!S.e || p._calc?.e[1] === S.e)) && (!S.v || p.vehicleId === S.v) && filtroQ([vMat(p.vehicleId), p.brand, p.size, p.position, p.pos, p.code].join(" "))).sort(
+    (a, b) => (b._calc?.deg || 0) - (a._calc?.deg || 0)
+  );
+  const n = (k) => mont.filter((p) => p._calc?.e[1] === k).length;
+  const v = S.v ? vById(S.v) : null;
+  return `
+    <div class="fx2-chips">${chip("e", "", S.e, "Montados", mont.length)}${chip("e", "bad", S.e, "A substituir", n("bad"))}${chip("e", "warn", S.e, "Com desgaste", n("warn"))}${chip("e", "rem", S.e, "Removidos", A.length - mont.length)}</div>
+    <div class="fcal-filtros">${pesquisa(S, "matrícula, marca, medida…")}${filtroViatura()}</div>
+    ${v ? `<section class="fx2-blk"><h3>Esquema dos pneus — ${esc(v.plate)}</h3>${pnMapa(v)}</section>` : `<p class="fcal-nota">Escolha uma viatura para ver o esquema dos pneus. Novo ${pnCfg().pisoNovo} mm, mínimo ${pnCfg().pisoMin} mm; a degradação é o maior entre os km feitos face à vida útil e o piso gasto. A partir de 60% fica a laranja; a partir de 80% (ou piso no mínimo) é para substituir.</p>`}
+    <section class="fx2-blk" style="padding:0">${pnTabela(Lx)}</section>`;
+}
+
 const VISTAS = {
+  pneus: vistaPneus,
   viatura: vistaViatura,
   configuracoes: vistaConfiguracoes,
   painel: vistaPainel,
@@ -1796,6 +1989,7 @@ const NOVO = {
   ocorrencias: ["+ Ocorrência", () => formOcorrencia()],
   documentos: ["+ Documento", () => formDocumento()],
   seguros: ["+ Nova Apólice", () => formSeguro()],
+  pneus: ["+ Novo Pneu", () => formPneu()],
 };
 
 function desenhar() {
@@ -2000,6 +2194,11 @@ export async function render(meta) {
       const v = vById(vid);
       return formIntervencao({ date: S.d.hoje, entryDate: S.d.hoje, vehicleId: vid, odometer: v?.odometer ?? "", type: "Manutenção Preventiva", status: "Concluída", planIds: [pid], description: (v?.maintenancePlans || []).find((p) => p.id === pid)?.nome || "" });
     }
+    const pnp = t.closest('[data-pnpos^="abrir|"]');
+    if (pnp) {
+      const [, vid, pos, id] = pnp.dataset.pnpos.split("|");
+      return pnAbrir(vid, pos, id);
+    }
     if (t.closest("a[href]") && !t.closest("[data-frv]")) return;
     const abrir = [
       ["frv", (id) => (window.location.href = `/frota/viatura?id=${encodeURIComponent(id)}`)],
@@ -2009,6 +2208,7 @@ export async function render(meta) {
       ["frocr", (id) => formOcorrencia(S.d.ocorrencias.find((x) => x.id === id))],
       ["frdoc", (id) => formDocumento(S.d.documentos.find((x) => x.id === id))],
       ["frseg", (id) => formSeguro(S.d.seguros.find((x) => x.id === id))],
+      ["frpn", (id) => formPneu((S.d.pneus || []).find((x) => x.id === id))],
     ];
     for (const [attr, fn] of abrir) {
       const row = t.closest(`[data-${attr}]`);

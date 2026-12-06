@@ -17,6 +17,7 @@ const { asyncHandler } = require("../utils/http");
 const { authRequired, requirePermission, requireAnyPermission } = require("../middlewares/auth");
 const F = require("../services/fleet/fleetCore");
 const W = require("../services/fleet/workshopCore");
+const PN = require("../services/fleet/pneusFrota");
 
 const fleetRoutes = express.Router();
 fleetRoutes.use(authRequired);
@@ -87,6 +88,17 @@ const COLECOES = {
     req: [["vehicleId", "viatura"], ["type", "tipo"]],
     ordem: [{ expiryDate: "desc" }],
   },
+  tyres: {
+    model: "fleetTyre",
+    prefixo: "PN",
+    porAno: true,
+    campos: {
+      vehicleId: T.s, pos: T.s, brand: T.s, size: T.s, installDate: T.t, installOdometer: T.d, cost: T.d, supplierId: T.s, treadInitial: T.d, lifeKm: T.d,
+      treadCurrent: T.d, measureDate: T.t, status: T.s, removalDate: T.t, removalOdometer: T.d, mountReason: T.s, removalReason: T.s, notes: T.s, attachments: T.j,
+    },
+    req: [["vehicleId", "viatura"], ["installDate", "data de instalação"]],
+    ordem: [{ installDate: "desc" }, { createdAt: "desc" }],
+  },
   insurances: {
     model: "fleetInsurance",
     prefixo: "SEG",
@@ -156,7 +168,7 @@ async function proximoCodigo(cfg) {
 }
 
 async function carregarTudo() {
-  const [viaturas, motoristas, abastecimentos, intervencoes, ocorrencias, documentos, seguros] = await Promise.all([
+  const [viaturas, motoristas, abastecimentos, intervencoes, ocorrencias, documentos, seguros, pneus] = await Promise.all([
     prisma.fleetVehicle.findMany({ orderBy: COLECOES.vehicles.ordem }),
     prisma.fleetDriver.findMany({ orderBy: COLECOES.drivers.ordem }),
     prisma.fleetFuel.findMany({ orderBy: COLECOES.fuel.ordem }),
@@ -164,6 +176,7 @@ async function carregarTudo() {
     prisma.fleetIncident.findMany({ orderBy: COLECOES.incidents.ordem }),
     prisma.fleetDocument.findMany({ orderBy: COLECOES.documents.ordem }),
     prisma.fleetInsurance.findMany({ orderBy: COLECOES.insurances.ordem }),
+    prisma.fleetTyre.findMany({ orderBy: COLECOES.tyres.ordem }),
   ]);
   return {
     viaturas: plano(viaturas),
@@ -173,6 +186,7 @@ async function carregarTudo() {
     ocorrencias: plano(ocorrencias),
     documentos: plano(documentos),
     seguros: plano(seguros),
+    pneus: plano(pneus),
   };
 }
 
@@ -231,6 +245,28 @@ async function preparar(colecao, data, { atual = null } = {}) {
     if ("maintenancePlans" in data) data.maintenancePlans = normalizarPlanos(data.maintenancePlans);
     if ("odometer" in data && data.odometer !== null && (!atual || Number(atual.odometer) !== data.odometer)) data.odometerAt = new Date();
     if (data.status && ["Vendida", "Abatida"].includes(data.status)) data.active = false;
+  }
+  if (colecao === "tyres") {
+    // Plano v746 Frota fase 2: a posição tem de existir no esquema da viatura
+    const vid = data.vehicleId || atual?.vehicleId;
+    const v = vid ? await prisma.fleetVehicle.findUnique({ where: { id: vid } }) : null;
+    const status = data.status || atual?.status || "Montado";
+    if (!["Montado", "Removido"].includes(status)) throw erro(400, "Estado do pneu inválido.");
+    data.status = status;
+    const pos = data.pos !== undefined ? data.pos : atual?.pos;
+    try {
+      PN.validar({ pos, status }, v);
+    } catch (e) {
+      throw erro(400, e.message);
+    }
+    if (pos) data.position = PN.rotulo(v, pos);
+    ["brand", "size", "notes"].forEach((k) => data[k] && (data[k] = data[k].toUpperCase()));
+    if (!atual) {
+      if (data.treadInitial === undefined || data.treadInitial === null) data.treadInitial = PN.PISO_NOVO;
+      if (data.lifeKm === undefined || data.lifeKm === null) data.lifeKm = PN.VIDA_KM;
+    }
+    if (status === "Removido" && !data.removalDate && !atual?.removalDate) data.removalDate = new Date(`${hojeIso()}T00:00:00Z`);
+    if (status === "Montado") Object.assign(data, { removalDate: null, removalOdometer: null });
   }
   if (colecao === "fuel") {
     if ((data.amount === null || data.amount === undefined) && data.liters && data.pricePerLiter) data.amount = Math.round(data.liters * data.pricePerLiter * 100) / 100;
@@ -291,8 +327,15 @@ async function sincronizarEstadoViatura(tx, vehicleId) {
   if (novo && novo !== v.status) await tx.fleetVehicle.update({ where: { id: vehicleId }, data: { status: novo } });
 }
 
-async function depois(tx, colecao, row) {
+async function depois(tx, colecao, row, { atual = null, por = "" } = {}) {
   if (colecao === "fuel" || colecao === "interventions") await atualizarConta(tx, row.vehicleId, row.odometer, row.date);
+  if (colecao === "tyres") {
+    // troca (o pneu que lá estava fica Removido) ou rotação (os dois trocam de posição)
+    const v = await tx.fleetVehicle.findUnique({ where: { id: row.vehicleId } });
+    const montados = await tx.fleetTyre.findMany({ where: { vehicleId: row.vehicleId, status: { not: "Removido" }, NOT: { id: row.id } } });
+    for (const e of PN.efeitos(row, atual, montados, v, por)) await tx.fleetTyre.update({ where: { id: e.id }, data: e.data });
+    if (row.installOdometer !== null && !atual) await atualizarConta(tx, row.vehicleId, row.installOdometer, row.installDate);
+  }
   if (colecao === "interventions") await cumprirPlanos(tx, row);
   if (colecao === "interventions" || colecao === "incidents") await sincronizarEstadoViatura(tx, row.vehicleId);
 }
@@ -317,6 +360,11 @@ fleetRoutes.get(
     }));
     dados.motoristas = dados.motoristas.map((m) => ({ ...m, _carta: F.estadoCarta(m, hoje) }));
     dados.documentos = dados.documentos.map((d) => ({ ...d, _estado: F.estadoDocumento(d, hoje) }));
+    // Plano v746 Frota fase 2: o desgaste e as posições de cada pneu
+    const odo = new Map(dados.viaturas.map((v) => [v.id, v.odometer]));
+    dados.pneus = dados.pneus.map((p) => ({ ...p, _calc: PN.calcular(p, odo.get(p.vehicleId)) }));
+    dados.viaturas = dados.viaturas.map((v) => ({ ...v, _eixos: PN.eixosDe(v), _posicoes: PN.posicoes(v) }));
+    dados.pneusCfg = { pisoNovo: PN.PISO_NOVO, pisoMin: PN.PISO_MIN, vidaKm: PN.VIDA_KM, motivosMontagem: PN.MOTIVOS_MONTAGEM, motivosRemocao: PN.MOTIVOS_REMOCAO };
     dados.seguros = dados.seguros.map((s) => ({ ...s, _estado: F.estadoSeguro(s, hoje) }));
     const C = F.calcularAbastecimentos(dados.abastecimentos, dados.viaturas);
     dados.abastecimentos = dados.abastecimentos.map((a) => ({ ...a, _calc: C.get(a.id) || null }));
@@ -801,7 +849,7 @@ fleetRoutes.post(
     if (col !== "drivers") data.createdById = req.user.sub;
     const row = await prisma.$transaction(async (tx) => {
       const r = await tx[cfg.model].create({ data });
-      await depois(tx, col, r);
+      await depois(tx, col, r, { por: nomeDe(req) });
       return r;
     });
     res.status(201).json(plano(row));
@@ -819,7 +867,7 @@ fleetRoutes.patch(
     const data = await preparar(col, lerCorpo(cfg, req.body, { criar: false }), { atual });
     const row = await prisma.$transaction(async (tx) => {
       const r = await tx[cfg.model].update({ where: { id: atual.id }, data });
-      await depois(tx, col, r);
+      await depois(tx, col, r, { atual, por: nomeDe(req) });
       return r;
     });
     res.json(plano(row));
