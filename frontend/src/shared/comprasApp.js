@@ -13,6 +13,31 @@ const GUARDS = [
 ];
 
 const PAGES = {
+  painel: {
+    code: "C0",
+    kicker: "Compras",
+    title: "Painel de Compras",
+    subtitle: "Ponto de situação dos pedidos: o que chegou, o que está em cotação, à espera de aprovação ou encomendado — e as mensagens.",
+    module: "pedidosCompra.js",
+    vista: "painel",
+    guards: [["stock", "view"], ["logistica", "view"], ["obras", "view"], ["financeiro", "view"], ["frota", "view"], ["rh", "view"]],
+  },
+  pedidos: {
+    code: "C1",
+    kicker: "Compras",
+    title: "Pedidos de Compra",
+    subtitle: "A porta de entrada de todas as compras — obras, frota, oficina e sede. Cada pedido com as fases, a conversa e o histórico.",
+    module: "pedidosCompra.js",
+    vista: "lista",
+    guards: [["stock", "view"], ["logistica", "view"], ["obras", "view"], ["financeiro", "view"], ["frota", "view"], ["rh", "view"]],
+  },
+  configuracoes: {
+    code: "C9",
+    kicker: "Compras",
+    title: "Configurações de Compras",
+    subtitle: "Escalões de aprovação, pesos do mapa comparativo, custo do crédito e IVA das notas de encomenda.",
+    module: "configuracoesCompras.js",
+  },
   "mapas-comparativos": {
     code: "C2",
     kicker: "Compras",

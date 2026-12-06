@@ -175,6 +175,7 @@ app.use("/finance/autorizacoes", require("./routes/autorizacoes").autorizacoesRo
 app.use("/finance", financeRoutes);
 // Área Compras e Stock (base de preços, compromissos, conta corrente de fornecedores, stock)
 app.use("/compras-stock", comprasStockRoutes);
+app.use("/compras/pedidos", require("./routes/pedidosCompra").pedidosCompraRoutes);
 app.use("/fleet", fleetRoutes);
 
 // Backups

@@ -3096,3 +3096,29 @@ table.t746 .fcal-pill { font-size: 10.5px; padding: 1px 7px; }
 
 /* Protótipo v732/v750: comprovativo guardado no movimento («CP») */
 .t2-mini.t2-cpon { background: #e0f2fe; color: #075985; border-color: #7dd3fc; font-weight: 700; font-size: 11px; padding: 0 6px; }
+
+/* Plano v746 Fase C — Painel de Compras (quadro por fase) e Pedido de Compra */
+.cp-als { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.cp-al { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.cp-al b { margin-left: 4px; }
+.cp-al--bad { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.cp-al--warn { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.cp-al.on { outline: 2px solid #1f7a42; }
+.cp-kan { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 8px; overflow-x: auto; }
+.cp-col { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; min-height: 120px; }
+.cp-ch { display: flex; justify-content: space-between; border-top: 3px solid var(--c); padding: 4px 2px 6px; font-size: 12.5px; }
+.cp-card { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-left: 3px solid var(--c); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer; font: inherit; }
+.cp-card.cp-atr { border-color: #fca5a5; }
+.cp-ct { display: flex; gap: 4px; align-items: center; font-size: 12.5px; }
+.cp-ct span { margin-left: auto; color: #64748b; font-size: 11px; }
+.cp-ct i { font-style: normal; }
+.cp-cs { font-size: 12px; margin-top: 2px; }
+.cp-cf { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; margin-top: 3px; }
+.cp-fase { display: inline-block; border-left: 3px solid var(--c); padding: 0 6px; font-size: 12px; }
+.cp-step { display: flex; flex-wrap: wrap; gap: 4px; }
+.cp-step span { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: #f1f5f9; color: #64748b; }
+.cp-step span.feito { background: #e2e8f0; color: #334155; }
+.cp-step span.on { background: var(--c); color: #fff; font-weight: 700; }
+.cp-chat { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.cp-msg { background: #f1f5f9; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; max-width: 80%; }
+.cp-msg.comp { background: #ecfdf5; align-self: flex-end; }

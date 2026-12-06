@@ -106,7 +106,9 @@ export const APP_MENU = [
         label: "Compras",
         icon: "shopping_cart",
         children: [
-       
+          // Plano v746 Fase C: o Pedido de Compra é a porta de entrada de todas as compras
+          { label: "Painel de Compras", icon: "dashboard", href: "/compras/painel", perm: "stock:view|logistica:view|obras:view|financeiro:view|frota:view|rh:view" },
+          { label: "Pedidos de Compra", icon: "move_to_inbox", href: "/compras/pedidos", perm: "stock:view|logistica:view|obras:view|financeiro:view|frota:view|rh:view" },
           {
             label: "Cotações",
             icon: "request_quote",
@@ -157,6 +159,7 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
           },
+          { label: "Configurações de Compras", icon: "tune", href: "/compras/configuracoes", perm: "stock:view|logistica:view|financeiro:view" },
         ],
       },
       {
