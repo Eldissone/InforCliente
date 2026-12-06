@@ -900,6 +900,49 @@ fleetRoutes.put(
   })
 );
 
+// ── Plano v746 Frota fase 2: Relatórios (V14) e Histórico por Viatura (V3B) ──
+const RF = require("../services/fleet/relatoriosFrota");
+const periodoDe = (q, padraoDe) => {
+  const ate = dataOk(q.ate) || hojeIso();
+  const de = dataOk(q.de) || padraoDe(ate);
+  return de > ate ? { de: ate, ate: de } : { de, ate };
+};
+
+fleetRoutes.get(
+  "/relatorios",
+  verFrota,
+  asyncHandler(async (req, res) => {
+    const { de, ate } = periodoDe(req.query, (a) => `${a.slice(0, 7)}-01`);
+    const grupo = ["v", "c", "o"].includes(req.query.grupo) ? req.query.grupo : "v";
+    const [dados, obras] = await Promise.all([carregarTudo(), prisma.project.findMany({ select: { id: true, code: true, name: true } })]);
+    res.json(RF.relatorio({ ...dados, obras }, { de, ate, grupo }));
+  })
+);
+
+fleetRoutes.get(
+  "/historico/:id",
+  verFrota,
+  asyncHandler(async (req, res) => {
+    const dados = await carregarTudo();
+    const v = dados.viaturas.find((x) => x.id === req.params.id);
+    if (!v) return res.status(404).json({ error: "NOT_FOUND" });
+    const de = dataOk(req.query.de);
+    const ate = dataOk(req.query.ate);
+    // os pedidos de pagamento de Frota desta viatura (informativos)
+    const ped = await prisma.purchaseOrder.findMany({
+      where: { deletedAt: null, requestType: "FROTA", status: { notIn: ["RASCUNHO", "NAO_APROVADO", "CANCELADO"] } },
+      select: { number: true, status: true, description: true, supplierName: true, totalValue: true, typeData: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 3000,
+    });
+    const m = CP.norm(v.plate);
+    const pagamentos = ped
+      .filter((o) => CP.viaturasDoPedido(o).includes(m))
+      .map((o) => ({ number: o.number, data: o.createdAt.toISOString().slice(0, 10), descricao: [o.typeData?.natureza, o.description].filter(Boolean).join(" · "), fornecedor: o.supplierName, valor: Number(o.totalValue || 0), estado: o.status }));
+    res.json({ viatura: { id: v.id, plate: v.plate, code: v.code, brand: v.brand, model: v.model, kind: v.kind, odometer: v.odometer, unit: v.unit, status: v.status }, periodo: { de, ate }, ...RF.historico(v, dados, { de, ate, pagamentos }) });
+  })
+);
+
 const permPara = (acao) => (req, res, next) => (COLECOES[req.params.colecao] ? requirePermission("frota", acao)(req, res, next) : res.status(404).json({ error: "NOT_FOUND" }));
 
 fleetRoutes.get(

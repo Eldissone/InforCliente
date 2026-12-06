@@ -373,6 +373,8 @@ export const APP_MENU = [
           { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Pneus", icon: "tire_repair", href: "/frota/pneus", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Peças e Stock", icon: "inventory_2", href: "/frota/pecas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Histórico por Viatura", icon: "history", href: "/frota/historico", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Relatórios", icon: "analytics", href: "/frota/relatorios", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
