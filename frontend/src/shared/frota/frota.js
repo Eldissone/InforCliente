@@ -602,7 +602,10 @@ function formIntervencao(o) {
   const v0 = vById(o.vehicleId);
   const planosOpts = (veh) => (veh?.maintenancePlans || []).map((p) => [p.id, `${p.nome} (${(veh._planosDet || []).find((x) => x.id === p.id)?.t || ""})`]);
   const ocorrOpts = (vid) => [["", "— nenhuma —"], ...S.d.ocorrencias.filter((x) => x.vehicleId === vid && (!FECHADA.includes(x.status) || x.id === o.incidentId)).map((x) => [x.id, `${x.code} · ${x.type} · ${fmtData(x.date)}`])];
-  const linhaPeca = (l = {}) => `<tr data-peca><td><input class="finance-input" data-c="cod" value="${esc(l.cod || "")}" placeholder="código"></td><td><input class="finance-input" data-c="desc" value="${esc(l.desc || "")}" placeholder="peça / material"></td><td><input class="finance-input r" data-c="qtd" type="number" min="0" step="any" value="${esc(l.qtd ?? "")}"></td><td><input class="finance-input r" data-c="pu" type="number" min="0" step="any" value="${esc(l.pu ?? "")}"></td><td class="r" data-c-tot>${kz((Number(l.qtd) || 0) * (Number(l.pu) || 0))}</td><td><button type="button" class="finance-btn" data-peca-rm title="Remover">✕</button></td></tr>`;
+  // Plano v746 Frota fase 2: a peça pode vir do Armazém da Frota (sai do stock ao gravar)
+  const optsProduto = (cur) =>
+    [`<option value="">— fora de stock —</option>`, ...(S.pecasCat?.stock || []).map((x) => `<option value="${esc(x.productId)}"${x.productId === cur ? " selected" : ""}>${esc([x.sku, x.name].filter(Boolean).join(" · "))} (${fmt0(x.quantity)} ${esc(x.unit || "")})</option>`), ...(cur && !(S.pecasCat?.stock || []).some((x) => x.productId === cur) ? [`<option value="${esc(cur)}" selected>produto ligado</option>`] : [])].join("");
+  const linhaPeca = (l = {}) => `<tr data-peca><td><select class="finance-input" data-c="produtoId" title="Peça do Armazém da Frota">${optsProduto(l.produtoId || "")}</select><input class="finance-input" data-c="cod" value="${esc(l.cod || "")}" placeholder="código" style="margin-top:3px"></td><td><input class="finance-input" data-c="desc" value="${esc(l.desc || "")}" placeholder="peça / material"></td><td><input class="finance-input r" data-c="qtd" type="number" min="0" step="any" value="${esc(l.qtd ?? "")}"></td><td><input class="finance-input r" data-c="pu" type="number" min="0" step="any" value="${esc(l.pu ?? "")}"></td><td class="r" data-c-tot>${kz((Number(l.qtd) || 0) * (Number(l.pu) || 0))}</td><td><button type="button" class="finance-btn" data-peca-rm title="Remover">✕</button></td></tr>`;
   const pecas = (panel) => [...panel.querySelectorAll("[data-peca]")].map((tr) => Object.fromEntries([...tr.querySelectorAll("[data-c]")].map((el) => [el.dataset.c, el.value.trim()])));
   const totPecas = (panel) => pecas(panel).reduce((s, l) => s + (nr(l.qtd) || 0) * (nr(l.pu) || 0), 0);
   let painelRef = null;
@@ -628,7 +631,7 @@ function formIntervencao(o) {
       },
       { k: "incidentId", l: "Ocorrência associada", t: "select", opts: ocorrOpts(o.vehicleId) },
       { sec: "Peças e Custos" },
-      { k: "_pecas", t: "html", html: `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th style="width:16%">Código</th><th>Peça / material</th><th class="r" style="width:12%">Qtd</th><th class="r" style="width:16%">Preço un.</th><th class="r" style="width:16%">Total</th><th></th></tr></thead><tbody data-pecas>${(o.parts || []).map(linhaPeca).join("")}</tbody></table></div><button type="button" class="finance-btn" data-peca-add style="margin-top:.4rem">+ Peça</button>` },
+      { k: "_pecas", t: "html", html: `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th style="width:24%">Armazém da Frota / código</th><th>Peça / material</th><th class="r" style="width:12%">Qtd</th><th class="r" style="width:16%">Preço un.</th><th class="r" style="width:16%">Total</th><th></th></tr></thead><tbody data-pecas>${(o.parts || []).map(linhaPeca).join("")}</tbody></table></div><button type="button" class="finance-btn" data-peca-add style="margin-top:.4rem">+ Peça</button><p class="fx2-mut" data-pecas-nota style="margin:.4rem 0 0">As peças escolhidas do Armazém da Frota saem do stock ao gravar (ao custo médio); se as tirar ou reduzir, voltam ao armazém.</p>` },
       { k: "laborCost", l: "Mão-de-obra (Kz)", t: "number" },
       { k: "otherCost", l: "Outros custos / serviços (Kz)", t: "number" },
       { k: "partsCost", l: "Peças (Kz)", t: "number", hint: "Preenchido pelas linhas de peças, quando as há", mostrar: () => !painelRef || !pecas(painelRef).some((l) => l.desc || l.qtd) },
@@ -664,6 +667,30 @@ function formIntervencao(o) {
       tb.addEventListener("click", (e) => {
         if (!e.target.closest("[data-peca-rm]")) return;
         e.target.closest("tr").remove();
+        atualizar();
+      });
+      // o catálogo do Armazém da Frota (uma vez por página)
+      const encherProdutos = () => tb.querySelectorAll('[data-c="produtoId"]').forEach((sl) => (sl.innerHTML = optsProduto(sl.value)));
+      if (!S.pecasCat)
+        apiRequest("/fleet/pecas")
+          .then((r) => {
+            S.pecasCat = r;
+            encherProdutos();
+            if (!r.armazemId) panel.querySelector("[data-pecas-nota]").textContent = "Ainda não há Armazém da Frota: escolha-o em Frota › Peças e Stock para as peças saírem do stock.";
+          })
+          .catch(() => {});
+      tb.addEventListener("change", (e) => {
+        const sl = e.target.closest('[data-c="produtoId"]');
+        if (!sl) return;
+        const tr = sl.closest("[data-peca]");
+        const x = (S.pecasCat?.stock || []).find((y) => y.productId === sl.value);
+        if (x) {
+          tr.querySelector('[data-c="cod"]').value = x.sku || "";
+          tr.querySelector('[data-c="desc"]').value = x.name || "";
+          if (!tr.querySelector('[data-c="pu"]').value) tr.querySelector('[data-c="pu"]').value = Math.round(x.avgCost * 100) / 100;
+          if (!tr.querySelector('[data-c="qtd"]').value) tr.querySelector('[data-c="qtd"]').value = 1;
+        }
+        tr.querySelector('[data-c="qtd"]').dispatchEvent(new Event("input", { bubbles: true }));
         atualizar();
       });
       tb.addEventListener("input", (e) => {
@@ -843,6 +870,7 @@ const REGISTOS = [
   ["/frota/documentos", "description", "Documentos"],
   ["/frota/seguros", "verified_user", "Seguros"],
   ["/frota/pneus", "tire_repair", "Pneus"],
+  ["/frota/pecas", "inventory_2", "Peças e Stock"],
   ["/frota/custos", "price_check", "Custos por Viatura"],
   ["/frota/alertas", "notifications_active", "Alertas"],
 ];
@@ -1962,8 +1990,53 @@ function vistaPneus() {
     <section class="fx2-blk" style="padding:0">${pnTabela(Lx)}</section>`;
 }
 
+
+// ─── Peças e Stock (protótipo V12) — o Armazém da Frota ───
+
+async function carregarPecas() {
+  try {
+    S.pecasCat = await apiRequest("/fleet/pecas");
+  } catch (e) {
+    S.pecasCat = { erro: e.data?.message || e.message };
+  }
+  desenhar();
+}
+
+function vistaPecas() {
+  const P = S.pecasCat;
+  if (!P) {
+    carregarPecas();
+    return vazio("A carregar o Armazém da Frota…");
+  }
+  if (P.erro) return erro(P.erro);
+  const L = P.stock.filter((x) => filtroQ([x.sku, x.name, x.category].join(" ")) && (S.e !== "baixo" || x.baixo));
+  const arm = P.armazens.find((w) => w.id === P.armazemId);
+  return `
+    ${kpis([
+      { tom: "neu", titulo: "Peças em stock", valor: fmt0(P.stock.filter((x) => x.quantity > 0).length), nota: arm ? esc(arm.name) : "sem armazém" },
+      { tom: "neu", titulo: "Valor em stock", valor: fmt(P.stock.reduce((s, x) => s + Math.max(0, x.value), 0)), nota: "ao custo médio" },
+      { tom: P.stock.some((x) => x.baixo) ? "warn" : "good", titulo: "Abaixo do mínimo", valor: P.stock.filter((x) => x.baixo).length, nota: "repor" },
+    ])}
+    <section class="fx2-blk">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <b>Armazém da Frota</b>
+        <select class="finance-input" data-pecasarm style="max-width:320px" ${pode("edit") ? "" : "disabled"}><option value="">— escolher —</option>${P.armazens.map((w) => `<option value="${esc(w.id)}"${w.id === P.armazemId ? " selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
+        <span class="fx2-mut">As entradas fazem-se em <a href="/compras/stock-armazem">Compras e Stock › Stock por Armazém</a> (compra ou transferência); as saídas são as peças usadas nas manutenções.</span>
+      </div>
+    </section>
+    <div class="fx2-chips">${chip("e", "", S.e, "Todas", P.stock.length)}${chip("e", "baixo", S.e, "Abaixo do mínimo", P.stock.filter((x) => x.baixo).length)}</div>
+    <div class="fcal-filtros">${pesquisa(S, "código, descrição, categoria…")}</div>
+    <section class="fx2-blk" style="padding:0">${tabela(
+      ["Código", "Descrição", "Un.", ["Em stock", "r"], ["Mínimo", "r"], ["Custo médio", "r"], ["Valor", "r"], ["Usado nas manutenções", "r"], "Alerta"],
+      L.map((x) => `<tr><td><b>${esc(x.sku || "")}</b></td><td>${esc(x.name)}</td><td class="fx2-mut">${esc(x.unit || "")}</td><td class="r"><b>${fmt0(x.quantity)}</b></td><td class="r">${x.minStock ? fmt0(x.minStock) : "—"}</td><td class="r">${fmt(x.avgCost)}</td><td class="r">${fmt(x.value)}</td><td class="r">${fmt0(x.consumido)}</td><td>${x.baixo ? pill("Repor", "warn") : pill("OK", "good")}</td></tr>`),
+      P.armazemId ? "O Armazém da Frota ainda não tem peças." : "Escolha o Armazém da Frota."
+    )}</section>
+    ${P.saidas.length ? `<section class="fx2-blk" style="padding:0"><h3 style="padding:.8rem 1rem 0">Saídas e devoluções (manutenções)</h3>${tabela(["Data", "OS", "Peça", ["Qtd", "r"], ["Custo", "r"], "Armazém", "Nota"], P.saidas.map((m) => `<tr><td>${fmtData(m.data)}</td><td><b>${esc(m.os)}</b></td><td>${esc([m.sku, m.produto].filter(Boolean).join(" · "))}</td><td class="r">${m.tipo === "RETURN" ? "−" : ""}${fmt0(m.quantidade)} ${esc(m.un || "")}</td><td class="r">${m.custo ? fmt(m.custo) : "—"}</td><td class="fx2-mut">${esc(m.armazem || "")}</td><td class="fx2-mut">${esc(m.notas || "")}</td></tr>`), "")}</section>` : ""}`;
+}
+
 const VISTAS = {
   pneus: vistaPneus,
+  pecas: vistaPecas,
   viatura: vistaViatura,
   configuracoes: vistaConfiguracoes,
   painel: vistaPainel,
@@ -2078,6 +2151,16 @@ export async function render(meta) {
     desenhar();
   });
   el.addEventListener("change", async (e) => {
+    if (e.target.matches("[data-pecasarm]")) {
+      try {
+        await apiRequest("/fleet/pecas/config", { method: "PUT", body: { armazemId: e.target.value } });
+        toast("Armazém da Frota guardado.", { type: "success" });
+        S.pecasCat = null;
+        return desenhar();
+      } catch (er) {
+        return toast(er.data?.message || er.message, { type: "error" });
+      }
+    }
     if (S.vista === "viatura" && e.target.type === "file") return ficheiroViatura(e);
     if (e.target.matches("[data-frmfoto]")) return fotoMotorista(e);
     if (e.target.dataset.segsel) {

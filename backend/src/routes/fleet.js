@@ -18,6 +18,8 @@ const { authRequired, requirePermission, requireAnyPermission } = require("../mi
 const F = require("../services/fleet/fleetCore");
 const W = require("../services/fleet/workshopCore");
 const PN = require("../services/fleet/pneusFrota");
+const PF = require("../services/fleet/pecasFrota");
+const OPS = require("../services/stock/operacoes");
 
 const fleetRoutes = express.Router();
 fleetRoutes.use(authRequired);
@@ -292,6 +294,16 @@ async function preparar(colecao, data, { atual = null } = {}) {
   }
   if (colecao === "interventions" && data.parts !== undefined) {
     data.parts = F.limparPecas(data.parts);
+    // Plano v746 Frota fase 2: as peças do Armazém da Frota sem preço levam o custo médio do armazém
+    const semPreco = data.parts.filter((l) => l.produtoId && !(l.pu > 0));
+    if (semPreco.length) {
+      const arm = await armazemDaFrota();
+      if (arm) {
+        const st = await prisma.warehouseStock.findMany({ where: { warehouseId: arm, productId: { in: semPreco.map((l) => l.produtoId) } }, select: { productId: true, avgCost: true } });
+        const m = new Map(st.map((x) => [x.productId, Number(x.avgCost || 0)]));
+        semPreco.forEach((l) => (l.pu = Math.round((m.get(l.produtoId) || 0) * 100) / 100));
+      }
+    }
     if (data.parts.length) data.partsCost = F.totalPecas(data.parts);
   }
   if (colecao === "incidents" && data.time !== undefined && data.time && !/^\d{1,2}:\d{2}$/.test(data.time)) data.time = null;
@@ -327,7 +339,26 @@ async function sincronizarEstadoViatura(tx, vehicleId) {
   if (novo && novo !== v.status) await tx.fleetVehicle.update({ where: { id: vehicleId }, data: { status: novo } });
 }
 
-async function depois(tx, colecao, row, { atual = null, por = "" } = {}) {
+/** O Armazém da Frota (Frota › Peças e Stock), ou o primeiro com «frota» / «oficina» no nome. */
+async function armazemDaFrota(client = prisma) {
+  const [cfg, arms] = await Promise.all([client.companySetting.findUnique({ where: { key: PF.KEY } }), client.warehouse.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })]);
+  return PF.armazemPorDefeito(cfg?.value || {}, arms);
+}
+
+/** Acerta o stock com as peças da intervenção (só as linhas ligadas a um produto). */
+async function sincronizarPecas(tx, interv, userId, { apagar = false } = {}) {
+  const ref = `Frota ${interv.code}`;
+  const movimentos = await tx.stockMovement.findMany({ where: { reference: ref, type: { in: ["EXIT", "RETURN"] } }, select: { type: true, warehouseId: true, productId: true, quantity: true } });
+  const linhas = apagar ? [] : Array.isArray(interv.parts) ? interv.parts : [];
+  if (!movimentos.length && !linhas.some((l) => l.produtoId)) return { avisos: [] };
+  const v = await tx.fleetVehicle.findUnique({ where: { id: interv.vehicleId }, select: { plate: true } });
+  const plano = PF.acerto({ code: ref, linhas, armazemId: linhas.some((l) => l.produtoId) ? await armazemDaFrota(tx) : null, movimentos, matricula: v?.plate });
+  if (!plano.length) return { avisos: [] };
+  return OPS.executar(tx, plano, userId);
+}
+
+async function depois(tx, colecao, row, { atual = null, por = "", userId = null } = {}) {
+  if (colecao === "interventions" && userId) await sincronizarPecas(tx, row, userId);
   if (colecao === "fuel" || colecao === "interventions") await atualizarConta(tx, row.vehicleId, row.odometer, row.date);
   if (colecao === "tyres") {
     // troca (o pneu que lá estava fica Removido) ou rotação (os dois trocam de posição)
@@ -826,6 +857,49 @@ fleetRoutes.post(
   })
 );
 
+// ── Plano v746 Frota fase 2: Peças e Stock (o Armazém da Frota) ──
+fleetRoutes.get(
+  "/pecas",
+  verFrota,
+  asyncHandler(async (_req, res) => {
+    const armazemId = await armazemDaFrota();
+    const [armazens, stock, saidas] = await Promise.all([
+      prisma.warehouse.findMany({ where: { active: true }, select: { id: true, name: true, type: true }, orderBy: { name: "asc" } }),
+      armazemId
+        ? prisma.warehouseStock.findMany({ where: { warehouseId: armazemId }, include: { product: { select: { id: true, sku: true, name: true, unit: true, minStock: true, category: true } } } })
+        : [],
+      prisma.stockMovement.findMany({ where: { reference: { startsWith: "Frota " }, type: { in: ["EXIT", "RETURN"] } }, orderBy: { createdAt: "desc" }, take: 300, include: { product: { select: { sku: true, name: true, unit: true } }, warehouse: { select: { name: true } } } }),
+    ]);
+    const cons = new Map();
+    saidas.forEach((m) => cons.set(m.productId, (cons.get(m.productId) || 0) + (m.type === "EXIT" ? 1 : -1) * Number(m.quantity)));
+    res.json({
+      armazemId,
+      armazens,
+      stock: stock
+        .map((x) => ({
+          productId: x.productId, sku: x.product.sku, name: x.product.name, unit: x.product.unit, category: x.product.category,
+          quantity: Number(x.quantity), avgCost: Number(x.avgCost || 0), value: Math.round(Number(x.quantity) * Number(x.avgCost || 0) * 100) / 100,
+          minStock: Number(x.product.minStock || 0), consumido: Math.round((cons.get(x.productId) || 0) * 1e4) / 1e4,
+          baixo: Number(x.product.minStock || 0) > 0 && Number(x.quantity) < Number(x.product.minStock),
+        }))
+        .sort((a, b) => Number(b.baixo) - Number(a.baixo) || String(a.name).localeCompare(String(b.name))),
+      saidas: saidas.map((m) => ({ id: m.id, data: m.createdAt.toISOString().slice(0, 10), tipo: m.type, os: String(m.reference || "").replace(/^Frota /, ""), sku: m.product?.sku, produto: m.product?.name, un: m.product?.unit, quantidade: Number(m.quantity), custo: Number(m.totalValue || 0), armazem: m.warehouse?.name, notas: m.notes })),
+    });
+  })
+);
+
+fleetRoutes.put(
+  "/pecas/config",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const id = String(req.body?.armazemId || "");
+    const w = id ? await prisma.warehouse.findUnique({ where: { id }, select: { id: true, active: true } }) : null;
+    if (!w || !w.active) return res.status(400).json({ error: "VALIDACAO", message: "Escolha um armazém ativo." });
+    await prisma.companySetting.upsert({ where: { key: PF.KEY }, update: { value: { armazemId: id } }, create: { key: PF.KEY, value: { armazemId: id } } });
+    res.json({ ok: true, armazemId: id });
+  })
+);
+
 const permPara = (acao) => (req, res, next) => (COLECOES[req.params.colecao] ? requirePermission("frota", acao)(req, res, next) : res.status(404).json({ error: "NOT_FOUND" }));
 
 fleetRoutes.get(
@@ -849,7 +923,7 @@ fleetRoutes.post(
     if (col !== "drivers") data.createdById = req.user.sub;
     const row = await prisma.$transaction(async (tx) => {
       const r = await tx[cfg.model].create({ data });
-      await depois(tx, col, r, { por: nomeDe(req) });
+      await depois(tx, col, r, { por: nomeDe(req), userId: req.user.sub });
       return r;
     });
     res.status(201).json(plano(row));
@@ -867,7 +941,7 @@ fleetRoutes.patch(
     const data = await preparar(col, lerCorpo(cfg, req.body, { criar: false }), { atual });
     const row = await prisma.$transaction(async (tx) => {
       const r = await tx[cfg.model].update({ where: { id: atual.id }, data });
-      await depois(tx, col, r, { atual, por: nomeDe(req) });
+      await depois(tx, col, r, { atual, por: nomeDe(req), userId: req.user.sub });
       return r;
     });
     res.json(plano(row));
@@ -891,7 +965,13 @@ fleetRoutes.delete(
         return res.status(409).json({ error: "VIATURA_COM_REGISTOS", message: "A viatura tem registos (abastecimentos, intervenções ou ocorrências). Marque-a como Vendida / Abatida em vez de a apagar." });
       }
     }
-    await prisma[cfg.model].delete({ where: { id: atual.id } });
+    if (req.params.colecao === "interventions") {
+      // as peças que saíram do Armazém da Frota voltam ao armazém
+      await prisma.$transaction(async (tx) => {
+        await sincronizarPecas(tx, atual, req.user.sub, { apagar: true });
+        await tx[cfg.model].delete({ where: { id: atual.id } });
+      });
+    } else await prisma[cfg.model].delete({ where: { id: atual.id } });
     if (req.params.colecao === "vehicles") {
       const segs = await prisma.fleetInsurance.findMany({ where: { vehicleIds: { has: atual.id } } });
       await Promise.all(segs.map((s) => prisma.fleetInsurance.update({ where: { id: s.id }, data: { vehicleIds: s.vehicleIds.filter((x) => x !== atual.id) } })));

@@ -385,7 +385,7 @@ function limparFicha(d) {
 function limparPecas(L) {
   return (Array.isArray(L) ? L : [])
     .slice(0, 100)
-    .map((l) => ({ cod: String(l?.cod || "").trim().slice(0, 60), desc: String(l?.desc || "").trim().toUpperCase().slice(0, 200), qtd: n(l?.qtd), pu: n(l?.pu) }))
+    .map((l) => ({ cod: String(l?.cod || "").trim().slice(0, 60), desc: String(l?.desc || "").trim().toUpperCase().slice(0, 200), qtd: n(l?.qtd), pu: n(l?.pu), ...(l?.produtoId ? { produtoId: String(l.produtoId).slice(0, 40) } : {}) }))
     .filter((l) => l.cod || l.desc || l.qtd);
 }
 const totalPecas = (L) => Math.round((L || []).reduce((s, l) => s + n(l.qtd) * n(l.pu), 0) * 100) / 100;

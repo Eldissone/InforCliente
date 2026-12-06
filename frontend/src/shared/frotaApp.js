@@ -16,6 +16,7 @@ const PAGES = {
   planos: { code: "V7", title: "Planos Preventivos", subtitle: "Os planos de manutenção de cada viatura, por km / horas ou por meses, e quando vence o próximo." },
   ocorrencias: { code: "V8", title: "Ocorrências e Acidentes", subtitle: "Avarias, acidentes, multas e outras ocorrências, do registo ao fecho." },
   documentos: { code: "V9", title: "Documentos", subtitle: "Livrete, inspecção, taxa de circulação e outros documentos de cada viatura, com a validade." },
+  pecas: { code: "V12", title: "Peças e Stock", subtitle: "As peças e os materiais do Armazém da Frota. As peças usadas nas manutenções saem do stock ao custo médio; se a manutenção deixar de as usar, voltam ao armazém." },
   pneus: { code: "V11", title: "Pneus", subtitle: "Instalação e desgaste de cada pneu, e a posição no esquema dos eixos da viatura. Montar um pneu numa posição ocupada tira o que lá estava (ou troca as posições, numa rotação)." },
   seguros: { code: "V10", title: "Seguros", subtitle: "Apólices de seguro da frota. As que expiram nos próximos 30 dias ficam a laranja; as expiradas a vermelho." },
   configuracoes: { code: "", title: "Configurações da Frota", subtitle: "Tudo o que é preciso criar e registar para a frota funcionar: motoristas, seguros, planos preventivos, tipologias, documentos, oficinas e responsáveis." },
