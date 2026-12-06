@@ -1828,6 +1828,11 @@ model NeedQuote {
   invoiceConfirmedBy  String?
   receivedAt          DateTime?
   deliveryStatus      DeliveryStatus @default(PENDENTE)
+  /// Plano v746 Fase C (mapa com pesos): prazo de entrega prometido (dias), canal da resposta
+  /// (email · telefone · presencial · whatsapp · portal) e se o preço dado por telefone foi confirmado por escrito
+  deliveryDays        Int?
+  channel             String?
+  writtenConfirmed    Boolean        @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

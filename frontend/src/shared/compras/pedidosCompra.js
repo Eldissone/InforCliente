@@ -119,10 +119,103 @@ function barraFases(p) {
   return `<div class="cp-step">${F.map((f, k) => `<span class="${k < i ? "feito" : k === i ? "on" : ""}" style="--c:${esc(f.c)}">${esc(f.l)}</span>`).join("")}</div>`;
 }
 
+const fmtV = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const CANAL_L = { email: "E-mail", telefone: "Telefone", presencial: "Presencial", whatsapp: "WhatsApp", portal: "Portal" };
+
+/** O mapa comparativo com pesos, a escolha e as aprovações (Fase C · parte 2). */
+export function secMapa(p, m, sel) {
+  if (!m) return "";
+  const M = m.mapa;
+  const F = M.fornecedores;
+  const escolhe = m.compras && p.phase === "EM_COTACAO";
+  if (!F.length) return `<section class="dsr-sec"><h4 style="margin:0 0 6px">Mapa Comparativo</h4><p class="t3-small fx2-mut" style="margin:0">Ainda não há propostas. Registe-as nas <a href="/Projectos/Cotacao" target="_blank" rel="noopener">Cotações</a> (${(p.needs || []).length} necessidade(s) deste pedido).</p></section>`;
+  const prop = (l, fid) => l.propostas.find((x) => x.supplierId === fid);
+  const meta = (fid) => M.linhas.flatMap((l) => l.propostas).find((x) => x.supplierId === fid) || {};
+  const escolhido = (l) => sel.adj[l.need.id] || (p.choice?.grupos || []).flatMap((g) => g.linhas).find((x) => x.needId === l.need.id)?.quoteId || "";
+  const totF = (fid) => M.linhas.reduce((s, l) => s + (escolhido(l) && prop(l, fid)?.id === escolhido(l) ? prop(l, fid).total : 0), 0);
+  const tabela = `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Artigo</th>${F.map((f) => {
+    const q = meta(f.id);
+    return `<th class="r">${esc(f.nome)}<div class="t3-small" style="font-weight:400">${
+      escolhe
+        ? `prazo <input class="finance-input" type="number" min="0" data-mpf="${esc(f.id)}|deliveryDays" value="${esc(q.deliveryDays ?? "")}" style="width:56px;padding:1px 4px"> d ·
+           <select class="finance-input" data-mpf="${esc(f.id)}|channel" style="width:auto;padding:1px 4px"><option value="">canal</option>${m.canais.map((c) => `<option value="${c}"${q.channel === c ? " selected" : ""}>${CANAL_L[c]}</option>`).join("")}</select>
+           ${q.channel === "telefone" ? `<label><input type="checkbox" data-mpf="${esc(f.id)}|written"${q.written ? " checked" : ""}> confirmado por escrito</label>` : ""}`
+        : `${q.deliveryDays != null ? `${esc(q.deliveryDays)} d` : "prazo —"} · ${esc(CANAL_L[q.channel] || "canal —")}${q.creditDays ? ` · ${esc(q.creditDays)} d crédito` : ""}`
+    }</div></th>`;
+  }).join("")}</tr></thead><tbody>${M.linhas
+    .map((l) => {
+      const ch = escolhido(l);
+      return `<tr><td>${esc(l.need.description)} <span class="t3-small fx2-mut">${esc(l.need.quantity)} ${esc(l.need.unit || "")}</span>${
+        escolhe && ch && l.recomendada && ch !== l.recomendada
+          ? `<div><input class="finance-input" data-mpjust="${esc(l.need.id)}" value="${esc(sel.just[l.need.id] || "")}" placeholder="Justificação: não é o recomendado *" style="width:100%;margin-top:3px"></div>`
+          : ""
+      }</td>${F.map((f) => {
+        const x = prop(l, f.id);
+        if (!x) return '<td class="r fx2-mut">—</td>';
+        const on = ch === x.id;
+        return `<td class="r" style="${on ? "background:#ecfdf5;" : ""}">${escolhe ? `<label style="cursor:pointer"><input type="radio" name="mp_${esc(l.need.id)}" data-mpadj="${esc(l.need.id)}|${esc(x.id)}"${on ? " checked" : ""}> ` : ""}<b>${fmtV(x.total)}</b>${escolhe ? "</label>" : ""}
+          <div class="t3-small fx2-mut">${x.pontos} pts${l.recomendada === x.id ? " ★" : ""} · ef. ${fmtV(x.efetivo)}</div></td>`;
+      }).join("")}</tr>`;
+    })
+    .join("")}</tbody><tfoot><tr><td><b>Adjudicado</b></td>${F.map((f) => `<td class="r"><b>${totF(f.id) ? fmtV(totF(f.id)) : "—"}</b></td>`).join("")}</tr></tfoot></table></div>`;
+  const total = M.linhas.reduce((s, l) => s + (l.propostas.find((x) => x.id === escolhido(l))?.total || 0), 0);
+  const apr = p.phase === "POR_APROVAR"
+    ? `<div class="cp-step" style="margin-top:8px">${m.passos.map((x) => `<span class="${x.feito ? "feito" : x.k === m.proximo ? "on" : ""}" style="--c:#d98a00">${x.feito ? "✓ " : x.k === m.proximo ? "⏳ " : ""}${esc(x.l)}${x.feito ? ` · ${esc(x.feito.por)}` : ""}</span>`).join("")}</div>
+       <div style="display:flex;gap:6px;margin-top:8px">${m.possoAprovar ? `<button type="button" class="finance-btn finance-btn--primary" data-mpaprovar>✓ Aprovar${m.proximo === "val" ? " (validar o mapa)" : ""}</button>` : `<span class="t3-small fx2-mut">À espera de: ${esc(m.passos.find((x) => x.k === m.proximo)?.l || "")}</span>`}
+       ${m.possoAprovar || m.compras ? '<button type="button" class="finance-btn" data-mpdevolver>↩ Devolver à cotação</button>' : ""}</div>`
+    : "";
+  return `<section class="dsr-sec"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h4 style="margin:0">Mapa Comparativo</h4>
+      <span class="t3-small fx2-mut">${M.urgente ? "Modo Urgente" : "Normal"} · preço ${M.pesos.preco}% · prazo ${M.pesos.prazo}% · crédito ${M.pesos.cred}% · qualidade ${M.pesos.qual}% · ★ recomendado</span></div>
+    ${tabela}
+    <p class="t3-small fx2-mut" style="margin:4px 0 0">O crédito conta como «preço efetivo» (desconta ${fmtV(M.taxaMes)} % ao mês pelos dias de crédito).${p.choice ? ` Escolha: <b>${fmtV(p.choice.total)}</b> sem IVA · escalão ${p.choice.escalao} · ${p.choice.cotacoes} cotação(ões) de ${p.choice.minCotacoes} mínimo${p.choice.justMin ? ` — ${esc(p.choice.justMin)}` : ""}.` : ""}</p>
+    ${
+      escolhe
+        ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="t3-small">Total escolhido: <b>${fmtV(total)}</b> (sem IVA)</span>
+            <input class="finance-input" data-mpjustmin value="${esc(sel.justMin)}" placeholder="Justificação (se houver menos cotações do que o mínimo do escalão)" style="flex:1;min-width:260px">
+            <button type="button" class="finance-btn finance-btn--sm" data-mprec>★ Escolher os recomendados</button>
+            <button type="button" class="finance-btn finance-btn--primary" data-mpsub>Submeter para Aprovação</button></div>`
+        : ""
+    }${apr}</section>`;
+}
+
+export function secNotas(p, m) {
+  const N = p.orderNotes || [];
+  if (!N.length) return "";
+  return `<section class="dsr-sec"><h4 style="margin:0 0 6px">Notas de Encomenda</h4>${N.map(
+    (n) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid #eef2f7"><b>${esc(n.num)}</b><span>${esc(n.forn)}</span><span class="t3-small">${fmtV(n.total)} (s/ IVA)</span>
+      <button type="button" class="finance-btn finance-btn--sm" data-neprint="${esc(n.num)}">🖨 Nota de Encomenda</button>
+      ${n.rpId ? `<a class="t3-lnk" href="/Financeiro/novoPedido?id=${encodeURIComponent(n.rpId)}" target="_blank" rel="noopener">Requisição de pagamento ${esc(n.rpNum)}</a>` : m?.compras ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-nerp="${esc(n.num)}">Criar Requisição de Pagamento</button>` : ""}</div>`
+  ).join("")}<p class="t3-small fx2-mut" style="margin:6px 0 0">A requisição de pagamento segue a Matriz de Aprovação dos pagamentos — a compra e o pagamento são duas aprovações.</p></section>`;
+}
+
+/** A nota de encomenda para imprimir (ou guardar em PDF pelo navegador). */
+function imprimirNE(p, n) {
+  const iva = Number(n.iva) || 0;
+  const w = window.open("", "_blank");
+  if (!w) return toast("O navegador bloqueou a janela de impressão.", { type: "error" });
+  const sub = n.total;
+  w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(n.num)}</title><style>body{font:13px Inter,Arial,sans-serif;margin:32px;color:#1e293b}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:left}td.r,th.r{text-align:right}.top{display:flex;justify-content:space-between;border-bottom:2px solid #1f7a42;padding-bottom:8px}.m{color:#64748b;font-size:12px}tfoot td{font-weight:700}</style></head><body>
+    <div class="top"><div><b>MBT ENERGIA, LDA</b><div class="m">Compras</div></div><div style="text-align:right"><h1>NOTA DE ENCOMENDA</h1><b>${esc(n.num)}</b><div class="m">Data ${esc(String(n.d).slice(0, 10).split("-").reverse().join("/"))} · Pedido ${esc(p.number)}</div></div></div>
+    <table><tbody><tr><th style="width:180px">Fornecedor</th><td>${esc(n.forn)}</td></tr><tr><th>Entregar em</th><td>${esc(destino(p))}</td></tr>
+      <tr><th>Prazo de entrega</th><td>${n.deliveryDays != null ? `${esc(n.deliveryDays)} dias` : p.neededBy ? `Até ${esc(fmtData(p.neededBy))}` : "—"}</td></tr><tr><th>Condições de pagamento</th><td>${Number(n.creditDays) > 0 ? `Crédito a ${esc(n.creditDays)} dias` : "Pronto pagamento"}</td></tr></tbody></table>
+    <table><thead><tr><th>#</th><th>Descrição</th><th>Un.</th><th class="r">Qtd.</th><th class="r">Preço unit.</th><th class="r">Total</th></tr></thead><tbody>${(n.linhas || []).map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.desc)}</td><td>${esc(l.un)}</td><td class="r">${esc(l.q)}</td><td class="r">${fmtV(l.pu)}</td><td class="r">${fmtV(l.total)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="5" class="r">Subtotal</td><td class="r">${fmtV(sub)}</td></tr><tr><td colspan="5" class="r">IVA ${iva}%</td><td class="r">${fmtV((sub * iva) / 100)}</td></tr><tr><td colspan="5" class="r">Total</td><td class="r">${fmtV(sub * (1 + iva / 100))}</td></tr></tfoot></table>
+    <p class="m" style="margin-top:16px"><b>Aprovações:</b> ${Object.entries(p.approvals || {}).map(([k, a]) => `${esc({ comp: "Compras", val: "Validação do mapa", dir: "Direção" }[k] || k)}: ${esc(a.por)} (${esc(String(a.d).slice(0, 10).split("-").reverse().join("/"))})`).join(" · ")}</p>
+    <p class="m">Mencionar o número desta nota de encomenda na fatura e na guia de remessa. Só são aceites entregas conformes com esta encomenda.</p>
+    <script>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+
 export async function abrirPedido(id = null) {
   const O = await obras();
   let p = id ? (await apiRequest(`/compras/pedidos/${encodeURIComponent(id)}`)).pedido : null;
   const novo = !p;
+  let m = null;
+  const sel = { adj: {}, just: {}, justMin: "" };
+  const lerMapa = async () => {
+    m = p && !["PEDIDO", "CANCELADO"].includes(p.phase) ? await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/mapa`).catch(() => null) : null;
+  };
+  await lerMapa();
   const f = {
     title: p?.title || "",
     area: p?.area || "OBRA",
@@ -175,12 +268,7 @@ export async function abrirPedido(id = null) {
               .join("")}</tbody></table></div>
             ${ed ? '<button type="button" class="finance-btn finance-btn--sm" data-cpadd style="margin-top:6px">＋ Artigo</button>' : ""}
           </section>
-          ${
-            !novo && p.phase !== "PEDIDO"
-              ? `<section class="dsr-sec"><h4 style="margin:0 0 6px">Cotação</h4><p class="t3-small" style="margin:0">${(p.needs || []).length} necessidade(s) nas <a href="/Projectos/Cotacao" target="_blank" rel="noopener">Cotações</a> · ${p.respostas} proposta(s) de ${p.fornecedores} fornecedor(es).
-                 A escolha no mapa comparativo com pesos e a aprovação por escalões são o passo seguinte deste processo.</p></section>`
-              : ""
-          }
+          ${!novo && p.phase !== "PEDIDO" ? secMapa(p, m, sel) + secNotas(p, m) : ""}
           ${
             novo
               ? ""
@@ -203,13 +291,31 @@ export async function abrirPedido(id = null) {
       const erroP = (m) => (b.querySelector("[data-cperr]").textContent = m);
       b.addEventListener("input", (e) => {
         const t = e.target;
+        if (t.dataset.mpjust) return (sel.just[t.dataset.mpjust] = t.value);
+        if (t.dataset.mpjustmin !== undefined) return (sel.justMin = t.value);
         if (t.dataset.cpi) {
           const [i, k] = t.dataset.cpi.split("|");
           f.items[+i][k] = t.value;
         } else if (t.dataset.cpk && t.tagName === "INPUT") f[t.dataset.cpk] = t.value;
       });
-      b.addEventListener("change", (e) => {
+      b.addEventListener("change", async (e) => {
         const t = e.target;
+        if (t.dataset.mpadj) {
+          const [nid, qid] = t.dataset.mpadj.split("|");
+          sel.adj[nid] = qid;
+          return desenharP();
+        }
+        if (t.dataset.mpf) {
+          const [fid, k] = t.dataset.mpf.split("|");
+          try {
+            await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/fornecedor/${encodeURIComponent(fid)}`, { method: "PATCH", body: { [k]: k === "written" ? t.checked : t.value } });
+            await lerMapa();
+            desenharP();
+          } catch (er) {
+            erroP(er.data?.message || er.message);
+          }
+          return;
+        }
         if (!t.dataset.cpk || t.tagName !== "SELECT") return;
         f[t.dataset.cpk] = t.dataset.cpk === "urgent" ? t.value === "1" : t.value;
         if (t.dataset.cpk === "area") desenharP();
@@ -227,6 +333,45 @@ export async function abrirPedido(id = null) {
           return desenharP();
         }
         try {
+          if (t.closest("[data-mprec]")) {
+            m.mapa.linhas.forEach((l) => l.recomendada && (sel.adj[l.need.id] = l.recomendada));
+            return desenharP();
+          }
+          if (t.closest("[data-mpsub]")) {
+            const r = await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/escolha`, { method: "POST", body: sel });
+            p = r.pedido;
+            toast("Mapa submetido para aprovação.", { type: "success" });
+            await lerMapa();
+            await carregar();
+            return desenharP();
+          }
+          if (t.closest("[data-mpaprovar]")) {
+            const r = await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/aprovar`, { method: "POST", body: {} });
+            p = r.pedido;
+            toast(r.proximo ? "Aprovado — segue para o passo seguinte." : "Aprovado: notas de encomenda geradas.", { type: "success" });
+            await lerMapa();
+            await carregar();
+            return desenharP();
+          }
+          if (t.closest("[data-mpdevolver]")) {
+            const motivo = window.prompt("Porque volta à cotação?", "") || "";
+            if (!motivo.trim()) return;
+            p = (await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/devolver`, { method: "POST", body: { motivo } })).pedido;
+            sel.adj = {};
+            await lerMapa();
+            await carregar();
+            return desenharP();
+          }
+          const np = t.closest("[data-neprint]");
+          if (np) return imprimirNE(p, (p.orderNotes || []).find((n) => n.num === np.dataset.neprint));
+          const nr = t.closest("[data-nerp]");
+          if (nr) {
+            const r = await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/ne/${encodeURIComponent(nr.dataset.nerp)}/requisicao`, { method: "POST", body: {} });
+            toast(`Requisição de pagamento ${r.requisicao.number} criada — segue a aprovação do pagamento.`, { type: "success" });
+            p = (await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}`)).pedido;
+            await carregar();
+            return desenharP();
+          }
           if (t.closest("[data-cpgravar]")) {
             const r = novo ? await apiRequest("/compras/pedidos", { method: "POST", body: f }) : await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}`, { method: "PATCH", body: f });
             toast(novo ? `Pedido ${r.pedido.number} enviado às Compras.` : "Gravado.", { type: "success" });
@@ -245,6 +390,7 @@ export async function abrirPedido(id = null) {
             }
             const r = await apiRequest(`/compras/pedidos/${encodeURIComponent(p.id)}/acao`, { method: "POST", body: { acao, motivo } });
             p = r.pedido;
+            await lerMapa();
             toast({ cotar: "Enviado para cotação: as necessidades estão nas Cotações.", cancelar: "Pedido cancelado.", entrega: "Em entrega.", entregue: "Entregue." }[acao], { type: "success" });
             await carregar();
             return desenharP();
