@@ -615,6 +615,79 @@ function cfgDe(req) {
   return cfg;
 }
 
+// ─── Baremes da Frota (plano v746 Frota fase 2; protótipo v656) ───
+const BF = require("../services/fleet/baremesFrota");
+
+/** O barem calculado e o em vigor de cada viatura ativa, com o estado. */
+async function baremesDaFrota() {
+  const dados = await carregarTudo();
+  const hoje = hojeIso();
+  const de = (lista, vid, campo = "vehicleId") => (lista || []).filter((x) => x[campo] === vid);
+  return dados.viaturas
+    .filter((v) => v.active !== false)
+    .map((v) => {
+      const calc = BF.calcular(v, {
+        abastecimentos: de(dados.abastecimentos, v.id),
+        intervencoes: de(dados.intervencoes, v.id),
+        documentos: de(dados.documentos, v.id),
+        seguros: (dados.seguros || []).filter((s) => (s.vehicleIds || []).includes(v.id)),
+      }, hoje);
+      const vigor = (v.details && v.details.barem) || null;
+      return { id: v.id, matricula: v.plate, nome: [v.brand, v.model].filter(Boolean).join(" "), tipologia: v.tipologia, estadoViatura: v.status, calc, vigor, estado: BF.estado(vigor, calc, hoje), cont: (v.details && v.details.cont) || {}, acquisitionValue: v.acquisitionValue, refConsumption: v.refConsumption };
+    })
+    .sort((a, b) => ({ bad: 0, warn: 1, neu: 2, good: 3 }[a.estado.c] - { bad: 0, warn: 1, neu: 2, good: 3 }[b.estado.c]) || String(a.matricula).localeCompare(String(b.matricula)));
+}
+
+fleetRoutes.get(
+  "/baremes",
+  verFrota,
+  asyncHandler(async (_req, res) => {
+    const L = await baremesDaFrota();
+    const n = (k) => L.filter((x) => x.estado.k === k).length;
+    res.json({ items: L, contagem: { sem: n("sem"), var: n("var"), sem6: n("sem6"), ok: n("ok") }, vida: BF.VIDA, dias: BF.DIAS });
+  })
+);
+
+/** Dados contabilísticos da viatura usados no barem: valor, data de aquisição, vida útil, residual, km/dia, dias, preço do litro. */
+fleetRoutes.patch(
+  "/baremes/:id/dados",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const v = await prisma.fleetVehicle.findUnique({ where: { id: req.params.id } });
+    if (!v) return res.status(404).json({ error: "NOT_FOUND" });
+    const b = req.body || {};
+    const num = (x, min, max) => (x === "" || x == null ? null : Math.min(max, Math.max(min, Number(x) || 0)));
+    const cont = { ...((v.details && v.details.cont) || {}) };
+    for (const [k, mn, mx] of [["vida", 1, 50], ["resid", 0, 100], ["kmDia", 0, 5000], ["dias", 1, 366], ["precoL", 0, 100000]]) if (b[k] !== undefined) cont[k] = num(b[k], mn, mx);
+    if (b.dataAquisicao !== undefined) cont.dataAquisicao = /^\d{4}-\d{2}-\d{2}$/.test(String(b.dataAquisicao)) ? b.dataAquisicao : null;
+    const data = { details: { ...(v.details || {}), cont } };
+    if (b.valor !== undefined) data.acquisitionValue = b.valor === "" || b.valor == null ? null : Math.max(0, Number(b.valor) || 0);
+    if (b.consumo !== undefined) data.refConsumption = b.consumo === "" || b.consumo == null ? null : Math.max(0, Number(b.consumo) || 0);
+    await prisma.fleetVehicle.update({ where: { id: v.id }, data });
+    res.json({ ok: true });
+  })
+);
+
+/** Aprovar o barem calculado (uma viatura, ou `ids` várias). Fica no histórico da viatura. */
+fleetRoutes.post(
+  "/baremes/aprovar",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))];
+    if (!ids.length) return res.status(400).json({ error: "VALIDACAO", message: "Escolha as viaturas." });
+    const L = (await baremesDaFrota()).filter((x) => ids.includes(x.id));
+    const quem = req.user?.name || req.user?.email || "";
+    let n = 0;
+    for (const x of L) {
+      if (!(x.calc.custo > 0)) continue;
+      const v = await prisma.fleetVehicle.findUnique({ where: { id: x.id }, select: { details: true } });
+      await prisma.fleetVehicle.update({ where: { id: x.id }, data: { details: { ...(v.details || {}), barem: BF.aprovar(v.details?.barem, x.calc, quem, String(req.body?.nota || "").trim() || null) } } });
+      n++;
+    }
+    res.json({ ok: true, aprovados: n, semCusto: L.length - n });
+  })
+);
+
 const permPara = (acao) => (req, res, next) => (COLECOES[req.params.colecao] ? requirePermission("frota", acao)(req, res, next) : res.status(404).json({ error: "NOT_FOUND" }));
 
 fleetRoutes.get(

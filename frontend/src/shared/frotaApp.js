@@ -18,6 +18,7 @@ const PAGES = {
   documentos: { code: "V9", title: "Documentos", subtitle: "Livrete, inspecção, taxa de circulação e outros documentos de cada viatura, com a validade." },
   seguros: { code: "V10", title: "Seguros", subtitle: "Apólices de seguro da frota. As que expiram nos próximos 30 dias ficam a laranja; as expiradas a vermelho." },
   configuracoes: { code: "", title: "Configurações da Frota", subtitle: "Tudo o que é preciso criar e registar para a frota funcionar: motoristas, seguros, planos preventivos, tipologias, documentos, oficinas e responsáveis." },
+  baremes: { code: "", title: "Baremes da Frota", subtitle: "O custo de cada viatura por dia (ou por hora), calculado pelos custos reais, ao lado do barem em vigor. Revisão a cada 6 meses; alerta quando varia mais de 10 %.", module: "./frota/baremes.js" },
   custos: { code: "V13", title: "Custos por Viatura", subtitle: "Quanto custa cada viatura: combustível, manutenção, ocorrências e documentos." },
   // Oficina (protótipo v667): ordens de trabalho
   oficina: { oficina: true, title: "Oficina", subtitle: "Calendário da oficina: pedidos da frota por aceitar, trabalhos marcados e viaturas na oficina. Arraste um cartão para reagendar." },
@@ -38,7 +39,7 @@ const PAGES = {
   const ok = await initFinancePage({ ...meta, kicker: "Frota", guards });
   if (!ok) return;
   try {
-    const mod = await import(meta.oficina ? "./frota/oficina.js" : "./frota/frota.js");
+    const mod = await import(meta.module || (meta.oficina ? "./frota/oficina.js" : "./frota/frota.js"));
     await mod.render({ ...meta, vista });
   } catch (err) {
     console.error("Falha ao carregar o módulo da Frota:", err);

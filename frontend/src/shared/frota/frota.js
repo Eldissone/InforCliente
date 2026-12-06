@@ -867,6 +867,8 @@ function vistaPainel() {
       <p class="fx2-mut" style="margin:0 0 .6rem">Listas de todas as viaturas, para procurar, registar e exportar.</p>
       <div class="fr-registos">${[
         ...REGISTOS,
+        // Plano v746 Frota fase 2: Baremes da Frota (custo por dia / hora de cada viatura)
+        ["/frota/baremes", "price_change", "Baremes da Frota"],
         // Protótipo: «Pedidos de Pagamento» da frota — o Centro de Pagamentos só com os pedidos FROTA (é do Financeiro).
         ...(can("financeiro", "view") ? [["/Financeiro/centro-pagamentos?area=frota", "request_quote", "Pedidos de Pagamento"]] : []),
       ]
