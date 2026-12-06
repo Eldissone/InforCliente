@@ -589,4 +589,115 @@ comprasStockRoutes.post(
   })
 );
 
+// ─── Receções / Entradas por Confirmar (plano v746 Fase D) ───
+const RC = require("../services/stock/rececoes");
+const DOCS = require("../services/finance/documentos");
+const { applyMovement } = require("../services/stock/stockCost");
+
+/** Os pedidos de compra pagos, com o que é preciso para as receções. */
+async function dadosRececoes(soPedidoId = null) {
+  const [cfgRow, pedidos, produtos, armObras] = await Promise.all([
+    prisma.companySetting.findUnique({ where: { key: SC.KEY } }),
+    prisma.purchaseOrder.findMany({
+      where: { deletedAt: null, status: { in: RC.PAGOS }, requestType: { in: RC.TIPOS_COMPRA }, ...(soPedidoId ? { id: soPedidoId } : {}) },
+      include: { items: true, paymentPlan: { include: { installments: { where: { status: "PAGO" }, select: { paidAt: true } } } }, requisition: { include: { attachments: { select: { id: true, fileName: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: soPedidoId ? 1 : 3000,
+    }),
+    prisma.product.findMany({ where: { active: true, kind: { not: "SERVICO" } }, select: { id: true, sku: true, name: true, unit: true, category: true, catalogCategoryId: true } }),
+    prisma.warehouse.findMany({ where: { active: true, projectId: { not: null } }, select: { id: true, projectId: true } }),
+  ]);
+  const porCodigo = new Map(produtos.filter((p) => p.sku).map((p) => [RC.norm(p.sku), p]));
+  const porNome = new Map(produtos.map((p) => [RC.norm(p.name), p]));
+  const arm = new Map(armObras.map((w) => [w.projectId, w.id]));
+  const P = pedidos.map((o) => {
+    const meta = new Map((Array.isArray(o.typeData?.faturas) ? o.typeData.faturas : []).map((f) => [f.attId, f]));
+    const pagos = (o.paymentPlan?.installments || []).map((i) => (i.paidAt ? i.paidAt.toISOString().slice(0, 10) : null)).filter(Boolean).sort();
+    return {
+      id: o.id,
+      number: o.number,
+      status: o.status,
+      requestType: o.requestType,
+      projectId: o.projectId,
+      supplierName: o.supplierName,
+      pagoEm: pagos[0] || null,
+      temFatura: (o.requisition?.attachments || []).some((a) => ["Fatura", "Autofaturação"].includes(DOCS.tipoDoAnexo(a.fileName, meta.get(a.id)))),
+      items: o.items.map((i) => ({ ...i, quantity: Number(i.quantity), unitPrice: Number(i.unitPrice || 0), discountPercent: Number(i.discountPercent || 0), receivedQuantity: Number(i.receivedQuantity || 0) })),
+    };
+  });
+  return { cfg: cfgRow?.value || null, pedidos: P, porCodigo, porNome, armazemDaObra: (id) => arm.get(id) || null, produtos };
+}
+
+comprasStockRoutes.get(
+  "/rececoes",
+  viewStock,
+  asyncHandler(async (_req, res) => {
+    const D = await dadosRececoes();
+    const linhas = RC.pendentes(D.pedidos, D);
+    const armazens = await prisma.warehouse.findMany({ where: { active: true }, select: { id: true, name: true, type: true, project: { select: { code: true, referencia: true } } }, orderBy: { name: "asc" } });
+    return res.json({
+      desde: SC.config(D.cfg).desde,
+      linhas,
+      armazens,
+      produtos: D.produtos.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit })),
+      contagem: { comProduto: linhas.filter((l) => l.produtoId).length, porLigar: linhas.filter((l) => !l.produtoId).length, semFatura: linhas.filter((l) => l.precisaFatura).length },
+    });
+  })
+);
+
+comprasStockRoutes.post(
+  "/rececoes/:itemId/entrada",
+  gereStock,
+  asyncHandler(async (req, res) => {
+    const it = await prisma.purchaseOrderItem.findUnique({ where: { id: req.params.itemId }, select: { id: true, purchaseOrderId: true, receptions: true, receivedQuantity: true } });
+    if (!it) return res.status(404).json({ error: "NOT_FOUND" });
+    const D = await dadosRececoes(it.purchaseOrderId);
+    const linha = RC.pendentes(D.pedidos, D).find((l) => l.itemId === it.id);
+    let e;
+    try {
+      e = RC.validarEntrada(linha, req.body || {});
+    } catch (er) {
+      return res.status(er.status || 400).json({ error: "VALIDACAO", message: er.message });
+    }
+    const w = await prisma.warehouse.findUnique({ where: { id: e.armazemId }, select: { id: true, name: true, active: true, projectId: true } });
+    if (!w || !w.active) return res.status(400).json({ error: "ARMAZEM", message: "O armazém não existe ou está inativo." });
+    const quem = req.user?.name || req.user?.email || "";
+    const r = await prisma.$transaction(async (tx) => {
+      const mv = await applyMovement({ warehouseId: w.id, productId: e.produtoId, type: "ENTRY", quantity: e.quantidade, unitCost: linha.custo, client: tx });
+      const mov = await tx.stockMovement.create({
+        data: {
+          type: "ENTRY",
+          quantity: e.quantidade,
+          productId: e.produtoId,
+          warehouseId: w.id,
+          projectId: w.projectId || linha.projectId || null,
+          userId: req.user.sub,
+          reference: linha.pedido,
+          notes: [`Receção do pedido ${linha.pedido}`, linha.fornecedor, e.guia ? `guia ${e.guia}` : null].filter(Boolean).join(" · "),
+          unitCost: mv.unitCost,
+          totalValue: mv.totalValue,
+          ...(e.data ? { createdAt: new Date(`${e.data}T12:00:00Z`) } : {}),
+        },
+      });
+      const recs = [...(Array.isArray(it.receptions) ? it.receptions : []), { d: new Date().toISOString(), q: e.quantidade, armazemId: w.id, armazem: w.name, movId: mov.id, guia: e.guia, por: quem }];
+      await tx.purchaseOrderItem.update({ where: { id: it.id }, data: { receivedQuantity: Number(it.receivedQuantity) + e.quantidade, receptions: recs } });
+      return { mov, aviso: mv.warning };
+    });
+    return res.status(201).json({ ok: true, movimento: r.mov.id, aviso: r.aviso || null });
+  })
+);
+
+comprasStockRoutes.post(
+  "/rececoes/:itemId/nao-entra",
+  gereStock,
+  asyncHandler(async (req, res) => {
+    const motivo = String(req.body?.motivo || "").trim();
+    if (!motivo) return res.status(400).json({ error: "VALIDACAO", message: "Diga porque não entra em stock (ex.: consumido logo, devolvido ao fornecedor)." });
+    const it = await prisma.purchaseOrderItem.findUnique({ where: { id: req.params.itemId }, select: { id: true } });
+    if (!it) return res.status(404).json({ error: "NOT_FOUND" });
+    await prisma.purchaseOrderItem.update({ where: { id: it.id }, data: { receptionSkip: `${motivo} (${req.user?.name || ""}, ${new Date().toISOString().slice(0, 10)})` } });
+    return res.json({ ok: true });
+  })
+);
+
 module.exports = { comprasStockRoutes };

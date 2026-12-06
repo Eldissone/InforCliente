@@ -131,13 +131,8 @@ export const APP_MENU = [
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
           },
-          // {
-          //   label: "Receções",
-          //   icon: "local_shipping",
-          //   href: "/Stock?tab=deliveries",
-          //   navPerm: "navlinks:nav_logistica",
-          //   perm: "logistica:tab_deliveries|logistica:view",
-          // },
+          // Plano v746 Fase D: Receções — as compras pagas que entram em stock
+          { label: "Receções", icon: "local_shipping", href: "/compras/rececoes", perm: "stock:view|logistica:view|financeiro:view" },
           {
             label: "Fornecedores",
             icon: "storefront",

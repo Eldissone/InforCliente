@@ -2105,6 +2105,12 @@ model PurchaseOrderItem {
   dscRealQty         Decimal?              @db.Decimal(16, 4)
   dscRealUnitPrice   Decimal?              @db.Decimal(16, 4)
 
+  /// Receções (plano v746 Fase D): quanto já entrou no armazém, as entradas feitas
+  /// [{ d, q, armazemId, armazem, movId, guia, por }] e o motivo quando a linha não entra em stock
+  receivedQuantity   Decimal               @default(0) @db.Decimal(16, 4)
+  receptions         Json                  @default("[]")
+  receptionSkip      String?
+
   createdAt DateTime @default(now())
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)

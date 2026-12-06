@@ -88,6 +88,13 @@ const PAGES = {
     module: "ferramentas.js",
     guards: [["ferramentas", "view"], ["stock", "view"], ["logistica", "view"]],
   },
+  rececoes: {
+    code: "S2",
+    kicker: "Stock",
+    title: "Receções — Entradas por Confirmar",
+    subtitle: "Compras pagas de produtos que entram em stock: confirme o que chegou e o armazém.",
+    module: "rececoes.js",
+  },
   "movimentos-armazem": {
     code: "S4",
     kicker: "Stock",
