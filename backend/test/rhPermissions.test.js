@@ -52,7 +52,8 @@ test("RH-2: o que conta como pedido do RH, tipo e mês", () => {
   assert.equal(R.tipoDe({ requestType: "PESSOAL", typeData: { sub: "Salário" } }), "Salário");
   assert.equal(R.tipoDe({ requestType: "IMPOSTOS", typeData: { tipo: "IRT-B" } }), "IRT");
   assert.equal(R.situacaoDe("POR_APROVAR"), "Por aprovar");
-  assert.equal(R.situacaoDe("ATRASADO"), "Por pagar");
+  assert.equal(R.situacaoDe("ATRASADO"), "Atrasado", "plano v746: o Atrasado é uma situação própria, como no protótipo");
+  assert.equal(R.situacaoDe("EM_ABERTO"), "Por pagar");
   assert.equal(R.situacaoDe("CANCELADO"), "Rejeitado");
   assert.equal(R.mesDe({ typeData: { mes: "2026-11" } }), "2026-11");
   assert.equal(R.mesDe({ typeData: {}, dueDate: new Date("2026-10-15T00:00:00Z") }), "2026-10");

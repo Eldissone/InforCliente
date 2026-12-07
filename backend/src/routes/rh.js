@@ -40,11 +40,12 @@ function tipoDe(o) {
   return "Salário";
 }
 
-/** Situação como no protótipo (`sitOf`): Por aprovar · Por pagar · Pago · Rejeitado. */
+/** Situação como no protótipo (`estOf`): Por aprovar · Por pagar · Atrasado · Pago · Rejeitado. */
 function situacaoDe(codigo) {
   if (["POR_APROVAR", "EM_COTACAO", "RASCUNHO"].includes(codigo)) return "Por aprovar";
   if (codigo === "PAGO") return "Pago";
   if (["REJEITADO", "CANCELADO", "ELIMINADO"].includes(codigo)) return "Rejeitado";
+  if (codigo === "ATRASADO") return "Atrasado";
   return "Por pagar";
 }
 
@@ -81,6 +82,7 @@ async function pedidosRh(verSal) {
       items: true,
       requisition: { include: { attachments: { select: { fileName: true, url: true } } } },
       paymentPlan: { include: { installments: true } },
+      project: { select: { id: true, code: true, name: true } },
     },
   });
   const hoje = new Date();
@@ -102,6 +104,11 @@ async function pedidosRh(verSal) {
       estado: dec.statusLabel,
       estadoCodigo: dec.status,
       situacao: situacaoDe(dec.status),
+      // Plano v746 RH: «Pedido por» e «Obra» (protótipo `pagHtml`)
+      data: (o.typeData?.dataPedido || o.createdAt?.toISOString?.() || "").slice(0, 10),
+      pedidoPor: o.requestedByName || "",
+      pedidoPorId: o.requestedById || null,
+      obra: o.project ? { id: o.project.id, code: o.project.code, name: o.project.name } : null,
       comprovativos: comprovativos(o),
       obrigacaoId: o.typeData?.obrigacaoId || null,
       linhas: verSal ? linhas.map((l) => ({ nome: l?.nome || "", valor: Number(l?.valor) || 0, personnelId: l?.personnelId || null })) : undefined,
@@ -144,7 +151,11 @@ rhRoutes.get(
         dataLimite: limite,
         estado: pago ? "Pago" : codigo === "ATRASADO" ? "Atrasado" : "Sem pedido de pagamento",
         estadoCodigo: codigo,
-        situacao: pago ? "Pago" : "Por pagar",
+        situacao: pago ? "Pago" : codigo === "ATRASADO" ? "Atrasado" : "Por pagar",
+        data: "",
+        pedidoPor: "",
+        pedidoPorId: null,
+        obra: null,
         comprovativos: [],
       };
     });
@@ -153,7 +164,7 @@ rhRoutes.get(
     const adiantamentos = sal ? F.adiantamentosPorDescontar(sal.linhas).map((a) => ({ nome: a.nome, pendente: a.pendente, pedidos: a.pedidos })) : [];
     const meses = [...new Set(todos.map((p) => p.mes).filter(Boolean))].sort().reverse();
     const items = mes ? todos.filter((p) => p.mes === mes) : todos;
-    res.json({ items, meses, verSalarios: verSal, adiantamentos });
+    res.json({ items, meses, verSalarios: verSal, adiantamentos, eu: { id: req.user?.sub || null, nome: req.user?.name || "" } });
   })
 );
 
