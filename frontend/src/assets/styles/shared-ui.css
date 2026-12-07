@@ -1730,3 +1730,72 @@ html:has(#globalChatFab, #globalHelpFab) {
 body:has(> #globalChatFab, > #globalHelpFab) {
   padding-bottom: 6.5rem;
 }
+
+/* Plano v746 (secção 5): código do ecrã do protótipo (F0, P1, T2, V3, R2…) no menu e no título */
+.app-scr-code {
+  display: inline-block;
+  min-width: 1.9rem;
+  margin-right: 0.4rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #1f7a42;
+  opacity: 0.85;
+}
+h1[data-scr]::before {
+  content: attr(data-scr);
+  display: inline-block;
+  margin-right: 0.55rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.4rem;
+  background: #e6f4ec;
+  color: #1f7a42;
+  font-size: 0.6em;
+  font-weight: 700;
+  vertical-align: middle;
+  letter-spacing: 0.02em;
+}
+
+/* Plano v746 (secção 5, protótipo t746): ordenar ao clicar no cabeçalho */
+main table > thead th:not(:has(button, input, select, a)) {
+  cursor: pointer;
+  user-select: none;
+}
+th.t-ord-on::after {
+  content: " ▾";
+  font-size: 0.7em;
+}
+th.t-ord-on.t-ord-up::after {
+  content: " ▴";
+}
+
+/* Plano v746 (secção 5): legenda das cores dos campos (protótipo `legend()`) */
+.campo-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 0.35rem 0 0.2rem;
+  font-size: 0.72rem;
+  color: #667085;
+}
+.campo-legenda i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  vertical-align: -1px;
+  border: 1px solid #d5dbe3;
+  border-radius: 2px;
+  background: #fff;
+}
+.campo-legenda i.cl-m { box-shadow: inset 3px 0 0 #e9c46a; }
+.campo-legenda i.cl-l { box-shadow: inset 3px 0 0 #8fb3e0; }
+.campo-legenda i.cl-a { background: #f6f7f9; }
+/* Frota e Oficina: as mesmas cores das janelas laterais do Financeiro */
+.campos-cor input.finance-input:not([list]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.campos-cor textarea.finance-input { box-shadow: inset 3px 0 0 #e9c46a; }
+.campos-cor select.finance-input,
+.campos-cor input.finance-input[list] { box-shadow: inset 3px 0 0 #8fb3e0; }
+.campos-cor .finance-input:disabled,
+.campos-cor .finance-input[readonly] { background: #f6f7f9; box-shadow: none; }
+.campos-cor > .campo-legenda { margin: 0 0 0.6rem; }
