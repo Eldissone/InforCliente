@@ -6337,6 +6337,78 @@ a.fx2-k:hover {
   font-weight: 400;
 }
 
+/* Oficina › OT: Diagnóstico, Orçamento e Compra (protótipo v663) */
+.cp-box {
+  margin-top: 1rem;
+  padding: 0.25rem 0.85rem 0.85rem;
+  border: 1px solid var(--fin-border, #dfe3e1);
+  border-radius: 0.6rem;
+  background: var(--fin-surface-2, #fafbfa);
+}
+.cp-box p {
+  font-size: 0.8125rem;
+}
+.cp-h {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.cp-h .fx2-mut {
+  font-weight: 400;
+}
+.cp-g4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.cp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.45rem;
+}
+.cp-sum {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+.cp-val {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+.cp-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 0.85rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--fin-border, #dfe3e1);
+}
+.cp-res span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--fin-muted, #6b7470);
+}
+.cp-res b {
+  font-size: 1rem;
+}
+.cp-res small {
+  display: block;
+  color: var(--fin-muted, #6b7470);
+}
+@media (max-width: 720px) {
+  .cp-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .of-ln {
   display: flex;
   gap: 0.35rem;

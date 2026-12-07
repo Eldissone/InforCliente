@@ -9,7 +9,7 @@
  * (`GET /fleet/workshop`). Permissões: `oficina` ou `frota`.
  */
 
-import { apiRequest } from "../../services/api.js";
+import { apiRequest, apiUpload } from "../../services/api.js";
 import { toast } from "../ui.js";
 import { abrirPainel } from "./painel.js";
 import { can } from "../permissions.js";
@@ -144,12 +144,14 @@ function vistaCalendario() {
 
 function vistaOrdens() {
   const A = S.d.ots.filter(filtroQ);
-  const aberta = (x) => !["Entregue", "Cancelado"].includes(x.workOrderStatus);
+  // em aberto também as entregues com a compra por conciliar (como no protótipo)
+  const aberta = (x) => !["Entregue", "Cancelado"].includes(x.workOrderStatus) || (x.workOrderStatus === "Entregue" && x._ped && !x.workOrder.conc);
   const F = [
     ["", "Em aberto", A.filter(aberta)],
     ["Pedido", "Por aceitar", A.filter((x) => x.workOrderStatus === "Pedido")],
     ["cur", "Em curso", A.filter((x) => ["Marcado", "Recebida", "Em Trabalho"].includes(x.workOrderStatus))],
     ["Concluído", "Prontas", A.filter((x) => x.workOrderStatus === "Concluído")],
+    ["conc", "A conciliar", A.filter((x) => x._aConc)],
     ["Entregue", "Entregues", A.filter((x) => x.workOrderStatus === "Entregue")],
     ["all", "Todas", A],
   ];
@@ -250,6 +252,8 @@ const COLS = () => ({
   mat: [["desc", "material (ex.: filtro de óleo)", 4], ["q", "qtd.", 1], ["un", "un.", 1]],
   matE: [["desc", "material", 4], ["q", "enviado", 1], ["est", "", 2, "sel", S.d.listas.estadosMaterial], ["qR", "recebido", 1], ["qA", "aplicado", 1], ["un", "un.", 1]],
   horas: [["tec", "técnico", 3], ["d", "", 2, "date"], ["ini", "", 1.4, "time"], ["fim", "", 1.4, "time"]],
+  pec: [["desc", "peça / material", 5], ["ref", "referência", 2.5], ["q", "qtd.", 1], ["un", "un.", 1]],
+  cot: [["desc", "peça / material", 4], ["q", "qtd.", 1], ["forn", "fornecedor", 3], ["pu", "preço unit. c/ IVA", 2, "number"]],
 });
 
 function ligarLinhas(panel) {
@@ -335,6 +339,130 @@ function formNovo({ dia = "", modo = "of", vehicleId = "" } = {}) {
   });
 }
 
+// ─── Diagnóstico, Orçamento e Compra (protótipo v663) ─────────────────────────
+
+const Nn = (v) => Number(v) || 0;
+const dgTot = (g) => Nn(g?.tec) * Nn(g?.hT) * Nn(g?.ch);
+const cotTot = (c) => (c?.lin || []).reduce((s, l) => s + Nn(l.q) * Nn(l.pu), 0);
+
+const tabelaLinhas = (L, cols) =>
+  `<div class="fx2-tw"><table class="fx2-t"><thead><tr>${cols.map(([, l, r]) => `<th${r ? ' class="r"' : ""}>${esc(l)}</th>`).join("")}</tr></thead><tbody>${
+    L.length ? L.map((r) => `<tr>${cols.map(([f, , dir, fn]) => `<td${dir ? ' class="r"' : ""}>${fn ? fn(r) : esc(String(r[f] ?? ""))}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}" class="fx2-mut">Sem linhas.</td></tr>`
+  }</tbody></table></div>`;
+
+/** O pedido de pagamento a gerar: as linhas da cotação (preços c/ IVA; confirma-se o IVA no pedido). */
+function urlRequisicao(x) {
+  const v = vDe(x);
+  const wo = x.workOrder;
+  const linhas = (wo.cot?.lin || []).map((l) => ({ name: String(l.desc || "").toUpperCase(), quantity: Nn(l.q) || 1, unitPrice: Nn(l.pu), unit: l.un || "UN", vatPercent: 0, lineSupplierName: l.forn || "" }));
+  const forn = [...new Set((wo.cot?.lin || []).map((l) => l.forn).filter(Boolean))];
+  const q = new URLSearchParams({
+    type: "FROTA",
+    lockType: "1",
+    viatura: v?.plate || "",
+    natureza: /program|preventiv|revis/i.test(x.type || "") ? "Manutenção Preventiva" : "Manutenção Corretiva",
+    ot: x.id,
+    otCode: x.code,
+    linhas: JSON.stringify(linhas),
+    obs: `Compra da ordem de trabalho ${x.code} — ${String(wo.diag?.av || "").slice(0, 80)}${forn.length > 1 ? ` · fornecedores: ${forn.join(", ")}` : ""} · preços c/ IVA da cotação: confirme o IVA`,
+    returnTo: `/frota/ordens?ot=${x.id}`,
+  });
+  return `/Financeiro/novoPedido?${q.toString()}`;
+}
+
+function secaoCompra(x) {
+  const wo = x.workOrder;
+  const P = S.d.papel || {};
+  const g = wo.diag || { av: "", causa: "", pec: [], tec: "", hT: "", dias: "", ch: "" };
+  if (!wo.diag && !P.oficina) return `<section class="cp-box"><h4 class="of-h">Diagnóstico, Orçamento e Compra</h4><p class="fx2-mut">A oficina ainda não fez o diagnóstico.</p></section>`;
+  const t = wo;
+  const edG = P.oficina && !g.env;
+  const campo = (id, l, v, tipo = "") => `<div class="finance-field"><label class="finance-label">${esc(l)}</label><input id="${id}" class="finance-input" ${tipo ? `type="${tipo}" min="0" step="any"` : ""} value="${esc(v ?? "")}"></div>`;
+  const btn = (a, l, pri) => `<button type="button" class="finance-btn${pri ? " finance-btn--primary" : ""}" data-cpa="${a}">${l}</button>`;
+  const mo = dgTot(g);
+  const pc = cotTot(t.cot);
+  let h = `<section class="cp-box"><h4 class="of-h">Diagnóstico, Orçamento e Compra ${x._cp ? pill(x._cp[0], x._cp[1]) : ""}</h4>`;
+
+  // 1. Diagnóstico
+  h += `<h5 class="cp-h">1. Diagnóstico da Oficina ${g.env ? `<span class="fx2-mut">— enviado por ${esc(g.env.por)} em ${fmtData(g.env.d)}</span>` : ""}</h5>`;
+  if (edG) {
+    h += `<div class="finance-form-grid finance-form-grid--2">
+        <div class="finance-field"><label class="finance-label">Avaria encontrada *</label><textarea id="cpAv" class="finance-input" rows="2">${esc(g.av || "")}</textarea></div>
+        ${campo("cpCausa", "Causa provável", g.causa)}</div>
+      <div class="fx2-mut" style="margin:.4rem 0 .2rem">Peças e material necessários</div>${linhasHtml("pec", g.pec?.length ? g.pec : [{}], COLS().pec)}
+      <div class="cp-g4" style="margin-top:.4rem">${campo("cpTec", "N.º de técnicos *", g.tec, "number")}${campo("cpHt", "Horas por técnico *", g.hT, "number")}${campo("cpDias", "Dias para resolver", g.dias, "number")}${campo("cpCh", "Custo por hora (Kz)", g.ch, "number")}</div>
+      <div class="cp-acts">${btn("diag", "Guardar Diagnóstico")}${btn("envDiag", "📤 Enviar Diagnóstico à Frota", true)}</div>`;
+  } else {
+    h += `<p style="margin:.2rem 0"><b>Avaria:</b> ${esc(g.av || "—")}${g.causa ? `<br><b>Causa:</b> ${esc(g.causa)}` : ""}</p>
+      ${tabelaLinhas(g.pec || [], [["desc", "Peça / material"], ["ref", "Referência"], ["q", "Qtd.", 1], ["un", "Un."]])}
+      <p class="fx2-mut" style="margin:.3rem 0">${esc(g.tec || "—")} técnico(s) × ${esc(g.hT || "—")} h · ${esc(g.dias || "—")} dia(s) · ${Nn(g.ch) ? `${fmt(g.ch)}/h` : "—"}</p>
+      ${g.env && P.oficina && !t.cot?.pedida ? `<div class="cp-acts">${btn("reabrir", "✎ Corrigir Diagnóstico")}</div>` : ""}`;
+  }
+  h += `<div class="cp-sum"><span>Mão de obra prevista</span><b>${fmt(mo)}</b><span class="fx2-mut">${Nn(g.tec) && Nn(g.hT) ? `${(Nn(g.tec) * Nn(g.hT)).toLocaleString("pt-PT")} h no total` : ""}</span></div>`;
+
+  // 2. Cotação
+  if (g.env) {
+    h += `<h5 class="cp-h">2. Cotação das Compras ${t.cot?.pedida ? `<span class="fx2-mut">— pedida por ${esc(t.cot.pedida.por)} em ${fmtData(t.cot.pedida.d)}</span>` : ""}</h5>`;
+    if (!t.cot?.pedida) h += P.frota ? `<div class="cp-acts">${btn("pedeCot", "🛒 Solicitar Cotação às Compras", true)} <span class="fx2-mut">as Compras indicam o fornecedor e o preço de cada peça do diagnóstico</span></div>` : `<p class="fx2-mut">À espera que a frota peça a cotação às compras.</p>`;
+    else {
+      const edC = P.compras && !t.cot.resp;
+      h += edC
+        ? linhasHtml("cot", t.cot.lin?.length ? t.cot.lin : [{}], COLS().cot)
+        : tabelaLinhas(t.cot.lin || [], [["desc", "Peça / material"], ["q", "Qtd.", 1], ["forn", "Fornecedor"], ["pu", "Preço unit. (c/ IVA)", 1, (r) => fmt(r.pu)], ["_t", "Total", 1, (r) => fmt(Nn(r.q) * Nn(r.pu))]]);
+      h += `<div class="cp-acts">${t.cot.mapa?.url ? `<a class="finance-btn" href="${esc(t.cot.mapa.url)}" target="_blank" rel="noopener">📄 Mapa comparativo</a>` : ""}${
+        edC
+          ? `<label class="finance-btn">⤒ Anexar Mapa Comparativo<input type="file" data-cpmapa hidden accept="application/pdf,image/*,.xlsx,.xls"></label>${btn("cot", "Guardar")}${btn("envCot", "📤 Enviar Preços à Frota", true)}`
+          : t.cot.resp
+            ? `<span class="fx2-mut">Preços enviados por ${esc(t.cot.resp.por)} em ${fmtData(t.cot.resp.d)} · total ${fmt(pc)}</span>`
+            : `<span class="fx2-mut">À espera dos preços das compras.</span>`
+      }</div>`;
+    }
+  }
+
+  // 3. Validação
+  if (t.cot?.resp) {
+    const V = t.val || {};
+    h += `<h5 class="cp-h">3. Validação do Material e do Fornecedor</h5><div class="cp-val">
+      <span>${V.fr ? `✅ Gestor da frota: <b>${esc(V.fr.por)}</b> · ${fmtData(V.fr.d)}` : P.frota ? btn("valFr", "✓ Validar (Gestor da Frota)", true) : "⏳ Gestor da frota"}</span>
+      <span>${V.of ? `✅ Responsável da oficina: <b>${esc(V.of.por)}</b> · ${fmtData(V.of.d)}` : V.fr && P.oficina ? btn("valOf", "✓ Validar (Responsável da Oficina)", true) : `⏳ Responsável da oficina${V.fr ? "" : " — depois da frota"}`}</span>
+      ${!V.of && P.frota ? btn("devCot", "↩ Devolver às Compras") : ""}</div>`;
+  }
+
+  // 4. Requisição de compra
+  if (t.val?.fr && t.val?.of) {
+    h += `<h5 class="cp-h">4. Requisição de Compra ao Financeiro</h5>`;
+    const p = x._ped;
+    if (!p)
+      h += P.frota
+        ? `<div class="cp-acts"><a class="finance-btn finance-btn--primary" href="${esc(urlRequisicao(x))}">💳 Gerar Requisição de Compra</a> <span class="fx2-mut">abre o pedido de pagamento já preenchido; confirme o IVA e grave</span></div>
+           <div class="cp-acts"><select class="finance-input" data-cpped style="max-width:26rem"><option value="">… ou ligar um pedido já feito</option></select>${btn("ligar", "Ligar")}</div>`
+        : `<p class="fx2-mut">À espera que a frota gere a requisição.</p>`;
+    else
+      h += `<p style="margin:.2rem 0">Pedido <b>${esc(p.number)}</b> · ${esc(p.estado || "")} · total ${fmt(p.total)} · pago ${fmt(p.pago)} ${
+        p.validado ? pill("fatura e pagamento ✓", "good") : `<span class="fx2-mut">à espera do pagamento e da fatura do Financeiro</span>`
+      }${P.frota && !t.conc && t.comp?.rpId ? ` ${btn("desligar", "Desligar")}` : ""}</p>`;
+  }
+
+  // Resumo
+  h += `<div class="cp-res"><div><span>Previsto</span><b>${fmt(mo + pc)}</b><small>peças ${fmt(pc)} · mão de obra ${fmt(mo)}</small></div>${
+    t.conc
+      ? `<div><span>Final (conciliado)</span><b>${fmt(Nn(t.conc.valor) + mo)}</b><small>peças ${fmt(t.conc.valor)} · diferença ${fmt(Nn(t.conc.valor) - pc)}</small></div>${P.frota ? `<div>${btn("desconc", "Desfazer conciliação")}</div>` : ""}`
+      : x._aConc && P.frota
+        ? `<div>${btn("conc", "⇄ Conciliar com o Pagamento", true)}</div>`
+        : ""
+  }</div></section>`;
+  return h;
+}
+
+/** Os dados do passo, lidos do painel. */
+function dadosCompra(panel, acao) {
+  const v = (id) => panel.querySelector(id)?.value.trim() ?? "";
+  if (acao === "diag" || acao === "envDiag") return { av: v("#cpAv"), causa: v("#cpCausa"), pec: lerLinhas(panel, "pec"), tec: v("#cpTec"), hT: v("#cpHt"), dias: v("#cpDias"), ch: v("#cpCh") };
+  if (acao === "cot" || acao === "envCot") return { lin: lerLinhas(panel, "cot") };
+  if (acao === "ligar") return { purchaseOrderId: panel.querySelector("[data-cpped]")?.value || "" };
+  return {};
+}
+
 function fichaOT(x) {
   const wo = x.workOrder;
   const ed = podeEditar();
@@ -370,11 +498,57 @@ function fichaOT(x) {
       </div>
       <h4 class="of-h">Conversa deste Pedido</h4>
       <div class="of-chat">${wo.chat.map((c) => `<div class="of-msg"><b>${esc(c.por || "")}</b> <span class="fx2-mut">${fmtData(c.d)} ${esc(String(c.d || "").slice(11, 16))}</span><div>${esc(c.t || "")}</div></div>`).join("") || `<p class="fx2-mut">Sem mensagens.</p>`}</div>
-      <div style="display:flex;gap:.4rem;margin-top:.4rem"><input id="otMsg" class="finance-input" style="flex:1" placeholder="Escrever mensagem…"><button type="button" class="finance-btn finance-btn--primary" data-ofmsg>Enviar</button></div>`,
+      <div style="display:flex;gap:.4rem;margin-top:.4rem"><input id="otMsg" class="finance-input" style="flex:1" placeholder="Escrever mensagem…"><button type="button" class="finance-btn finance-btn--primary" data-ofmsg>Enviar</button></div>
+      ${x.vehicleId ? secaoCompra(x) : ""}`,
     onRender: ({ panel, close }) => {
       ligarLinhas(panel);
-      if (!ed) panel.querySelectorAll("input:not(#otMsg), select, [data-ofadd], [data-ofrm]").forEach((el) => (el.disabled = true));
+      if (!ed) panel.querySelectorAll("input:not(#otMsg), select, [data-ofadd], [data-ofrm]").forEach((el) => !el.closest(".cp-box") && (el.disabled = true));
+      const reabrir = async (msg) => {
+        if (msg) toast(msg, { type: "success" });
+        close();
+        await carregar();
+        const y = otById(x.id);
+        if (y) fichaOT(y);
+      };
+      const sel = panel.querySelector("[data-cpped]");
+      if (sel)
+        apiRequest(`/fleet/workshop/${x.id}/pedidos`)
+          .then((r) => sel.insertAdjacentHTML("beforeend", (r.items || []).map((p) => `<option value="${esc(p.id)}">${esc(`${p.number} · ${p.data} · ${fmt(p.total)} Kz${p.fornecedor ? ` · ${p.fornecedor}` : ""}`)}</option>`).join("")))
+          .catch(() => {});
+      panel.querySelector("[data-cpmapa]")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          await apiRequest(`/fleet/workshop/${x.id}/compra`, { method: "POST", body: { acao: "cot", ...dadosCompra(panel, "cot") } });
+          await apiUpload(`/fleet/workshop/${x.id}/compra/mapa`, { file: f, fieldName: "file" });
+          reabrir("Mapa comparativo anexado.");
+        } catch (er) {
+          toast(er.message || "Não foi possível anexar.", { type: "error" });
+        }
+      });
+      const MSG = { diag: "Diagnóstico guardado.", envDiag: "Diagnóstico enviado à frota.", reabrir: "Diagnóstico reaberto.", pedeCot: "Cotação pedida às compras.", cot: "Cotação guardada.", envCot: "Preços enviados à frota.", devCot: "Cotação devolvida às compras.", valFr: "Validado. Falta a oficina.", valOf: "Validado pela oficina.", ligar: "Pedido ligado.", desligar: "Pedido desligado.", conc: "Conciliado.", desconc: "Conciliação desfeita." };
       panel.addEventListener("click", async (e) => {
+        const cpa = e.target.closest("[data-cpa]");
+        if (cpa) {
+          const acao = cpa.dataset.cpa;
+          const body = { acao, ...dadosCompra(panel, acao) };
+          if (acao === "devCot") {
+            const m = prompt("O que as compras devem rever?", "");
+            if (m === null) return;
+            body.motivo = m;
+          }
+          if (acao === "ligar" && !body.purchaseOrderId) return toast("Escolha o pedido de pagamento.", { type: "error" });
+          if (acao === "desconc" && !confirm("Desfazer a conciliação desta ordem?")) return;
+          cpa.disabled = true;
+          try {
+            const r = await apiRequest(`/fleet/workshop/${x.id}/compra`, { method: "POST", body });
+            reabrir(acao === "conc" ? `Conciliado — valor final das peças ${fmt(r.workOrder?.conc?.valor)}.` : MSG[acao]);
+          } catch (er) {
+            cpa.disabled = false;
+            toast(er.message || "Não foi possível gravar.", { type: "error" });
+          }
+          return;
+        }
         const st = e.target.closest("[data-ofst]");
         if (st && ed) {
           const novo = st.dataset.ofst;
