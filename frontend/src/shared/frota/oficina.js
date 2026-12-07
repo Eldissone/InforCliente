@@ -391,7 +391,7 @@ function secaoCompra(x) {
         ${campo("cpCausa", "Causa provável", g.causa)}</div>
       <div class="fx2-mut" style="margin:.4rem 0 .2rem">Peças e material necessários</div>${linhasHtml("pec", g.pec?.length ? g.pec : [{}], COLS().pec)}
       <div class="cp-g4" style="margin-top:.4rem">${campo("cpTec", "N.º de técnicos *", g.tec, "number")}${campo("cpHt", "Horas por técnico *", g.hT, "number")}${campo("cpDias", "Dias para resolver", g.dias, "number")}${campo("cpCh", "Custo por hora (Kz)", g.ch, "number")}</div>
-      <div class="cp-acts">${btn("diag", "Guardar Diagnóstico")}${btn("envDiag", "📤 Enviar Diagnóstico à Frota", true)}</div>`;
+      <div class="cp-acts">${btn("diag", "Guardar Diagnóstico")}${btn("envDiag", "<span class='material-symbols-outlined fx-ic' aria-hidden='true'>send</span>Enviar Diagnóstico à Frota", true)}</div>`;
   } else {
     h += `<p style="margin:.2rem 0"><b>Avaria:</b> ${esc(g.av || "—")}${g.causa ? `<br><b>Causa:</b> ${esc(g.causa)}` : ""}</p>
       ${tabelaLinhas(g.pec || [], [["desc", "Peça / material"], ["ref", "Referência"], ["q", "Qtd.", 1], ["un", "Un."]])}
@@ -411,7 +411,7 @@ function secaoCompra(x) {
         : tabelaLinhas(t.cot.lin || [], [["desc", "Peça / material"], ["q", "Qtd.", 1], ["forn", "Fornecedor"], ["pu", "Preço unit. (c/ IVA)", 1, (r) => fmt(r.pu)], ["_t", "Total", 1, (r) => fmt(Nn(r.q) * Nn(r.pu))]]);
       h += `<div class="cp-acts">${t.cot.mapa?.url ? `<a class="finance-btn" href="${esc(t.cot.mapa.url)}" target="_blank" rel="noopener">📄 Mapa comparativo</a>` : ""}${
         edC
-          ? `<label class="finance-btn">⤒ Anexar Mapa Comparativo<input type="file" data-cpmapa hidden accept="application/pdf,image/*,.xlsx,.xls"></label>${btn("cot", "Guardar")}${btn("envCot", "📤 Enviar Preços à Frota", true)}`
+          ? `<label class="finance-btn">⤒ Anexar Mapa Comparativo<input type="file" data-cpmapa hidden accept="application/pdf,image/*,.xlsx,.xls"></label>${btn("cot", "Guardar")}${btn("envCot", "<span class='material-symbols-outlined fx-ic' aria-hidden='true'>send</span>Enviar Preços à Frota", true)}`
           : t.cot.resp
             ? `<span class="fx2-mut">Preços enviados por ${esc(t.cot.resp.por)} em ${fmtData(t.cot.resp.d)} · total ${fmt(pc)}</span>`
             : `<span class="fx2-mut">À espera dos preços das compras.</span>`
@@ -488,7 +488,7 @@ function secaoRececao(x) {
       <div class="finance-field"><label class="finance-label">O que se encontrou (estado geral, objetos, danos novos…)</label><textarea id="rcEnc" class="finance-input" rows="2">${esc(r.enc || "")}</textarea></div>
       <div class="finance-field"><label class="finance-label">O que não se encontrou / faltava</label><textarea id="rcFalta" class="finance-input" rows="2">${esc(r.falta || "")}</textarea></div>
     </div>
-    <div class="cp-acts">${(r.fotos || []).map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="rc-foto"><img src="${esc(f.url)}" alt=""></a>`).join("")}${podeEditar() ? `<label class="finance-btn">📷 Fotografias da chegada<input type="file" accept="image/*" hidden data-rcfoto></label>` : ""}</div>`;
+    <div class="cp-acts">${(r.fotos || []).map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="rc-foto"><img src="${esc(f.url)}" alt=""></a>`).join("")}${podeEditar() ? `<label class="finance-btn"><span class="material-symbols-outlined fx-ic" aria-hidden="true">photo_camera</span>Fotografias da chegada<input type="file" accept="image/*" hidden data-rcfoto></label>` : ""}</div>`;
 }
 
 function dadosRececao(panel) {

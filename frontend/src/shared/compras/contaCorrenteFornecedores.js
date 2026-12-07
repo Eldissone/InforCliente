@@ -404,7 +404,7 @@ function extrato() {
           <td><span class="fcal-pill fcal-pill--${tc}">${esc(tl)}</span></td>
           <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.doc || "")}">${
             l.comp?.url
-              ? `<a href="${esc(getAssetUrl(l.comp.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(l.comp.nome || "Comprovativo")}" title="Abrir o comprovativo deste pagamento">📎 <b>${esc(l.doc || "Comprovativo")}</b></a>`
+              ? `<a href="${esc(getAssetUrl(l.comp.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(l.comp.nome || "Comprovativo")}" title="Abrir o comprovativo deste pagamento"><span class="material-symbols-outlined fx-ic" aria-hidden="true">attach_file</span><b>${esc(l.doc || "Comprovativo")}</b></a>`
               : `<b>${esc(l.doc || "—")}</b>`
           }</td>
           <td class="fx2-mut">${esc(l.pedido || "")}</td>

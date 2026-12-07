@@ -687,7 +687,7 @@ function renderTable() {
                 </button>
                 ${
                   showBankIcon
-                    ? `<button type="button" class="fcp-bk${hasBank ? " ok" : " miss"}" data-cpbank="${esc(r.rowId)}" title="${hasBank ? "Conciliado com o extrato bancário — clique para ver" : "Pago, ainda sem movimento bancário conciliado — clique para ver"}">🏦</button>`
+                    ? `<button type="button" class="fcp-bk${hasBank ? " ok" : " miss"}" data-cpbank="${esc(r.rowId)}" title="${hasBank ? "Conciliado com o extrato bancário — clique para ver" : "Pago, ainda sem movimento bancário conciliado — clique para ver"}"><span class="material-symbols-outlined fx-ic" aria-hidden="true">account_balance</span></button>`
                     : ""
                 }
               </td>

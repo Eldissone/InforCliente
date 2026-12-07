@@ -32,7 +32,7 @@ function celComprovativo(p) {
     return `<span class="fx2-mut" title="${esc(t)}">—</span>`;
   }
   const a = L[0];
-  return `<a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "Comprovativo")}" data-file-category="Comprovativo de pagamento">📎 Comprovativo</a>${
+  return `<a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "Comprovativo")}" data-file-category="Comprovativo de pagamento"><span class="material-symbols-outlined fx-ic" aria-hidden="true">attach_file</span>Comprovativo</a>${
     L.length > 1 ? ` <span class="fx2-mut" title="${L.length} comprovativos — abra o pedido para ver todos">+${L.length - 1}</span>` : ""
   }`;
 }
