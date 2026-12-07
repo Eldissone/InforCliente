@@ -47,7 +47,7 @@ function desenhar() {
         nota: T.negativo ? `fica negativo: ${esc(T.negativo)}` : "sem saldo negativo previsto",
       },
     ])}
-    <section class="fx2-blk"><div class="fx2-tw"><table class="fx2-t t4-t">
+    <section class="fx2-blk"><div class="fx2-tw"><table class="fx2-t t4-t t746">
       <thead><tr><th>Período</th><th class="r">Entradas Previstas</th><th class="r">Saídas Comprometidas</th><th class="r">Saídas Previstas</th>
         <th class="r">Saldo só c/ Comprometido</th><th class="r">Saldo Previsto</th></tr></thead>
       <tbody>
@@ -67,7 +67,7 @@ function desenhar() {
       sel
         ? `<section class="fx2-blk"><h3>${esc(sel.l)} · ${sel.L.length} documento(s)</h3>${
             sel.L.length
-              ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Data</th><th>Tipo</th><th>Entidade</th><th>Documento</th><th class="r">Entrada</th><th class="r">Saída</th></tr></thead><tbody>${sel.L.slice()
+              ? `<div class="fx2-tw"><table class="fx2-t t746"><thead><tr><th>Data</th><th>Tipo</th><th>Entidade</th><th>Documento</th><th class="r">Entrada</th><th class="r">Saída</th></tr></thead><tbody>${sel.L.slice()
                   .sort((a, b) => (a.data || "9").localeCompare(b.data || "9"))
                   .map(
                     (x) => `<tr><td>${x.data ? fmtData(x.data) : "—"}</td><td>${x.lado === "R" ? "A receber" : x.tipo === "comp" ? "Comprometido" : "Previsto"}</td>

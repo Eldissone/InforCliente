@@ -106,7 +106,7 @@ function caixaImportar() {
       <div class="t3-grid">${CAMPOS.map(([k, l]) => `<label class="t3-f"><span>${esc(l)}</span>${opt(k)}</label>`).join("")}
         <label class="t3-f"><span>Linha de cabeçalho</span><input class="finance-input" type="number" min="0" data-impmap="hi" value="${I.hi + 1}"></label></div>
     </details>
-    <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Data</th><th>Data efetiva</th><th>Descrição</th><th class="r">Valor</th><th>Tipo</th><th>Doc.</th></tr></thead><tbody>
+    <div class="fx2-tw"><table class="fx2-t t746"><thead><tr><th>Data</th><th>Data efetiva</th><th>Descrição</th><th class="r">Valor</th><th>Tipo</th><th>Doc.</th></tr></thead><tbody>
       ${rows
         .slice(0, 8)
         .map((m) => `<tr><td>${fmtD(m.data)}</td><td class="fx2-mut">${fmtD(m.dataEf || m.data)}</td><td>${esc(m.desc)}</td><td class="r${m.valor < 0 ? " fcal-out" : ""}">${fmt(m.valor)}</td><td>${esc(MOVEMENT_TYPE[tipoDe(m)]?.label || "")}</td><td>${esc(m.docn || m.ref || "")}</td></tr>`)
@@ -125,7 +125,7 @@ function caixaImportar() {
 function resumo() {
   const C = S.cards.filter((c) => c.active !== false).sort((a, b) => contaCod(a).localeCompare(contaCod(b), "pt", { numeric: true }));
   if (!C.length) return "";
-  return `<section class="t3-sec t3-flush"><div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Conta / Cartão</th><th>Banco</th><th>Tipo</th><th class="r">Movimentos</th><th>Último movimento importado</th><th class="r">Por conciliar</th></tr></thead><tbody>
+  return `<section class="t3-sec t3-flush"><div class="fx2-tw"><table class="fx2-t t746"><thead><tr><th>Conta / Cartão</th><th>Banco</th><th>Tipo</th><th class="r">Movimentos</th><th>Último movimento importado</th><th class="r">Por conciliar</th></tr></thead><tbody>
     ${C.map((c) => {
       const M = S.movs.filter((m) => (m.card?.id || m.cardId) === c.id);
       const u = M.reduce((a, m) => (String(m.movementDate).slice(0, 10) > a ? String(m.movementDate).slice(0, 10) : a), "");
@@ -142,7 +142,7 @@ function importacoes() {
   if (!L.length) return "";
   const ed = edita();
   return `<details class="t3-sec t3-lotes" open><summary><b>Importações de extrato</b> (${L.length}) — mover para outra conta ou apagar uma importação feita por engano</summary>
-    <div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Ficheiro</th><th>Importado em</th><th>Período</th><th class="r">Movimentos</th><th class="r">Conciliados</th><th>Mover para</th><th></th></tr></thead><tbody>
+    <div class="fx2-tw"><table class="fx2-t t746"><thead><tr><th>Ficheiro</th><th>Importado em</th><th>Período</th><th class="r">Movimentos</th><th class="r">Conciliados</th><th>Mover para</th><th></th></tr></thead><tbody>
     ${L.map((st) => {
       const M = S.movs.filter((m) => m.statement?.id === st.id);
       const ds = M.map((m) => String(m.movementDate).slice(0, 10)).sort();

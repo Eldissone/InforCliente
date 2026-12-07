@@ -142,7 +142,7 @@ function desenhar() {
     <section class="fx2-blk t6-blk">
       ${
         linhas.length
-          ? `<div class="fx2-tw"><table class="fx2-t t6-t">
+          ? `<div class="fx2-tw"><table class="fx2-t t6-t t746">
         <colgroup><col style="width:14%"><col style="width:9%"><col style="width:22%"><col><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup>
         <thead><tr><th>Cartão</th><th>Validade</th><th>Responsável</th><th>Obra / Localização</th><th>Desde</th><th>Estado</th><th></th></tr></thead>
         <tbody>${linhas
@@ -187,7 +187,7 @@ function desenhar() {
       </div>
       ${
         H.length
-          ? `<div class="fx2-tw"><table class="fx2-t t6-t">
+          ? `<div class="fx2-tw"><table class="fx2-t t6-t t746">
         <colgroup><col style="width:12%"><col style="width:18%"><col><col style="width:9%"><col style="width:11%"><col style="width:6%"><col style="width:12%"><col style="width:12%"></colgroup>
         <thead><tr><th>Cartão</th><th>Responsável</th><th>Obra / Localização</th><th class="c">Entrega</th><th class="c">Devolução</th><th class="r">Dias</th><th class="r">Carregado</th><th class="r">Gasto</th></tr></thead>
         <tbody>${H.map((a) => {

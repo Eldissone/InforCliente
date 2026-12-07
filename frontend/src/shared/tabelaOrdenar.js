@@ -112,3 +112,10 @@ new MutationObserver((muts) => {
   pendente = true;
   setTimeout(repor, 0);
 }).observe(document.documentElement, { childList: true, subtree: true });
+
+// Tabelas compactas (t746): uma célula cortada com «…» mostra o texto todo ao passar o rato.
+document.addEventListener("mouseover", (e) => {
+  const td = e.target.closest?.("table.t746 td");
+  if (!td || td.hasAttribute("title") || td.scrollWidth <= td.clientWidth) return;
+  td.title = limpar(td.textContent);
+});
