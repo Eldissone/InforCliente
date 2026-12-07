@@ -17,6 +17,7 @@ const { asyncHandler } = require("../utils/http");
 const { authRequired, requirePermission, requireAnyPermission } = require("../middlewares/auth");
 const F = require("../services/fleet/fleetCore");
 const W = require("../services/fleet/workshopCore");
+const KM = require("../services/fleet/kpiMotorista");
 const PN = require("../services/fleet/pneusFrota");
 const PF = require("../services/fleet/pecasFrota");
 const OPS = require("../services/stock/operacoes");
@@ -400,6 +401,8 @@ fleetRoutes.get(
     const C = F.calcularAbastecimentos(dados.abastecimentos, dados.viaturas);
     dados.abastecimentos = dados.abastecimentos.map((a) => ({ ...a, _calc: C.get(a.id) || null }));
     dados.intervencoes = dados.intervencoes.map((i) => ({ ...i, _total: F.totalIntervencao(i) }));
+    // Plano v746 Frota fase 2: KPI de Conservação e histórico de cada motorista
+    dados.motoristas = dados.motoristas.map((m) => ({ ...m, _kpi: KM.kpi(m.id, dados, C), _hist: KM.historico(m.id, dados) }));
     res.json({ hoje, listas: F.LISTAS, obras, ...dados });
   })
 );
@@ -476,7 +479,7 @@ fleetRoutes.get(
     const hoje = hojeIso();
     const [ots, viaturas, fornecedores, pedidos, papel] = await Promise.all([
       ordensDeTrabalho(),
-      prisma.fleetVehicle.findMany({ select: { id: true, code: true, plate: true, brand: true, model: true, kind: true, status: true, active: true, odometer: true, unit: true }, orderBy: { plate: "asc" } }),
+      prisma.fleetVehicle.findMany({ select: { id: true, code: true, plate: true, brand: true, model: true, kind: true, status: true, active: true, odometer: true, unit: true, driverId: true }, orderBy: { plate: "asc" } }),
       prisma.supplier.findMany({ where: { active: true }, select: { id: true, name: true, category: true }, orderBy: { name: "asc" } }),
       pedidosFrota(),
       papelOficina(req),
@@ -496,7 +499,8 @@ fleetRoutes.get(
     }));
     res.json({
       hoje,
-      listas: { estados: W.ESTADOS, tiposServico: W.TIPOS_SERVICO, prioridades: W.PRIORIDADES, estadosTrabalho: W.ESTADOS_TRABALHO, estadosMaterial: W.ESTADOS_MATERIAL, oficinaPropria: W.OFICINA_PROPRIA },
+      listas: { estados: W.ESTADOS, tiposServico: W.TIPOS_SERVICO, prioridades: W.PRIORIDADES, estadosTrabalho: W.ESTADOS_TRABALHO, estadosMaterial: W.ESTADOS_MATERIAL, oficinaPropria: W.OFICINA_PROPRIA, rececao: { checklist: KM.CHECKLIST, estados: KM.ESTADOS_CHK, notas: KM.NOTAS, combustivel: KM.COMBUSTIVEL } },
+      motoristas: await prisma.fleetDriver.findMany({ select: { id: true, name: true, status: true }, orderBy: { name: "asc" } }),
       ots: lista,
       papel,
       viaturas: plano(viaturas),
@@ -594,6 +598,7 @@ fleetRoutes.patch(
     if ("trab" in b) wo.trab = limparLinhas(b.trab, ["desc", "est", "nota"]).filter((t) => t.desc);
     if ("mat" in b) wo.mat = limparLinhas(b.mat, ["desc", "q", "un", "est", "qR", "qA"]).filter((m) => m.desc).map((m) => ({ ...m, est: W.ESTADOS_MATERIAL.includes(m.est) ? m.est : "Por entregar" }));
     if ("horas" in b) wo.horas = limparLinhas(b.horas, ["tec", "d", "ini", "fim"]).filter((h) => h.tec || h.ini || h.fim);
+    if ("rec" in b) wo.rec = KM.limparRececao(b.rec, wo.rec || {});
     const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v) || 0);
     const data = { workOrder: wo, technician: wo.tec || null };
     if ("laborCost" in b) data.laborCost = num(b.laborCost);
@@ -1171,6 +1176,25 @@ fleetRoutes.delete(
     if (atual.photos && typeof atual.photos === "object") data.photos = Object.fromEntries(Object.entries(atual.photos).filter(([, u]) => u !== url));
     if (atual.photo === url) data.photo = null;
     const row = await prisma[cfg.model].update({ where: { id: atual.id }, data });
+    res.json(plano(row));
+  })
+);
+
+/** Oficina › receção da viatura: fotografias da chegada. */
+fleetRoutes.post(
+  "/workshop/:id/rec/foto",
+  editarOficina,
+  enviar.single("file"),
+  asyncHandler(async (req, res) => {
+    const x = await otOu404(req.params.id);
+    if (!req.file) throw erro(400, "Escolha a fotografia.");
+    if (!/^image\//i.test(req.file.mimetype || "")) throw erro(400, "Só imagens.");
+    const ext = (path.extname(req.file.originalname || "").toLowerCase() || ".jpg").replace(/[^.a-z0-9]/g, "");
+    const url = await uploadToSupabase(`frota/workshop/${x.id}/rececao-${Date.now()}${ext}`, req.file.buffer, req.file.mimetype);
+    const wo = W.blocoOT(x.workOrder);
+    const rec = wo.rec || KM.limparRececao({});
+    rec.fotos = [...(rec.fotos || []), { url, nome: String(req.file.originalname || "foto").slice(0, 160), d: new Date().toISOString(), por: nomeDe(req) }];
+    const row = await prisma.fleetIntervention.update({ where: { id: x.id }, data: { workOrder: { ...wo, rec } } });
     res.json(plano(row));
   })
 );

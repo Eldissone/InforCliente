@@ -442,13 +442,30 @@ function formViatura(o = { tipologia: "VIATURA", unit: "KM", ownership: "PROPRIA
 
 // ─── Motorista (ENT.fmot + v664 fotografia) ───────────────────────────────────
 
+/** O KPI de Conservação do motorista (protótipo v656). */
+function kpiPill(k) {
+  if (!k || !k.cls) return `<span class="fx2-mut">sem dados</span>`;
+  return `<span title="${esc(`Higiene ${k.hi ?? "—"} / ${k.he ?? "—"} · acidentes ${k.ac} · multas ${k.mu} · uso indevido/danos ${k.uso} · consumo fora do normal ${k.ca} · faltas na receção ${k.fal}`)}">${pill(`${k.sc} · ${k.cls}`, k.tom)}</span>`;
+}
+
 function formMotorista(o = { status: "Ativo", licenseCategory: "B" }) {
+  // Plano v746 Frota fase 2 (protótipo v656): Histórico e KPI do Motorista
   const hist = () => {
     if (!o.id) return "";
-    const A = S.d.abastecimentos.filter((x) => x.driverId === o.id);
-    const O = S.d.ocorrencias.filter((x) => x.driverId === o.id);
+    const k = o._kpi || {};
     const V = S.d.viaturas.filter((v) => v.driverId === o.id).map((v) => v.plate);
-    return `<section class="fx2-blk fr-sec"><h3>Historial</h3><p style="margin:0">${A.length} abastecimento(s) · ${fmt0(A.reduce((s, a) => s + Number(a.liters || 0), 0))} L · ${O.length} ocorrência(s)${O.length ? `: ${O.slice(0, 6).map((x) => esc(`${x.type} ${fmtData(x.date)}`)).join(", ")}` : ""}${V.length ? ` · motorista habitual de ${esc(V.join(", "))}` : ""}</p></section>`;
+    const nt = (v) => (v ? v.toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—");
+    const H = o._hist || [];
+    return `<section class="fx2-blk fr-sec"><h3>Histórico e KPI do Motorista</h3>
+      <p style="margin:0 0 .5rem">${kpiPill(k)} <span class="fx2-mut">· ${k.nI || 0} receção(ões) na oficina · higiene interior ${nt(k.hi)}/5 · exterior ${nt(k.he)}/5 · ${k.ac || 0} acidente(s) · ${k.mu || 0} multa(s) · ${k.uso || 0} uso indevido / danos · ${k.ca || 0} consumo(s) fora do normal · ${k.fal || 0} falta(s) na receção${V.length ? ` · motorista habitual de ${esc(V.join(", "))}` : ""}</span></p>
+      ${
+        H.length
+          ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Data</th><th>Viatura</th><th>Registo</th><th>Detalhe</th></tr></thead><tbody>${H.map(
+              (h) => `<tr><td>${fmtData(h.d)}</td><td>${esc(vMat(h.vehicleId) || "")}</td><td>${h.abre?.[0] === "ot" ? `<a href="/frota/ordens?ot=${esc(h.abre[1])}">${esc(h.tipo)}</a>` : esc(h.tipo)}</td><td class="fx2-mut">${esc(h.det)}</td></tr>`
+            ).join("")}</tbody></table></div>`
+          : `<p class="fx2-mut">Sem registos.</p>`
+      }
+      <p class="fcal-nota">O KPI parte de 100: a higiene média nas receções da oficina soma ou tira; tiram-se 15 por acidente, 10 por multa, 8 por uso indevido ou danos, 5 por consumo fora do normal e 2 por cada falta ou dano encontrado na receção.</p></section>`;
   };
   formRegisto({
     col: "drivers",
@@ -1036,7 +1053,7 @@ function vistaMotoristas() {
     ])}
     <div class="fcal-filtros">${pesquisa(S, "nome, carta, telefone…")}${select("e", S.e, lista(["Ativo", "Inativo"]), "Todos")}</div>
     ${tabela(
-      ["", "Nome", "Código", "Carta", "Categoria", "Validade", "Telefone", "Viatura Atribuída", "Estado", ""],
+      ["", "Nome", "Código", "Carta", "Categoria", "Validade", "Telefone", "Viatura Atribuída", "Estado", "KPI de Conservação", ["Higiene Int. / Ext.", "r"], ["Ocorr. / Multas", "r"], ""],
       Lx.map((m) =>
         linha("frm", m.id, [
           `<td style="width:46px">${avM(m, 36)}</td>`,
@@ -1048,6 +1065,9 @@ function vistaMotoristas() {
           `<td class="fx2-mut">${esc(m.phone || "")}</td>`,
           `<td class="fx2-mut">${esc(viatDe(m.id) || "—")}</td>`,
           `<td>${pill(m.status, m.status === "Ativo" ? "good" : "slate")}</td>`,
+          `<td>${kpiPill(m._kpi)}</td>`,
+          `<td class="r">${m._kpi?.hi ? m._kpi.hi.toLocaleString("pt-PT") : "—"} / ${m._kpi?.he ? m._kpi.he.toLocaleString("pt-PT") : "—"}</td>`,
+          `<td class="r">${(m._kpi?.ac || 0) + (m._kpi?.uso || 0)} / ${m._kpi?.mu || 0}</td>`,
           `<td>${pode("edit") ? `<label class="finance-btn fr-foto-btn" data-frm-stop title="Carregar ou trocar a fotografia"><span class="material-symbols-outlined">photo_camera</span> ${m.photo ? "Trocar" : "Fotografia"}<input type="file" accept="image/*" hidden data-frmfoto="${esc(m.id)}"></label>` : ""}</td>`,
         ])
       ),

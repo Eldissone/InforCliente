@@ -463,6 +463,49 @@ function dadosCompra(panel, acao) {
   return {};
 }
 
+// ─── Receção da viatura na oficina (protótipo v656) ───────────────────────────
+
+function secaoRececao(x) {
+  const wo = x.workOrder;
+  const L = S.d.listas.rececao;
+  const r = wo.rec || { motId: vDe(x)?.driverId || "", chk: {} };
+  const sel = (id, opts, v) => `<select id="${id}" class="finance-input">${opts.map(([val, l]) => `<option value="${esc(val)}"${String(val) === String(v ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const campo = (l, html) => `<div class="finance-field"><label class="finance-label">${esc(l)}</label>${html}</div>`;
+  const mot = (S.d.motoristas || []).filter((m) => m.status !== "Inativo" || m.id === r.motId);
+  return `<h4 class="of-h">Receção da Viatura na Oficina <span class="fx2-mut">— estado à chegada; conta para o KPI do motorista</span></h4>
+    <div class="cp-g4">
+      ${campo("Data / hora de entrada", `<input id="rcD" type="datetime-local" class="finance-input" value="${esc(r.d || "")}">`)}
+      ${campo("Km / horas à chegada", `<input id="rcKm" type="number" min="0" class="finance-input" value="${esc(r.km ?? "")}">`)}
+      ${campo("Combustível no depósito", sel("rcComb", [["", ""], ...L.combustivel.map((c) => [c, c])], r.comb))}
+      ${campo("Motorista que entregou", sel("rcMot", [["", ""], ...mot.map((m) => [m.id, m.name])], r.motId))}
+      ${campo("Higienização — interior", sel("rcHi", [["", ""], ...L.notas], r.hInt))}
+      ${campo("Higienização — exterior", sel("rcHe", [["", ""], ...L.notas], r.hExt))}
+    </div>
+    <div class="rc-chk">${L.checklist
+      .map(([k, l]) => `<label><span>${esc(l)}</span><select class="finance-input" data-rcchk="${k}">${L.estados.map((e) => `<option${(r.chk?.[k] || "") === e ? " selected" : ""}>${esc(e)}</option>`).join("")}</select></label>`)
+      .join("")}</div>
+    <div class="finance-form-grid finance-form-grid--2" style="margin-top:.5rem">
+      <div class="finance-field"><label class="finance-label">O que se encontrou (estado geral, objetos, danos novos…)</label><textarea id="rcEnc" class="finance-input" rows="2">${esc(r.enc || "")}</textarea></div>
+      <div class="finance-field"><label class="finance-label">O que não se encontrou / faltava</label><textarea id="rcFalta" class="finance-input" rows="2">${esc(r.falta || "")}</textarea></div>
+    </div>
+    <div class="cp-acts">${(r.fotos || []).map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="rc-foto"><img src="${esc(f.url)}" alt=""></a>`).join("")}${podeEditar() ? `<label class="finance-btn">📷 Fotografias da chegada<input type="file" accept="image/*" hidden data-rcfoto></label>` : ""}</div>`;
+}
+
+function dadosRececao(panel) {
+  const v = (id) => panel.querySelector(id)?.value.trim() ?? "";
+  return {
+    d: v("#rcD"),
+    km: v("#rcKm"),
+    comb: v("#rcComb"),
+    motId: v("#rcMot"),
+    hInt: v("#rcHi"),
+    hExt: v("#rcHe"),
+    chk: Object.fromEntries([...panel.querySelectorAll("[data-rcchk]")].map((el) => [el.dataset.rcchk, el.value]).filter(([, e]) => e)),
+    enc: v("#rcEnc"),
+    falta: v("#rcFalta"),
+  };
+}
+
 function fichaOT(x) {
   const wo = x.workOrder;
   const ed = podeEditar();
@@ -487,6 +530,7 @@ function fichaOT(x) {
         <div class="finance-field"><label class="finance-label">${v ? `Km / horas (${v.unit === "HORAS" ? "h" : "km"})` : "Km / horas"}</label><input id="otKm" type="number" min="0" class="finance-input" value="${esc(x.odometer ?? "")}"></div>
         <div class="finance-field"><label class="finance-label">Prioridade</label><select id="otPr" class="finance-input">${S.d.listas.prioridades.map((p) => `<option${p === wo.prio ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
       </div>
+      ${x.vehicleId ? secaoRececao(x) : ""}
       <h4 class="of-h">Trabalhos Pedidos</h4>${linhasHtml("trabE", wo.trab, COLS().trabE)}
       <h4 class="of-h">Material Entregue pela Empresa <span class="fx2-mut">— a oficina confirma o que recebeu e o que aplicou</span></h4>${linhasHtml("matE", wo.mat, COLS().matE)}
       <h4 class="of-h">Horas de Trabalho <span class="fx2-mut">— total ${x._horas.toLocaleString("pt-PT", { maximumFractionDigits: 2 })} h</span></h4>${linhasHtml("horas", wo.horas, COLS().horas)}
@@ -515,6 +559,18 @@ function fichaOT(x) {
         apiRequest(`/fleet/workshop/${x.id}/pedidos`)
           .then((r) => sel.insertAdjacentHTML("beforeend", (r.items || []).map((p) => `<option value="${esc(p.id)}">${esc(`${p.number} · ${p.data} · ${fmt(p.total)} Kz${p.fornecedor ? ` · ${p.fornecedor}` : ""}`)}</option>`).join("")))
           .catch(() => {});
+      panel.querySelector("[data-rcfoto]")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          // grava primeiro o que está escrito na receção, para não se perder
+          await apiRequest(`/fleet/workshop/${x.id}`, { method: "PATCH", body: { rec: dadosRececao(panel) } });
+          await apiUpload(`/fleet/workshop/${x.id}/rec/foto`, { file: f, fieldName: "file" });
+          reabrir("Fotografia da chegada anexada.");
+        } catch (er) {
+          toast(er.message || "Não foi possível anexar.", { type: "error" });
+        }
+      });
       panel.querySelector("[data-cpmapa]")?.addEventListener("change", async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -595,6 +651,7 @@ function fichaOT(x) {
         laborCost: $("#otMo"),
         partsCost: $("#otPc"),
         otherCost: $("#otOu"),
+        ...(x.vehicleId ? { rec: dadosRececao(panel) } : {}),
       };
       try {
         await apiRequest(`/fleet/workshop/${x.id}`, { method: "PATCH", body });
