@@ -189,13 +189,10 @@ function updateTabUI() {
   document.getElementById(`tab-${state.activeTab}`)?.classList.remove("hidden");
 
   document.querySelectorAll("[data-tab-trigger]").forEach(btn => {
-    if (btn.getAttribute("data-tab-trigger") === state.activeTab) {
-      btn.classList.add("border-slate-900", "text-slate-900");
-      btn.classList.remove("border-transparent", "text-slate-400");
-    } else {
-      btn.classList.remove("border-slate-900", "text-slate-900");
-      btn.classList.add("border-transparent", "text-slate-400");
-    }
+    btn.classList.toggle(
+      "is-active",
+      btn.getAttribute("data-tab-trigger") === state.activeTab
+    );
   });
 
   const btnUpload = document.getElementById("btnUploadFile");
@@ -297,11 +294,96 @@ async function updateMetrics(data) {
   const paymentLine = document.getElementById("paymentProgressLine");
   if (paymentLine) paymentLine.style.width = `${paymentPct}%`;
 
+  renderExecutiveHero(currentProject, data);
+
   // Director Info (if on "Resumo da obra" tab or just update anyway)
   renderDirectorInfo(currentProject);
 
   // Safety & Staff Analytics
   renderSafetyAnalytics(data);
+}
+
+function formatExecutiveDate(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("pt-PT", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** Preenche o destaque (hero) do Resumo Executivo: identidade, prazos e avanço. */
+function renderExecutiveHero(project, data) {
+  const progressRaw = project
+    ? Number(project.progress || 0)
+    : Number(data?.overallProgress || 0);
+  const progress = Math.max(0, Math.min(100, Math.round(progressRaw)));
+
+  const ring = document.getElementById("heroProgressRing");
+  if (ring) ring.style.setProperty("--p", String(progress));
+
+  const ringValue = document.getElementById("heroProgressValue");
+  if (ringValue) ringValue.textContent = `${progress}%`;
+
+  const note = document.getElementById("heroProgressNote");
+  if (note) {
+    note.textContent = project
+      ? "Avanço físico registado na obra"
+      : "Média do avanço físico de todas as obras";
+  }
+
+  const locationEl = document.getElementById("heroLocation");
+  if (locationEl) {
+    const parts = [project?.location, project?.region].filter(Boolean);
+    locationEl.textContent = parts.length ? parts.join(" · ") : "Localização por definir";
+  }
+
+  const referenceEl = document.getElementById("heroReference");
+  if (referenceEl) referenceEl.textContent = project?.referencia || "Sem referência";
+
+  const contractorEl = document.getElementById("heroContractor");
+  if (contractorEl) contractorEl.textContent = project?.empreiteiro || "Empreiteiro por definir";
+
+  const startEl = document.getElementById("heroStartDate");
+  if (startEl) startEl.textContent = formatExecutiveDate(project?.startDate);
+
+  const dueEl = document.getElementById("heroDueDate");
+  if (dueEl) dueEl.textContent = formatExecutiveDate(project?.dueDate);
+
+  const due = project?.dueDate ? new Date(project.dueDate) : null;
+  const hasDue = due && !Number.isNaN(due.getTime());
+  const isDone = progress >= 100;
+  const daysLeft = hasDue
+    ? Math.ceil((due.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    : null;
+  const isLate = !isDone && daysLeft !== null && daysLeft < 0;
+
+  const statusEl = document.getElementById("heroStatus");
+  if (statusEl) {
+    const tone = isDone ? "done" : isLate ? "late" : "progress";
+    const label = isDone ? "Concluída" : isLate ? "Prazo excedido" : "Em execução";
+    statusEl.className = `cd-status cd-status--${tone}`;
+    statusEl.innerHTML = `<span class="cd-status__dot" aria-hidden="true"></span>${label}`;
+  }
+
+  const deadlineEl = document.getElementById("heroDeadline");
+  if (deadlineEl) {
+    let text = "Sem prazo definido";
+    let tone = "";
+    if (isDone) {
+      text = "Obra concluída";
+      tone = "is-done";
+    } else if (daysLeft !== null) {
+      if (daysLeft > 0) {
+        text = `Faltam ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`;
+      } else if (daysLeft === 0) {
+        text = "Termina hoje";
+      } else {
+        text = `Excedido há ${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? "dia" : "dias"}`;
+        tone = "is-late";
+      }
+    }
+    deadlineEl.textContent = text;
+    deadlineEl.className = `cd-hero__meta-value cd-hero__deadline ${tone}`.trim();
+  }
 }
 
 function renderDirectorInfo(project) {
@@ -909,6 +991,10 @@ async function loadProgressBreakdown(projectId) {
 
     if (state.progressTasks.length === 0) {
       tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem tarefas de Avanço Físico registadas</td></tr>`;
+      const summaryEmpty = document.getElementById("progressBreakdownSummaryTbody");
+      if (summaryEmpty) {
+        summaryEmpty.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="4">Sem tarefas de avanço físico registadas</td></tr>`;
+      }
       if (filterSelect) filterSelect.innerHTML = `<option value="all">Todos os Separadores</option>`;
       return;
     }
@@ -1119,17 +1205,17 @@ function renderProgressBreakdownRows() {
         const c = (groupCurrencies[g] || "Kz").replace('kz', 'Kz');
 
         summaryHtml += `
-      <tr class="hover:bg-slate-50 transition-colors">
-              <td class="px-6 py-4 font-bold text-slate-800 text-xs">${escapeHtml(g)}</td>
-              <td class="px-4 py-4 text-center text-[10px] font-bold text-slate-400">${tgv.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
-              <td class="px-4 py-4 text-center text-[10px] font-bold text-slate-400">${tge.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
-              <td class="px-4 py-4 text-right">
-                 <div class="flex items-center justify-end gap-3">
-                     <div class="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden hidden sm:block">
-                         <div class="h-full bg-blue-500" style="width: ${gPct}%"></div>
-                     </div>
-                     <span class="text-[10px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded-md font-bold">${gPct.toFixed(2)}%</span>
-                 </div>
+            <tr class="cd-row">
+              <td class="cd-row__name" data-label="Grupo">${escapeHtml(g)}</td>
+              <td class="cd-row__num" data-label="Previsto">${tgv.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
+              <td class="cd-row__num" data-label="Executado">${tge.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
+              <td class="cd-row__pct" data-label="Progresso">
+                <div class="cd-progress-group">
+                  <div class="cd-progress">
+                    <div class="cd-progress__bar" style="width: ${gPct}%"></div>
+                  </div>
+                  <span class="cd-pct">${gPct.toFixed(2)}%</span>
+                </div>
               </td>
             </tr>
       `;
@@ -1139,17 +1225,17 @@ function renderProgressBreakdownRows() {
       let summaryHtml = "";
       const gPct = Math.round(groupProgressMap[filterVal] || 0);
       summaryHtml += `
-      <tr class="hover:bg-slate-50 transition-colors">
-          <td class="px-6 py-4 font-bold text-slate-800 text-xs">${escapeHtml(filterVal)}</td>
-          <td class="px-4 py-4 text-right">
-             <div class="flex items-center justify-end gap-3">
-                 <div class="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden hidden sm:block">
-                     <div class="h-full bg-blue-500" style="width: ${gPct}%"></div>
-                 </div>
-                 <span class="text-[10px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded-md font-bold">${gPct}%</span>
-             </div>
-          </td>
-        </tr>
+          <tr class="cd-row">
+            <td class="cd-row__name" data-label="Grupo">${escapeHtml(filterVal)}</td>
+            <td class="cd-row__pct" data-label="Progresso">
+              <div class="cd-progress-group">
+                <div class="cd-progress">
+                  <div class="cd-progress__bar" style="width: ${gPct}%"></div>
+                </div>
+                <span class="cd-pct">${gPct}%</span>
+              </div>
+            </td>
+          </tr>
       `;
       summaryTbody.innerHTML = summaryHtml;
     }

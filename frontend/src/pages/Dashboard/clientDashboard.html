@@ -24,6 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 
     <link href="/assets/styles/pages/client-dashboard.css" rel="stylesheet" />
+    <link href="/assets/styles/pages/client-exec.css" rel="stylesheet" />
 </head>
 
   <body data-shell="figma" class="bg-surface antialiased text-slate-900 min-h-screen" data-app-sidebar="off">
@@ -32,231 +33,255 @@
 
     <main class="max-w-[1500px] mx-auto px-4 md:px-8 pt-24 pb-20">
         <!-- Header Section -->
-        <header class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-            <div>
-                <nav class="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+        <header class="cd-page-head">
+            <div class="cd-page-head__main">
+                <nav class="cd-breadcrumb" aria-label="Localização">
                     <span>Portal do Cliente</span>
-                    <span class="material-symbols-outlined text-xs">chevron_right</span>
-                    <span class="text-[#0d3fd1]">Dashboard</span>
+                    <span class="material-symbols-outlined">chevron_right</span>
+                    <span class="cd-breadcrumb__current">Resumo Executivo</span>
                 </nav>
-                <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Olá, <span id="userName"
-                        class="text-[#0d3fd1]">...</span></h1>
-                <p class="text-slate-500 font-medium max-w-2xl">Bem-vindo ao seu painel de controlo.</p>
+                <h1 class="cd-page-title">Olá, <span id="userName">...</span></h1>
+                <p class="cd-page-subtitle">
+                    Acompanhe a execução da obra, os pagamentos e a equipa num único painel.
+                </p>
+                <span id="clientNameHeader" class="cd-org"></span>
             </div>
 
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full md:w-auto shrink-0">
-                <div class="relative w-full sm:w-auto min-w-[260px] md:min-w-[320px]">
-                    <div class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none flex items-center">
-                        <span class="material-symbols-outlined text-lg text-slate-400">apartment</span>
-                    </div>
-                    <select id="projectFilter"
-                        aria-label="Selecionar Obra"
-                        class="w-full h-11 bg-white border border-slate-200 rounded-xl pl-10 pr-10 text-xs sm:text-sm font-bold text-slate-700 shadow-sm hover:border-slate-300 focus:ring-2 focus:ring-[#0d3fd1]/20 focus:border-[#0d3fd1] cursor-pointer appearance-none transition-all truncate">
-                    </select>
-                    <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xl">expand_more</span>
+            <div class="cd-picker">
+                <span class="cd-picker__icon material-symbols-outlined">apartment</span>
+                <div class="cd-picker__body">
+                    <label for="projectFilter" class="cd-picker__label">Obra em análise</label>
+                    <select id="projectFilter" class="cd-picker__select" aria-label="Selecionar Obra"></select>
                 </div>
+                <span class="cd-picker__chevron material-symbols-outlined">expand_more</span>
             </div>
         </header>
 
-        <!-- Tab Navigation -->
-        <div
-            class="flex flex-row flex-nowrap items-center gap-4 border-b border-slate-200 mb-8 overflow-x-auto no-scrollbar pb-4">
-            <button data-tab-trigger="dashboard" data-perm="portal:tab_executive_summary"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-slate-900 text-slate-900 whitespace-nowrap transition-all">Resumo
-                Executivo</button>
-            <button data-tab-trigger="arquivos" data-perm="portal:tab_portal_arquivos"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 whitespace-nowrap transition-all">Gestão
-                de Arquivos</button>
-
-            <button data-tab-trigger="obra" data-perm="portal:tab_portal_obra_info"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 whitespace-nowrap transition-all">Informação
-                da Obra</button>
-
-            <button data-tab-trigger="stock" data-perm="portal:tab_portal_armazem"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 whitespace-nowrap transition-all">Armazém
+        <!-- Navegação por secções -->
+        <nav class="cd-tabs" data-tab-group aria-label="Secções do portal do cliente">
+            <button type="button" class="cd-tab is-active" data-tab-trigger="dashboard"
+                data-perm="portal:tab_executive_summary">
+                <span class="material-symbols-outlined">monitoring</span>
+                <span class="cd-tab__label">Resumo</span>
             </button>
-
-            <button data-tab-trigger="galeria-obra" data-perm="portal:tab_portal_galeria"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 whitespace-nowrap transition-all">Galeria
-                da Obra
+            <button type="button" class="cd-tab" data-tab-trigger="arquivos"
+                data-perm="portal:tab_portal_arquivos">
+                <span class="material-symbols-outlined">folder_open</span>
+                <span class="cd-tab__label">Arquivos</span>
             </button>
-
-
-            <button data-tab-trigger="equipa" data-perm="portal:tab_portal_contactos"
-                class="px-6 py-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 whitespace-nowrap transition-all">Contactos
+            <button type="button" class="cd-tab" data-tab-trigger="obra"
+                data-perm="portal:tab_portal_obra_info">
+                <span class="material-symbols-outlined">assignment</span>
+                <span class="cd-tab__label">Obra</span>
             </button>
-        </div>
+            <button type="button" class="cd-tab" data-tab-trigger="stock"
+                data-perm="portal:tab_portal_armazem">
+                <span class="material-symbols-outlined">inventory_2</span>
+                <span class="cd-tab__label">Armazém</span>
+            </button>
+            <button type="button" class="cd-tab" data-tab-trigger="galeria-obra"
+                data-perm="portal:tab_portal_galeria">
+                <span class="material-symbols-outlined">photo_library</span>
+                <span class="cd-tab__label">Galeria</span>
+            </button>
+            <button type="button" class="cd-tab" data-tab-trigger="equipa"
+                data-perm="portal:tab_portal_contactos">
+                <span class="material-symbols-outlined">groups</span>
+                <span class="cd-tab__label">Contactos</span>
+            </button>
+        </nav>
 
-        <div id="tab-dashboard" class="tab-content">
-            <!-- Metrics Grid -->
-            <div class="mb-10 mt-4">
-                <div class="text-[11px] font-black uppercase tracking-[0.2em] text-blue-600 mb-1">Obra Seleccionada
-                </div>
-                <h2 id="currentProjectName" class="text-3xl font-black text-slate-900 tracking-tight">—</h2>
-            </div>
+        <section id="tab-dashboard" class="tab-content cd-exec">
+            <!-- Destaque da obra: identidade, prazos e avanço físico -->
+            <article class="cd-hero" aria-labelledby="currentProjectName">
+                <div class="cd-hero__glow cd-hero__glow--blue" aria-hidden="true"></div>
+                <div class="cd-hero__glow cd-hero__glow--green" aria-hidden="true"></div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-                <!-- KPIs Financeiros -->
-                <div
-                    class="glass-card p-10 rounded-[2rem] bg-gradient-to-br from-white to-slate-50 transition-all hover:-translate-y-1">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Valor Contratual
+                <div class="cd-hero__body">
+                    <div class="cd-hero__topline">
+                        <span class="cd-hero__eyebrow">
+                            <span class="cd-hero__pulse" aria-hidden="true"></span>
+                            Obra em destaque
+                        </span>
+                        <span id="heroStatus" class="cd-status cd-status--progress">
+                            <span class="cd-status__dot" aria-hidden="true"></span>
+                            Em execução
+                        </span>
                     </div>
-                    <div id="metricTotalContract" class="text-2xl font-black text-slate-900 leading-none">—</div>
-                    <div id="metricTotalContractSecondary" class="text-xs font-bold text-slate-400 mt-1">—</div>
-                    <div class="mt-4 text-[10px] font-bold text-slate-300 uppercase tracking-tighter">Valor total do
-                        contrato</div>
-                </div>
 
-                <div
-                    class="glass-card p-10 rounded-[2rem] bg-gradient-to-br from-white to-emerald-50 transition-all hover:-translate-y-1">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-emerald-600 mb-2">Total de
-                        Pagamentos
-                    </div>
-                    <div id="metricTotalPaid" class="text-2xl font-black text-slate-900 leading-none">—</div>
-                    <div id="metricTotalPaidSecondary" class="text-xs font-bold text-slate-400 mt-1">—</div>
-                    <div class="mt-4 text-[10px] font-bold text-slate-300 uppercase tracking-tighter">Valor já liquidado
-                    </div>
-                </div>
+                    <h2 id="currentProjectName" class="cd-hero__title">—</h2>
 
-                <div
-                    class="glass-card p-10 rounded-[2rem] bg-gradient-to-br from-white to-red-50 transition-all hover:-translate-y-1 border-red-100">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-red-600 mb-2">Saldo
-                    </div>
-                    <div id="metricDebt" class="text-2xl font-black text-slate-900 leading-none">—</div>
-                    <div id="metricDebtSecondary" class="text-xs font-bold text-slate-400 mt-1">—</div>
-                    <div class="mt-4 text-[10px] font-bold text-slate-300 uppercase tracking-tighter">Pendente de
-                        pagamento</div>
-                </div>
-
-                <div
-                    class="glass-card p-10 rounded-[2rem] bg-gradient-to-br from-[#212e3e] to-[#1E293B] shadow-xl hover:-translate-y-1">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Progresso do
-                        Pagamento
-                    </div>
-                    <div id="metricPaymentProgress" class="text-4xl font-black text-[#2afc8d]">0%</div>
-                    <div class="w-full h-1 bg-slate-800 rounded-full mt-3 overflow-hidden">
-                        <div id="paymentProgressLine"
-                            class="h-full bg-[#2afc8d] shadow-[0_0_10px_#2afc8d] transition-all duration-1000"
-                            style="width: 0%"></div>
+                    <div class="cd-hero__chips">
+                        <span class="cd-chip">
+                            <span class="material-symbols-outlined">location_on</span>
+                            <span id="heroLocation">Localização por definir</span>
+                        </span>
+                        <span class="cd-chip">
+                            <span class="material-symbols-outlined">sell</span>
+                            <span id="heroReference">Sem referência</span>
+                        </span>
+                        <span class="cd-chip">
+                            <span class="material-symbols-outlined">construction</span>
+                            <span id="heroContractor">Empreiteiro por definir</span>
+                        </span>
                     </div>
                 </div>
-            </div>
 
-            <!-- Avanço Físico Breakdown Table (Moved from Dashboard) -->
-            <div
-                class="glass-card bt bg-blue-100 mt-10 rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col mb-10 overflow-hidden">
-                <div
-                    class="p-6 border-b border-slate-100 flex-shrink-0 flex flex-row items-center justify-between gap-4">
-                    <div>
-                        <h3 class="font-bold text-3xl text-slate-900">Resumo Contratual</h3>
-                        <p class="text-[11px] font-medium text-slate-400 mt-1">Visão consolidada dos principais itens
-                            contratuais
-                        </p>
-                    </div>
-                    <button type="button" data-tab-trigger="obra"
-                        class="text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-xl transition-colors">
-                        Ver Detalhado <span
-                            class="material-symbols-outlined text-[10px] align-middle ml-1">arrow_forward</span>
-                    </button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left">
-                        <thead class="bg-slate-50/90 backdrop-blur-sm shadow-sm">
-                            <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                <th class="px-6 py-4">Grupo de Tarefas</th>
-                                <th class="px-4 py-4 text-center">Previsto</th>
-                                <th class="px-4 py-4 text-center">Executado</th>
-                                <th class="px-4 py-4 text-right">Progresso</th>
-                            </tr>
-                        </thead>
-                        <tbody id="progressBreakdownSummaryTbody" class="divide-y divide-slate-50 text-slate-600">
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Analytics de Segurança e Pessoal -->
-            <div class="grid w-full mt-10 mb-4 grid-cols-1 md:grid-cols-2 gap-6 px-1">
-
-                <!-- Recorde de Segurança -->
-                <div
-                    class="glass-card bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative group overflow-hidden transition-all hover:shadow-md">
-                    <div class="flex items-center gap-6 z-10 relative h-full">
-                        <div
-                            class="w-[40%] h-32 sm:h-40 shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
-                            <img src="/assets/images/safety.png"
-                                class="w-full h-full object-cover transition-transform group-hover:scale-110 duration-700"
-                                alt="Segurança">
-                        </div>
-
-                        <div class="flex-1 text-left">
-                            <div class="flex items-center gap-2 mb-2">
-                                <div
-                                    class="h-8 w-8 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
-                                    <span class="material-symbols-outlined text-xl">shield</span>
-                                </div>
-                                <span
-                                    class="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Segurança</span>
-                            </div>
-                            <h3 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Dias sem Acidentes
-                            </h3>
-                            <div class="flex items-baseline gap-1 mt-1">
-                                <h3 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tighter"
-                                    id="dashboardSafetyDays">0</h3>
-                                <span class="text-xs font-bold text-emerald-500 uppercase tracking-widest">Dias</span>
-                            </div>
+                <div class="cd-hero__aside">
+                    <div class="cd-ring" id="heroProgressRing" style="--p: 0" role="img"
+                        aria-label="Avanço físico da obra">
+                        <div class="cd-ring__value">
+                            <strong id="heroProgressValue">0%</strong>
+                            <span>Avanço físico</span>
                         </div>
                     </div>
+<<<<<<< HEAD
                     <div class="absolute z-10 right-2 -bottom-4 opacity-8 group-hover:opacity-30 transition-opacity">
                         <span class="material-symbols-outlined text-[100px] text-emerald-600">verified</span>
                     </div>
+=======
+                    <p class="cd-hero__ring-note" id="heroProgressNote">Progresso registado da obra</p>
+>>>>>>> 9135fab (feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal)
                 </div>
 
-                <!-- Equipa Operativa -->
-                <div
-                    class="md:col-span-1 glass-card bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative group overflow-hidden transition-all hover:shadow-md">
-                    <div class="flex items-center gap-6 z-10 relative h-full">
-                        <div
-                            class="w-[40%] h-32 sm:h-40 shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
-                            <img src="/assets/images/team.png"
-                                class="w-full h-full object-cover transition-transform group-hover:scale-110 duration-700"
-                                alt="Equipa">
-                        </div>
-                        <div class="flex-1 text-left">
-                            <div class="flex items-center gap-2 mb-2">
-                                <div
-                                    class="h-8 w-8 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
-                                    <span class="material-symbols-outlined text-xl">engineering</span>
-                                </div>
-                                <span
-                                    class="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Pessoal</span>
-                            </div>
-                            <h3 class="text-xl font-bold text-slate-900 leading-tight">Equipa Operativa</h3>
-                            <div class="flex items-center gap-4 mt-2">
-                                <div>
-                                    <span class="text-[9px] font-black uppercase text-slate-400">Atual</span>
-                                    <div class="text-3xl font-black text-slate-900 tracking-tighter"
-                                        id="dashboardActiveStaffCount">0</div>
-                                </div>
-                                <div class="w-px h-8 bg-slate-100 self-end mb-1"></div>
-                                <div>
-                                    <span class="text-[9px] font-black uppercase text-slate-400">Máximo de pessoal em
-                                        Obra</span>
-                                    <div class="text-3xl font-black text-slate-300 tracking-tighter"
-                                        id="dashboardMaxStaffCount">0</div>
-                                </div>
-                            </div>
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Pessoas em
-                                Obra</p>
-                        </div>
+                <div class="cd-hero__footer">
+                    <div class="cd-hero__meta">
+                        <span class="cd-hero__meta-label">Início da obra</span>
+                        <span class="cd-hero__meta-value" id="heroStartDate">—</span>
                     </div>
+<<<<<<< HEAD
                     <div class="absolute right-2 -bottom-2 opacity-8 group-hover:opacity-30 transition-opacity">
                         <span class="material-symbols-outlined text-[100px] text-slate-200">groups</span>
+=======
+                    <div class="cd-hero__meta">
+                        <span class="cd-hero__meta-label">Conclusão prevista</span>
+                        <span class="cd-hero__meta-value" id="heroDueDate">—</span>
+                    </div>
+                    <div class="cd-hero__meta">
+                        <span class="cd-hero__meta-label">Prazo</span>
+                        <span class="cd-hero__meta-value cd-hero__deadline" id="heroDeadline">—</span>
+>>>>>>> 9135fab (feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal)
                     </div>
                 </div>
-            </div>
+            </article>
 
-        </div> <!-- end tab-dashboard -->
+            <!-- Indicadores financeiros -->
+            <section class="cd-kpis" aria-label="Indicadores financeiros da obra">
+                <article class="cd-kpi cd-kpi--blue">
+                    <header class="cd-kpi__head">
+                        <span class="cd-kpi__icon material-symbols-outlined">request_quote</span>
+                        <span class="cd-kpi__label">Valor contratual</span>
+                    </header>
+                    <p class="cd-kpi__value" id="metricTotalContract">—</p>
+                    <p class="cd-kpi__secondary" id="metricTotalContractSecondary">—</p>
+                    <p class="cd-kpi__foot">Valor total do contrato</p>
+                </article>
+
+                <article class="cd-kpi cd-kpi--green">
+                    <header class="cd-kpi__head">
+                        <span class="cd-kpi__icon material-symbols-outlined">payments</span>
+                        <span class="cd-kpi__label">Total de pagamentos</span>
+                    </header>
+                    <p class="cd-kpi__value" id="metricTotalPaid">—</p>
+                    <p class="cd-kpi__secondary" id="metricTotalPaidSecondary">—</p>
+                    <p class="cd-kpi__foot">Valor já liquidado</p>
+                </article>
+
+                <article class="cd-kpi cd-kpi--amber">
+                    <header class="cd-kpi__head">
+                        <span class="cd-kpi__icon material-symbols-outlined">account_balance_wallet</span>
+                        <span class="cd-kpi__label">Saldo em aberto</span>
+                    </header>
+                    <p class="cd-kpi__value" id="metricDebt">—</p>
+                    <p class="cd-kpi__secondary" id="metricDebtSecondary">—</p>
+                    <p class="cd-kpi__foot">Pendente de pagamento</p>
+                </article>
+
+                <article class="cd-kpi cd-kpi--dark">
+                    <header class="cd-kpi__head">
+                        <span class="cd-kpi__icon material-symbols-outlined">trending_up</span>
+                        <span class="cd-kpi__label">Progresso do pagamento</span>
+                    </header>
+                    <p class="cd-kpi__value" id="metricPaymentProgress">0%</p>
+                    <div class="cd-kpi__bar">
+                        <div id="paymentProgressLine" style="width: 0%"></div>
+                    </div>
+                    <p class="cd-kpi__foot">Valor liquidado face ao contrato</p>
+                </article>
+            </section>
+
+            <div class="cd-grid">
+                <!-- Resumo contratual -->
+                <section class="cd-card" aria-labelledby="cdContractualTitle">
+                    <header class="cd-card__head">
+                        <div class="cd-card__heading">
+                            <span class="cd-card__eyebrow">Avanço contratual</span>
+                            <h3 class="cd-card__title" id="cdContractualTitle">Resumo Contratual</h3>
+                            <p class="cd-card__subtitle">Visão consolidada dos principais itens contratuais.</p>
+                        </div>
+                        <button type="button" data-tab-trigger="obra" class="cd-btn cd-btn--ghost">
+                            Ver detalhado
+                            <span class="material-symbols-outlined">arrow_forward</span>
+                        </button>
+                    </header>
+
+                    <div class="cd-table-wrap">
+                        <table class="cd-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Grupo de tarefas</th>
+                                    <th scope="col" class="cd-num">Previsto</th>
+                                    <th scope="col" class="cd-num">Executado</th>
+                                    <th scope="col" class="cd-pct-h">Progresso</th>
+                                </tr>
+                            </thead>
+                            <tbody id="progressBreakdownSummaryTbody">
+                                <tr class="cd-row cd-row--placeholder">
+                                    <td colspan="4">A carregar resumo contratual…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Painel lateral: segurança e equipa -->
+                <aside class="cd-rail" aria-label="Segurança e equipa">
+                    <article class="cd-stat cd-stat--safety">
+                        <header class="cd-stat__head">
+                            <span class="cd-stat__icon material-symbols-outlined">shield</span>
+                            <span class="cd-stat__eyebrow">Segurança</span>
+                        </header>
+                        <h3 class="cd-stat__title">Dias sem acidentes</h3>
+                        <div class="cd-stat__value-row">
+                            <strong class="cd-stat__value" id="dashboardSafetyDays">0</strong>
+                            <span class="cd-stat__unit">dias</span>
+                        </div>
+                        <p class="cd-stat__note">Registo contínuo desde a última ocorrência na obra.</p>
+                        <span class="cd-stat__watermark material-symbols-outlined" aria-hidden="true">verified</span>
+                    </article>
+
+                    <article class="cd-stat cd-stat--team">
+                        <header class="cd-stat__head">
+                            <span class="cd-stat__icon material-symbols-outlined">engineering</span>
+                            <span class="cd-stat__eyebrow">Pessoal</span>
+                        </header>
+                        <h3 class="cd-stat__title">Equipa operativa</h3>
+                        <div class="cd-stat__split">
+                            <div class="cd-stat__split-item">
+                                <span>Atual</span>
+                                <strong id="dashboardActiveStaffCount">0</strong>
+                            </div>
+                            <div class="cd-stat__split-item cd-stat__split-item--muted">
+                                <span>Pico em obra</span>
+                                <strong id="dashboardMaxStaffCount">0</strong>
+                            </div>
+                        </div>
+                        <p class="cd-stat__note">Pessoas em obra neste momento.</p>
+                        <span class="cd-stat__watermark material-symbols-outlined" aria-hidden="true">groups</span>
+                    </article>
+                </aside>
+            </div>
+        </section> <!-- end tab-dashboard -->
 
         <!-- Stock Tab -->
         <div id="tab-stock" class="tab-content hidden space-y-10">
