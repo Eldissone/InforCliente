@@ -1,100 +1,105 @@
 # Relatório de melhorias — Portal do Cliente
 
 **Data:** 7 de dezembro de 2026
-**Âmbito:** página do cliente (portal), com início no separador **Resumo Executivo**
+**Âmbito:** páginas do cliente (portal) — Resumo Executivo, Documentação e Obra
 **Página:** `/Dashboard/clientDashboard`
 
 ---
 
 ## 1. Objetivo
 
-Melhorar a experiência e a apresentação da página do cliente: mais clara, mais organizada, com hierarquia visual forte e totalmente responsiva (telemóvel, tablet e desktop). O trabalho começou pelo **Resumo Executivo**, que passou a ser o cartão de visita do portal, e estendeu-se ao cabeçalho, à navegação e aos separadores diretamente ligados à leitura da obra.
+Melhorar a experiência e a apresentação do portal do cliente: mais claro, mais organizado, com hierarquia visual forte e totalmente responsivo (telemóvel, tablet e desktop). O trabalho começou pelo **Resumo Executivo** e avançou para **Documentação (Arquivos)** e **Obra**, com estados de carregamento (skeletons) nas três páginas.
 
-## 2. Commits
+Como os dados reais da conta de cliente têm valores financeiros a zero, sem ficheiros e sem histórico, foi criado um **modo demonstração** com dados falsos para validar tudo visualmente — sem escrever nada na base de dados.
 
-| Commit    | Mensagem                                                                        | Conteúdo                                                                                                                                  |
-| --------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `9135fab` | `feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal`      | Novo cabeçalho da página, barra de separadores, hero da obra com anel de avanço, cartões KPI, resumo contratual responsivo e painel lateral |
-| `58d3acb` | `feat(portal-cliente): unifica o visual dos separadores Obra, Documentação e Galeria` | Cartões com cabeçalho consistente, filtros e ações reorganizados em barras responsivas                                                 |
-| _(este)_  | `docs: adiciona relatório de melhorias do portal do cliente`                     | Este relatório                                                                                                                            |
+## 2. Como testar
 
-## 3. O que mudou
+| URL                                         | O que mostra                                                     |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `/Dashboard/clientDashboard`                | Dados reais da conta de cliente                                  |
+| `/Dashboard/clientDashboard?demo=1`         | Dados de exemplo (3 obras completas, ficheiros, diário, histórico) |
+| `/Dashboard/clientDashboard?demo=1&slow=1`  | O mesmo, com atraso artificial para observar os skeletons        |
+| `/Dashboard/clientDashboard?demo=0`         | Força os dados reais (sai do modo demonstração)                  |
 
-### 3.1 Cabeçalho da página
+O modo demonstração é identificado por uma faixa no topo (“Modo demonstração — nada é gravado na sua conta”) com o botão **Sair do modo demo**. A flag não fica guardada: desaparece ao remover `?demo=1` do URL.
 
-- Saudação com destaque de cor, subtítulo explicativo e breadcrumb “Portal do Cliente → Resumo Executivo”.
-- Seletor de obra em cartão próprio, com ícone, etiqueta “Obra em análise” e área de toque maior.
-- Em telemóvel o seletor ocupa a largura toda e o cabeçalho empilha sem quebras estranhas.
+## 3. Commits
 
-### 3.2 Navegação por separadores
+| Commit    | Mensagem                                                                              | Conteúdo                                                                                     |
+| --------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `9135fab` | `feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal`            | Cabeçalho, separadores e Resumo Executivo (hero, KPIs, resumo contratual, segurança/equipa)   |
+| `58d3acb` | `feat(portal-cliente): unifica o visual dos separadores Obra, Documentação e Galeria`   | Cartões e barras de filtros/ações consistentes                                                |
+| `1e6dbe2` | `feat(portal-cliente): modo demonstração com dados de exemplo`                         | `portalDemo.js`: dados falsos realistas apenas com `?demo=1`, sem tocar na base de dados      |
+| `c0af8e0` | `feat(portal-cliente): redesenha Documentação e Obra com skeletons`                    | Lista de ficheiros, ficha da obra, tabelas móveis, diário em cartões e skeletons nas 3 páginas |
+| _(este)_  | `docs: atualiza relatório de melhorias do portal do cliente`                           | Este relatório                                                                                |
 
-- Substituídos os sublinhados por uma barra de “pills” com ícones, estado ativo em gradiente azul da marca e sombra suave.
-- Em ecrãs até 640 px os separadores passam a grelha 3×2: todas as secções ficam visíveis, sem scroll horizontal e sem esconder opções.
-- O estado ativo passou a ser controlado por uma classe (`is-active`) em vez de utilitários de borda, simplificando o comportamento.
+## 4. O que mudou
 
-### 3.3 Resumo Executivo
+### 4.1 Resumo Executivo (fase 1)
 
-**Hero da obra** — cartão escuro com brilhos subtis que reúne, num só bloco:
+- **Hero da obra** com nome, estado calculado (Em execução / Prazo excedido / Concluída), localização, referência, empreiteiro, anel de avanço físico e datas com prazo restante.
+- **Quatro KPI financeiros** com ícone, cor de acento, valor em Kz + moeda secundária e barra de progresso de pagamento.
+- **Resumo contratual** em tabela com barras por grupo; em telemóvel cada linha vira um cartão com rótulos.
+- **Segurança e equipa** em painel lateral com números grandes e notas de contexto.
 
-- nome da obra, estado calculado (Em execução / Prazo excedido / Concluída);
-- localização, referência e empreiteiro em etiquetas;
-- anel de progresso com a percentagem de avanço físico;
-- datas de início e conclusão prevista e prazo restante (“Faltam X dias”, “Excede há X dias” ou “Obra concluída”).
+### 4.2 Documentação (Arquivos)
 
-**Indicadores financeiros** — quatro cartões com ícone, cor de acento, valor principal, valor na moeda secundária, barra de progresso (pagamentos) e legenda de contexto. O cartão de progresso de pagamento mantém o fundo escuro para contraste.
+- Cabeçalho editorial com contagem de **pastas** e **ficheiros** da pasta atual.
+- Lista substituída por linhas tipo ficha: ícone por tipo (PDF, imagem, folha de cálculo, desenho CAD, documento), nome, categoria, tamanho e data.
+- Migalhas de pão em pílulas (Geral → pasta), com navegação e teclado (Enter/Espaço).
+- Estado vazio próprio e erro de carregamento com ícone.
+- Skeleton com 5 linhas enquanto os ficheiros carregam.
 
-**Resumo contratual** — cartão com cabeçalho próprio e botão “Ver detalhado”:
+### 4.3 Obra
 
-- tabela com cabeçalho fixo, barras de progresso por grupo e percentagem em destaque;
-- em telemóvel cada linha transforma-se num cartão com rótulos (“Previsto”, “Executado”, “Progresso”) e o nome do grupo em primeiro plano;
-- estados de carregamento e de “sem tarefas registadas” escritos no novo estilo.
+- Nova ficha **Dados da obra**: localização, referência, empreiteiro, início, conclusão prevista e direção de obra.
+- Tabela do **Resumo Contratual Detalhado** com grupos ordenados pela ordem do orçamento (WBS), não por ordem alfabética.
+- Em telemóvel a tabela esconde as colunas de valores e mostra “Previsto · Executado” sob cada tarefa, ficando apenas com **Item + % Total**.
+- **Diário de Execução** transformado em cartões no telemóvel (data, tarefa, executado no dia, total acumulado e responsável), sem scroll horizontal.
+- Datas passam a “12 fev 2026” (mais legível) e a localização evita repetir a região quando já está incluída (“Talatona, Luanda · Luanda” → “Talatona, Luanda”).
+- Skeletons nas duas tabelas durante o carregamento.
 
-**Segurança e equipa** — painel lateral com números grandes (dias sem acidentes, equipa atual e pico em obra), ícones, nota de contexto e marca de água discreta.
+### 4.4 Skeletons (três páginas)
 
-### 3.4 Outros separadores do portal
+- Componente visual `cd-skeleton` com brilho suave e variações para linhas, ícones, títulos e blocos escuros.
+- Resumo Executivo: hero, KPIs e resumo contratual.
+- Documentação: lista de ficheiros.
+- Obra: ficha, resumo detalhado e diário.
+- Respeita `prefers-reduced-motion` (sem animação quando o utilizador pede menos movimento).
 
-- **Obra:** “Resumo Contratual Detalhado” e “Diário de Execução” passam a usar o mesmo tipo de cartão; o filtro de separadores, a pesquisa, a data e os botões PDF/Excel foram reorganizados numa barra que fica numa linha em desktop e quebra em telemóvel.
-- **Documentação:** cabeçalho editorial e tabela dentro de cartão com scroll próprio, sem empurrar a página.
-- **Galeria da Obra / Galeria do Armazém:** cabeçalhos uniformizados e filtros de datas e material que passam a quebrar linha em ecrãs pequenos (antes podiam provocar overflow).
+### 4.5 Correções de UX encontradas nos testes
 
-### 3.5 Responsividade
+- Migalhas e botões mostravam só o ícone no telemóvel por uma regra global (`btn-text-long`) — corrigido apenas no portal.
+- Tabela detalhada e diário deixavam colunas fora do ecrã — resolvido com vista compacta/cartões.
+- Unidade de medida no diário separava-se do valor (“+240 … m2”) — agrupada.
+- Botão “Ver detalhado” voltou a mostrar o texto em mobile.
 
-Testado em 390 px (telemóvel), 820 px (tablet) e 1440 px (desktop), sem scroll horizontal:
+## 5. Ficheiros
 
-- KPIs: 4 colunas → 2 colunas → 1 coluna;
-- hero: duas colunas com anel à direita → coluna única com anel ao lado da nota;
-- resumo contratual: tabela → cartões empilhados;
-- painel lateral: duas colunas no tablet → empilhado no telemóvel;
-- cabeçalhos de cartão e barras de ações adaptam-se por breakpoint.
+| Ficheiro                                            | Alteração                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `frontend/src/assets/styles/pages/client-exec.css`   | Sistema visual do portal: hero, KPIs, tabelas, ficheiros, ficha, skeletons, responsivo |
+| `frontend/src/pages/Dashboard/clientDashboard.html`  | Novo cabeçalho, separadores, Resumo Executivo, Documentação, Obra, skeletons      |
+| `frontend/src/pages/Dashboard/clientDashboard.js`    | Dados do hero/ficha, listas de ficheiros, tabelas móveis, estados e skeletons     |
+| `frontend/src/shared/portalDemo.js`                  | **Novo.** Modo demonstração com dados falsos (`?demo=1`)                          |
 
-### 3.6 Detalhes de acessibilidade e conforto
+## 6. Verificação realizada
 
-- `aria-label` nos filtros, seletores de data, botões só com ícone e anel de progresso.
-- Estados de foco visíveis nos campos e botões.
-- Animações de entrada suaves com respeito por `prefers-reduced-motion`.
-- Texto com contraste reforçado em fundos claros e escuros.
+- **Sessão real** com a conta de cliente fornecida (login → seleção de obra → portal), três obras visíveis.
+- **Modo demonstração** validado de ponta a ponta: KPIs, hero, 4 grupos contratuais, 13 linhas detalhadas, 6 registos de diário, 3 pastas + 7 ficheiros, navegação para dentro de pasta e pré-visualização de PDF (painel abre com o documento).
+- **Skeletons** capturados com `?demo=1&slow=1`.
+- **Responsividade:** 390 px, 820 px e 1440 px nas três páginas, com `scrollWidth` igual à largura do viewport (sem scroll horizontal).
+- `node --check` aos módulos alterados — sem erros de sintaxe.
+- Modo real (sem demo) também validado: ficha da obra, tabela detalhada e estados vazios de ficheiros/diário.
 
-## 4. Ficheiros
+**Limitações / notas:**
 
-| Ficheiro                                                 | Alteração                                                                    |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `frontend/src/assets/styles/pages/client-exec.css`        | **Novo.** Sistema visual do portal (hero, KPIs, tabela, painel, responsivo)   |
-| `frontend/src/pages/Dashboard/clientDashboard.html`       | Novo cabeçalho, separadores, Resumo Executivo e uniformização dos restantes    |
-| `frontend/src/pages/Dashboard/clientDashboard.js`         | Hero alimentado pelos dados da obra, estado/prazos, tabela em cartões e abas   |
+- O backend devolve **500** em `/notifications?unreadOnly=true` e **403** em `/daily-plans` para o perfil cliente; são comportamentos anteriores a este trabalho e não afetam o layout (ficam registados na consola). No modo demo, `/daily-plans` com obras fictícias já não é chamado.
+- A pré-visualização em modo demo usa ficheiros PDF/imagem existentes no servidor local; noutro ambiente esses exemplos podem não existir.
+- Os separadores **Armazém** e **Contactos** mantêm, por agora, a estrutura visual anterior.
 
-Total: **3 ficheiros, +1792 / −336 linhas** (sem contar com este relatório).
-
-## 5. Verificação realizada
-
-- `node --check` ao módulo `clientDashboard.js` — sem erros de sintaxe.
-- Estrutura de tags do HTML validada (sem tags desequilibradas).
-- Pré-visualização em navegador (Chrome headless) a 390, 820 e 1440 px: `scrollWidth` igual à largura do viewport nos três tamanhos e revisão visual das capturas de ecrã.
-- Verificação das ações dos cartões (filtro + PDF/Excel + expansão numa só linha em desktop).
-
-**Limitações:** não foi possível autenticar com uma conta de cliente real neste ambiente, pelo que o fluxo com dados da API (carregamento, filtro por obra e exportações) não foi exercitado de ponta a ponta; a validação visual usou o mesmo HTML/CSS com dados de exemplo. Os separadores **Armazém** e **Contactos** mantêm, por agora, a estrutura visual anterior.
-
-## 6. Próximos passos sugeridos
+## 7. Próximos passos sugeridos
 
 1. Aplicar o mesmo sistema visual aos separadores Armazém e Contactos.
-2. Adicionar estados de carregamento (skeleton) nos cartões do Resumo Executivo.
-3. Validar o fluxo completo com uma conta de cliente e dados reais (incluindo exportação PDF/Excel).
+2. Corrigir o 500 de notificações e o 403 de `daily-plans` no backend.
+3. Substituir o modo demonstração por dados de seed definitivos, se se quiser uma conta de demonstração permanente.
