@@ -2,6 +2,9 @@ import { apiRequest, getApiBaseUrl, getAssetUrl } from "../../services/api.js";
 import { checkAuth } from "../../services/auth.js";
 import { wireLogout, wireUsersNav } from "../../shared/session.js";
 import { mountAppHeader } from "../../shared/appHeader.js";
+import { installPortalDemo, mountPortalDemoBanner } from "../../shared/portalDemo.js";
+
+installPortalDemo();
 
 checkAuth({ allowedRoles: ["cliente", "admin", "operador", "user"] });
 import { formatCurrencyKZ, formatCurrency, formatDateBR, getExchangeRate } from "../../shared/format.js";
@@ -199,7 +202,10 @@ function updateTabUI() {
   if (state.activeTab === "arquivos") {
     if (state.projectId === "all") {
       if (btnUpload) btnUpload.classList.add("hidden");
-      document.getElementById("filesTbody").innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400">Selecione uma obra no filtro acima para ver os arquivos.</td></tr>`;
+      const filesList = document.getElementById("filesList");
+      if (filesList) {
+        filesList.innerHTML = `<div class="cd-empty"><span class="material-symbols-outlined">folder_off</span><p>Nenhuma obra selecionada</p><span>Escolha uma obra no filtro acima para ver os arquivos.</span></div>`;
+      }
     } else {
       if (btnUpload) btnUpload.classList.remove("hidden");
       // loadFiles() is called elsewhere or here
@@ -295,6 +301,7 @@ async function updateMetrics(data) {
   if (paymentLine) paymentLine.style.width = `${paymentPct}%`;
 
   renderExecutiveHero(currentProject, data);
+  renderProjectFacts(currentProject);
 
   // Director Info (if on "Resumo da obra" tab or just update anyway)
   renderDirectorInfo(currentProject);
@@ -303,11 +310,20 @@ async function updateMetrics(data) {
   renderSafetyAnalytics(data);
 }
 
+function formatProjectPlace(location, region) {
+  const base = String(location || "").trim();
+  const extra = String(region || "").trim();
+  if (!base) return extra;
+  if (!extra) return base;
+  return base.toLowerCase().includes(extra.toLowerCase()) ? base : `${base} · ${extra}`;
+}
+
 function formatExecutiveDate(value) {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("pt-PT", { day: "2-digit", month: "short", year: "numeric" });
+  const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  return `${String(d.getDate()).padStart(2, "0")} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Preenche o destaque (hero) do Resumo Executivo: identidade, prazos e avanço. */
@@ -332,8 +348,8 @@ function renderExecutiveHero(project, data) {
 
   const locationEl = document.getElementById("heroLocation");
   if (locationEl) {
-    const parts = [project?.location, project?.region].filter(Boolean);
-    locationEl.textContent = parts.length ? parts.join(" · ") : "Localização por definir";
+    const place = project ? formatProjectPlace(project.location, project.region) : "";
+    locationEl.textContent = place || "Localização por definir";
   }
 
   const referenceEl = document.getElementById("heroReference");
@@ -384,6 +400,23 @@ function renderExecutiveHero(project, data) {
     deadlineEl.textContent = text;
     deadlineEl.className = `cd-hero__meta-value cd-hero__deadline ${tone}`.trim();
   }
+}
+
+function renderProjectFacts(project) {
+  const setFact = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value || "—";
+  };
+
+  setFact(
+    "factLocation",
+    project ? formatProjectPlace(project.location, project.region) : "Visão consolidada de todas as obras"
+  );
+  setFact("factReference", project?.referencia || (project ? "Sem referência" : "—"));
+  setFact("factContractor", project?.empreiteiro || (project ? "Empreiteiro por definir" : "—"));
+  setFact("factStart", formatExecutiveDate(project?.startDate));
+  setFact("factDue", formatExecutiveDate(project?.dueDate));
+  setFact("factDirector", project?.director?.name || "—");
 }
 
 function renderDirectorInfo(project) {
@@ -807,7 +840,7 @@ async function loadProgressHistoryData() {
   const dailyTbody = document.getElementById("progressDailyTbody");
   if (!dailyTbody) return;
 
-  dailyTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-sm font-bold text-slate-400">A carregar...</td></tr>`;
+  dailyTbody.innerHTML = skeletonTableRows(5, 5);
 
   try {
     const res = await apiRequest(`/projects/${state.projectId}/progress-history`);
@@ -823,7 +856,7 @@ async function loadProgressHistoryData() {
     });
 
     if (filtered.length === 0) {
-      dailyTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem registos correspondentes</td></tr>`;
+      dailyTbody.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="5"><span class="material-symbols-outlined">event_busy</span> Sem registos correspondentes</td></tr>`;
     } else {
       dailyTbody.innerHTML = filtered.map(h => {
         const date = h.date ? new Date(h.date).toLocaleDateString("pt-PT") : "—";
@@ -835,18 +868,18 @@ async function loadProgressHistoryData() {
         const sign = isNegative ? "" : "+";
 
         return `
-          <tr class="hover:bg-slate-50 transition-colors">
-            <td class="px-6 py-4 text-xs font-bold text-slate-500">${date}</td>
-            <td class="px-4 py-4 font-bold text-slate-900">${escapeHtml(h.task?.description || "—")}</td>
-            <td class="px-4 py-4 text-center font-black ${colorClass}">${sign}${qtyExec.toLocaleString("pt-AO")} <span class="text-[9px] text-slate-400">${escapeHtml(unit)}</span></td>
-            <td class="px-4 py-4 text-center font-black text-emerald-600">${qtyAcc.toLocaleString("pt-AO")} <span class="text-[9px] text-slate-400">${escapeHtml(unit)}</span></td>
-            <td class="px-6 py-4 text-right"><span class="text-xs font-bold text-slate-500">${escapeHtml(h.technicianName || "—")}</span></td>
+          <tr class="cd-diary-row">
+            <td class="cd-diary-row__date" data-label="Data">${date}</td>
+            <td class="cd-diary-row__task" data-label="Tarefa">${escapeHtml(h.task?.description || "—")}</td>
+            <td class="cd-diary-row__value ${colorClass}" data-label="Executado no dia"><span class="cd-diary-row__measure">${sign}${qtyExec.toLocaleString("pt-AO")}<span>${escapeHtml(unit)}</span></span></td>
+            <td class="cd-diary-row__value cd-diary-row__value--total" data-label="Total acumulado"><span class="cd-diary-row__measure">${qtyAcc.toLocaleString("pt-AO")}<span>${escapeHtml(unit)}</span></span></td>
+            <td class="cd-diary-row__owner" data-label="Responsável">${escapeHtml(h.technicianName || "—")}</td>
           </tr>`;
       }).join("");
     }
   } catch (err) {
     console.error("Erro ao carregar histórico de progresso", err);
-    dailyTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-sm font-bold text-red-500">Erro ao carregar dados</td></tr>`;
+    dailyTbody.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="5"><span class="material-symbols-outlined">cloud_off</span> Não foi possível carregar o diário de execução</td></tr>`;
   }
 }
 
@@ -983,14 +1016,16 @@ async function loadProgressBreakdown(projectId) {
   const filterSelect = document.getElementById("progressGroupFilter");
   if (!tbody) return;
 
-  tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400">Carregando dados...</td></tr>`;
+  tbody.innerHTML = skeletonTableRows(4, 5);
+  const summaryLoading = document.getElementById("progressBreakdownSummaryTbody");
+  if (summaryLoading) summaryLoading.innerHTML = skeletonTableRows(4, 4);
 
   try {
     const data = await apiRequest(`/projects/${projectId}/progress-tasks`);
     state.progressTasks = data.tasks || [];
 
     if (state.progressTasks.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem tarefas de Avanço Físico registadas</td></tr>`;
+      tbody.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="4"><span class="material-symbols-outlined">lane</span> Sem tarefas de avanço físico registadas</td></tr>`;
       const summaryEmpty = document.getElementById("progressBreakdownSummaryTbody");
       if (summaryEmpty) {
         summaryEmpty.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="4">Sem tarefas de avanço físico registadas</td></tr>`;
@@ -1020,7 +1055,7 @@ async function loadProgressBreakdown(projectId) {
     renderProgressBreakdownRows();
   } catch (err) {
     console.error("Erro ao carregar avanço físico", err);
-    tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-red-500">Erro ao carregar dados do Avanço Físico</td></tr>`;
+    tbody.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="4"><span class="material-symbols-outlined">cloud_off</span> Não foi possível carregar o avanço físico</td></tr>`;
   }
 }
 
@@ -1033,12 +1068,27 @@ function renderProgressBreakdownRows() {
   const tasksToRender = state.progressTasks.filter(t => filterVal === "all" || escapeHtml(t.itemGroup || "Outros / Geral") === filterVal);
 
   if (tasksToRender.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Nenhuma tarefa neste separador</td></tr>`;
+    tbody.innerHTML = `<tr class="cd-row cd-row--empty"><td colspan="4"><span class="material-symbols-outlined">filter_alt_off</span> Nenhuma tarefa neste separador</td></tr>`;
     return;
   }
 
-  // Ordenar por grupo para evitar repetições
-  tasksToRender.sort((a, b) => (a.itemGroup || "").localeCompare(b.itemGroup || "", 'pt', { sensitivity: 'base' }));
+  // Ordenar pela ordem do orçamento (WBS) e, dentro do grupo, pela ordem da tarefa
+  const groupSortKey = {};
+  tasksToRender.forEach((t) => {
+    const g = t.itemGroup || "";
+    const key = t.wbsCode ? String(t.wbsCode) : String(t.order ?? "").padStart(4, "0");
+    if (!groupSortKey[g] || key < groupSortKey[g]) groupSortKey[g] = key;
+  });
+  tasksToRender.sort((a, b) => {
+    const ga = a.itemGroup || "";
+    const gb = b.itemGroup || "";
+    if (ga !== gb) {
+      return String(groupSortKey[ga] || "").localeCompare(String(groupSortKey[gb] || ""), "pt", {
+        sensitivity: "base",
+      });
+    }
+    return Number(a.order || 0) - Number(b.order || 0);
+  });
 
   let html = "";
   let lastGroup = null;
@@ -1098,6 +1148,7 @@ function renderProgressBreakdownRows() {
           <span class="w-1.5 h-3 bg-blue-600 rounded-full"></span>
           <span class="text-[10px] font-black uppercase tracking-[0.2em] text-[#212e3e]">${safeGroupName}</span>
         </div>
+        <span class="cd-detail__mobile-amount">Previsto ${tgv.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c} · Executado ${tge.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</span>
       </td>
       <td class="px-4 py-3 border-y border-slate-100 text-center font-bold text-slate-400 text-[10px]">${tgv.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
       <td class="px-4 py-3 border-y border-slate-100 text-center font-bold text-slate-400 text-[10px]">${tge.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} ${c}</td>
@@ -1158,6 +1209,7 @@ function renderProgressBreakdownRows() {
                   ${task.itemCode ? `<span class="text-[9px] font-mono text-slate-400 bg-slate-100 px-1 py-0.5 rounded border border-slate-200/50">${escapeHtml(task.itemCode)}</span>` : ""}
                   <span>${escapeHtml(task.description)}</span>
                 </div>
+                <span class="cd-detail__mobile-amount">Prev. ${exp.toLocaleString('pt-AO')} ${escapeHtml(task.unit)} · Exec. ${exe.toLocaleString('pt-AO')} ${escapeHtml(task.unit)}</span>
              </div>
           </td>
           <td class="px-4 py-3 text-center text-slate-500">${exp.toLocaleString('pt-AO')} <span class="text-[9px] uppercase tracking-wider">${escapeHtml(task.unit)}</span></td>
@@ -1298,13 +1350,62 @@ async function exportContractualSummary(type) {
  *  FILE MANAGEMENT
  * ================================================================================= */
 
+function skeletonTableRows(cols, rows = 4) {
+  return Array.from({ length: rows })
+    .map(
+      () =>
+        `<tr class="cd-row cd-row--skeleton"><td colspan="${cols}"><div class="cd-skeleton cd-skeleton--row"></div></td></tr>`
+    )
+    .join("");
+}
+
+function fileSkeletonRows(count = 5) {
+  return Array.from({ length: count })
+    .map(
+      () =>
+        `<div class="cd-file-row cd-file-row--skeleton"><div class="cd-skeleton cd-skeleton--icon"></div><div class="cd-skeleton cd-skeleton--row"></div></div>`
+    )
+    .join("");
+}
+
+function fileKind(file) {
+  const name = String(file?.originalName || "").toLowerCase();
+  const mime = String(file?.mimeType || "").toLowerCase();
+
+  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name)) {
+    return { icon: "image", tone: "magenta" };
+  }
+  if (mime === "application/pdf" || name.endsWith(".pdf")) {
+    return { icon: "picture_as_pdf", tone: "red" };
+  }
+  if (/sheet|excel|\.xlsx?$/.test(`${mime} ${name}`)) {
+    return { icon: "table_chart", tone: "green" };
+  }
+  if (/\.(dwg|dxf)$/.test(name)) {
+    return { icon: "architecture", tone: "teal" };
+  }
+  if (/\.(docx?|txt|rtf)$/.test(name)) {
+    return { icon: "article", tone: "blue" };
+  }
+  return { icon: "draft", tone: "slate" };
+}
+
+function updateFilesSummary(folders, files) {
+  const el = document.getElementById("filesSummary");
+  if (!el) return;
+  el.innerHTML = `
+    <div class="cd-files-stat"><strong>${folders.length}</strong><span>${folders.length === 1 ? "pasta" : "pastas"}</span></div>
+    <div class="cd-files-stat"><strong>${files.length}</strong><span>${files.length === 1 ? "ficheiro" : "ficheiros"}</span></div>
+  `;
+}
+
 async function loadFiles() {
   if (!state.projectId || state.projectId === "all") return;
-  const tbody = document.getElementById("filesTbody");
-  if (!tbody) return;
+  const list = document.getElementById("filesList");
+  if (!list) return;
 
   try {
-    tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400">Carregando...</td></tr>`;
+    list.innerHTML = fileSkeletonRows(5);
 
     // Load Folders & Files
     const qs = state.currentFolderId ? `?parentId=${state.currentFolderId}` : `?parentId=root`;
@@ -1322,63 +1423,61 @@ async function loadFiles() {
     renderBreadcrumbs();
   } catch (err) {
     console.error(err);
-    tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-red-400">Falha ao carregar arquivos</td></tr>`;
+    list.innerHTML = `<div class="cd-empty cd-empty--error"><span class="material-symbols-outlined">cloud_off</span><p>Falha ao carregar arquivos</p><span>Tente novamente dentro de instantes.</span></div>`;
   }
 }
 
 function renderFiles(folders, files) {
-  const tbody = document.getElementById("filesTbody");
-  if (!tbody) return;
-  tbody.innerHTML = "";
+  const list = document.getElementById("filesList");
+  if (!list) return;
   state.files = files; // Store files for lookup in openPreview
+  updateFilesSummary(folders, files);
+  list.innerHTML = "";
 
   if (folders.length === 0 && files.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-sm font-bold text-slate-400">Nenhum documento encontrado.</td></tr>`;
+    list.innerHTML = `<div class="cd-empty"><span class="material-symbols-outlined">folder_off</span><p>Nenhum documento nesta pasta</p><span>Os ficheiros partilhados pela equipa aparecem aqui.</span></div>`;
     return;
   }
 
-  folders.forEach(f => {
-    tbody.insertAdjacentHTML("beforeend", `
-      <tr class="hover:bg-slate-50/50 transition-colors group cursor-pointer" data-enter-folder="${f.id}" data-folder-name="${escapeHtml(f.name)}">
-        <td class="px-8 py-4">
-          <div class="flex items-center gap-3">
-             <div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-400"><span class="material-symbols-outlined">folder</span></div>
-             <span class="font-bold text-slate-900 group-hover:text-blue-600 transition-colors">${escapeHtml(f.name)}</span>
-          </div>
-        </td>
-        <td class="px-8 py-4 hidden md:table-cell text-xs font-bold text-slate-400">Pasta</td>
-        <td class="px-8 py-4 hidden md:table-cell text-xs font-bold text-slate-400">--</td>
-        <td class="px-8 py-4 text-right text-xs font-bold text-slate-400">${formatDateBR(f.createdAt)}</td>
-      </tr>
-    `);
+  folders.forEach((f) => {
+    list.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div class="cd-file-row cd-file-row--folder" data-enter-folder="${f.id}" data-folder-name="${escapeHtml(f.name)}" role="button" tabindex="0">
+        <span class="cd-file-row__icon cd-file-row__icon--amber material-symbols-outlined">folder</span>
+        <div class="cd-file-row__body">
+          <p class="cd-file-row__name">${escapeHtml(f.name)}</p>
+          <p class="cd-file-row__meta">Pasta · ${formatDateBR(f.createdAt)}</p>
+        </div>
+        <span class="cd-file-row__action material-symbols-outlined">chevron_right</span>
+      </div>`
+    );
   });
 
-  files.forEach(f => {
-    const kb = (f.size / 1024).toFixed(1);
-    const url = getAssetUrl(f.path);
-    tbody.insertAdjacentHTML("beforeend", `
-      <tr class="hover:bg-slate-50/50 transition-colors group cursor-pointer" data-preview-file="${f.id}">
-        <td class="px-8 py-4">
-          <div class="flex items-center gap-3">
-             <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-500"><span class="material-symbols-outlined">description</span></div>
-             <span class="font-bold text-slate-900 group-hover:text-blue-600 transition-colors">${escapeHtml(f.originalName)}</span>
-          </div>
-        </td>
-        <td class="px-8 py-4 hidden md:table-cell text-xs font-bold text-slate-400">${escapeHtml(f.category)}</td>
-        <td class="px-8 py-4 hidden md:table-cell text-xs font-bold text-slate-400">${kb} KB</td>
-        <td class="px-8 py-4 text-right text-xs font-bold text-slate-400">${formatDateBR(f.createdAt)}</td>
-      </tr>
-    `);
+  files.forEach((f) => {
+    const kind = fileKind(f);
+    list.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div class="cd-file-row" data-preview-file="${f.id}" role="button" tabindex="0">
+        <span class="cd-file-row__icon cd-file-row__icon--${kind.tone} material-symbols-outlined">${kind.icon}</span>
+        <div class="cd-file-row__body">
+          <p class="cd-file-row__name">${escapeHtml(f.originalName)}</p>
+          <p class="cd-file-row__meta">${escapeHtml(f.category || "OUTROS")} · ${formatBytes(f.size)} · ${formatDateBR(f.createdAt)}</p>
+        </div>
+        <span class="cd-file-row__action material-symbols-outlined">visibility</span>
+      </div>`
+    );
   });
 }
 
 function renderBreadcrumbs() {
   const container = document.getElementById("fileBreadcrumbs");
   if (!container) return;
-  let html = `<button data-go-folder="root" class="hover:text-slate-900 transition-colors flex items-center gap-1"><span class="material-symbols-outlined text-sm">home</span> Geral</button>`;
+  let html = `<button type="button" class="cd-breadcrumb-btn" data-go-folder="root"><span class="material-symbols-outlined">home</span>Geral</button>`;
 
-  state.breadcrumbs.forEach(b => {
-    html += ` <span class="text-slate-300">/</span> <button data-go-folder="${b.id}" class="hover:text-slate-900 transition-colors">${escapeHtml(b.name)}</button>`;
+  state.breadcrumbs.forEach((b) => {
+    html += `<span class="cd-breadcrumbs__sep material-symbols-outlined">chevron_right</span><button type="button" class="cd-breadcrumb-btn" data-go-folder="${b.id}">${escapeHtml(b.name)}</button>`;
   });
   container.innerHTML = html;
 }
@@ -1411,6 +1510,14 @@ function wireFileNavigation() {
       loadFiles();
       return;
     }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target?.closest?.("[data-enter-folder], [data-preview-file]");
+    if (!row) return;
+    e.preventDefault();
+    row.click();
   });
 
   const uploadBtn = document.getElementById("btnUploadFile");
@@ -2091,6 +2198,7 @@ function hoistTabs() {
 async function init() {
   hoistTabs(); // Fix any tab nesting issues first
   mountAppHeader();
+  mountPortalDemoBanner();
   initMobileMenu();
   wireLogout();
 
