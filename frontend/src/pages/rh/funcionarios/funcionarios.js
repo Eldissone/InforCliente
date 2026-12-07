@@ -184,6 +184,27 @@ function fld(label, key, { ty = "text", options = null, list = null, span = 1, h
 const sec = (t, corpo) => `<section style="border-top:1px solid #e5e9ee;padding-top:.75rem;margin-top:.75rem"><h4 class="cm-panel-title" style="font-size:0.8125rem;margin:0 0 .5rem">${t}</h4>${corpo}</section>`;
 const grid = (h) => `<div style="display:grid;gap:.625rem;grid-template-columns:repeat(3,minmax(0,1fr))">${h}</div>`;
 
+// Plano v746 RH — Condição Salarial (protótipo): Nacional com o 13.º repartido de julho a
+// dezembro, ou Estrangeiro com os subsídios de férias e de Natal num mês escolhido.
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function secCondicao(p, ro) {
+  const est = p.workerOrigin === "Estrangeiro";
+  const dis = ro ? "disabled" : "";
+  const selMes = (label, key, def) =>
+    `<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>${label}</span><select class="cell-list" data-f="${key}" ${dis}>${MESES.map((n, i) => `<option value="${i + 1}"${Number(p[key] || def) === i + 1 ? " selected" : ""}>${n}</option>`).join("")}</select></label>`;
+  return sec(
+    "Condição Salarial",
+    `${grid(`<label style="display:grid;gap:.25rem;font-size:0.75rem;color:var(--cm-muted)"><span>Tipo de funcionário</span><select class="cell-list" data-f="workerOrigin" ${dis}>
+        <option value="Nacional"${!est ? " selected" : ""}>Nacional</option><option value="Estrangeiro"${est ? " selected" : ""}>Estrangeiro (expatriado)</option></select></label>
+      ${
+        est
+          ? selMes("Subsídio de férias pago em", "holidayPayMonth", 8) + selMes("Subsídio de Natal pago em", "christmasPayMonth", 12)
+          : `<label style="grid-column:span 2;display:flex;gap:.5rem;align-items:center;font-size:0.8125rem;padding-top:1.1rem"><input type="checkbox" data-d13 ${p.split13th !== false ? "checked" : ""} ${dis}> 13.º mês repartido de julho a dezembro (+1/6 do salário em cada um desses meses)</label>`
+      }`)}
+    <p class="rh-nota">${est ? "Estrangeiro: recebe o subsídio de férias e o subsídio de Natal — mais um salário em cada um desses meses." : "Nacional: o 13.º (subsídio de férias) vai repartido na folha dos últimos 6 meses."} A Folha de Salários compara o que foi pago com este valor esperado.</p>`
+  );
+}
+
 function drawFicha() {
   const p = S.edit;
   const roSal = !S.editarSalarios;
@@ -227,7 +248,7 @@ function drawFicha() {
               ${camHtml}
               ${fld("Nível profissional", "professionalLevel", { options: NIVEIS, help: "com o cargo, agrupa o custo da mão de obra" })}
               ${fld("Custo por hora (opcional)", "hourlyCost", { ty: "number", ro: roSal, help: "vazio = salário ÷ 176 h" })}`)}
-              <p class="rh-nota" data-vh>${m !== "AOA" && Number(p.salaryLevel) ? (cambioDe(p) ? `≈ ${fmt(salAOA(p))} AOA por mês · ` : "Sem câmbio: não entra nos totais em AOA · ") : ""}${vh ? `Valor por hora: <b>${fmt(vh)}</b> AOA.` : ""} Os prémios entram nos pedidos de salário de cada mês.</p>`)
+              <p class="rh-nota" data-vh>${m !== "AOA" && Number(p.salaryLevel) ? (cambioDe(p) ? `≈ ${fmt(salAOA(p))} AOA por mês · ` : "Sem câmbio: não entra nos totais em AOA · ") : ""}${vh ? `Valor por hora: <b>${fmt(vh)}</b> AOA.` : ""} Os prémios entram nos pedidos de salário de cada mês.</p>`) + secCondicao(p, roSal)
           : ""
       }
       ${sec("Contactos", grid(`${fld("Telefone", "phone", { ty: "tel" })}${fld("Telefone 2", "phone2", { ty: "tel" })}${fld("E-mail", "email", { ty: "email" })}
@@ -271,6 +292,10 @@ async function saveFicha(btn) {
     salaryExchangeRate: String(p.salaryCurrency || "AOA") === "AOA" ? null : numOuNull(p.salaryExchangeRate),
     salaryBankName: String(p.salaryBankName || "").trim() || null,
     salaryIban: String(p.salaryIban || "").replace(/\s+/g, "").toUpperCase() || null,
+    workerOrigin: p.workerOrigin === "Estrangeiro" ? "Estrangeiro" : "Nacional",
+    holidayPayMonth: Number(p.holidayPayMonth) || 8,
+    christmasPayMonth: Number(p.christmasPayMonth) || 12,
+    split13th: p.split13th !== false,
   };
   if ([sal.salaryLevel, sal.hourlyCost].some((v) => v != null && !(v >= 0))) return (msg.textContent = "Valores de salário inválidos.");
   if (sal.salaryIban && !/^[A-Z]{2}[0-9A-Z]{10,32}$/.test(sal.salaryIban)) return (msg.textContent = "IBAN inválido.");
@@ -311,8 +336,9 @@ async function saveFicha(btn) {
       }
     }
     const s0 = p._sal0 || {};
-    const mudou = ["salaryLevel", "salaryCurrency", "salaryExchangeRate", "hourlyCost", "salaryBankName", "salaryIban"].some(
-      (k) => String(sal[k] ?? "") !== String(s0[k] ?? (k === "salaryCurrency" ? "AOA" : ""))
+    const DEF = { salaryCurrency: "AOA", workerOrigin: "Nacional", holidayPayMonth: 8, christmasPayMonth: 12, split13th: true };
+    const mudou = ["salaryLevel", "salaryCurrency", "salaryExchangeRate", "hourlyCost", "salaryBankName", "salaryIban", "workerOrigin", "holidayPayMonth", "christmasPayMonth", "split13th"].some(
+      (k) => String(sal[k] ?? "") !== String(s0[k] ?? DEF[k] ?? "")
     );
     if (S.editarSalarios && id && mudou) await apiRequest(`/personnel/${id}/rh`, { method: "PATCH", body: sal });
     closeFicha();
@@ -351,7 +377,11 @@ function wire() {
     if (t.dataset?.f && S.edit) {
       S.edit[t.dataset.f] = t.dataset.f === "active" ? t.value === "true" : t.value;
       // Campos que mudam a ficha (moeda, vínculo, forma de subcontratação): redesenhar.
-      if (["salaryCurrency", "contractType", "subcontractVia"].includes(t.dataset.f)) drawFicha();
+      if (["salaryCurrency", "contractType", "subcontractVia", "workerOrigin"].includes(t.dataset.f)) drawFicha();
+      return;
+    }
+    if (t.dataset?.d13 !== undefined && S.edit) {
+      S.edit.split13th = t.checked;
       return;
     }
     if (t.id === "fqTodos") {

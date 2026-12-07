@@ -72,9 +72,9 @@ function render() {
               : g.ficha
                 ? fmt(g.ficha)
                 : '<span class="fx2-mut">—</span>'
-          }</td>
+          }${g.esperado && Math.abs(g.esperado - g.ficha) > 0.5 ? `<div class="fx2-mut" style="font-size:.72rem" title="${g.origem === "Estrangeiro" ? "Estrangeiro: subsídio de férias / de Natal neste mês" : "Nacional: 13.º repartido de julho a dezembro"}">esperado ${fmt(g.esperado)}</div>` : ""}${g.origem === "Estrangeiro" ? '<div class="fx2-mut" style="font-size:.72rem">expatriado</div>' : ""}</td>
           <td class="r">${g.bruto ? fmt(g.bruto) : '<span class="fx2-mut">—</span>'}${
-            g.diferenca != null && Math.abs(g.diferenca) > 0.5 ? `<div style="color:#c2352b;font-size:.72rem" title="Diferença para o salário da ficha">${g.diferenca > 0 ? "+" : ""}${fmt(g.diferenca)}</div>` : ""
+            g.diferenca != null && Math.abs(g.diferenca) > 0.5 ? `<div style="color:#c2352b;font-size:.72rem" title="Diferença para o salário esperado do mês (${fmt(g.esperado)}, pela Condição Salarial)">${g.diferenca > 0 ? "+" : ""}${fmt(g.diferenca)}</div>` : ""
           }</td>
           <td class="r">${
             nAd
@@ -94,7 +94,7 @@ function render() {
       </table></div>`
         : `<p class="fx2-mut" style="padding:14px">Sem funcionários com estes filtros em ${esc(mesLbl(S.d.mes))}.</p>`
     }</section>
-    <p class="rh-nota"><b>Salário na Ficha</b> = o salário definido na ficha do funcionário (RH › Funcionários). <b>Salário do Mês</b> = o salário que o RH pôs no pedido deste mês. <b>Adiantamentos</b> = os adiantamentos descontados neste salário (clique para ver todos). <b>Líquido a Pagar</b> = salário do mês − adiantamentos. <b>Pago</b> = o que já foi pago no Centro de Pagamentos. <b>Por Pagar</b> = líquido − pago.</p>`;
+    <p class="rh-nota"><b>Salário na Ficha</b> = o salário definido na ficha do funcionário (RH › Funcionários); por baixo, o <b>esperado</b> do mês pela Condição Salarial (nacional: +1/6 de julho a dezembro; estrangeiro: +1 salário nos meses do subsídio de férias e de Natal). «Diferente da Ficha» compara o salário do mês com este esperado. <b>Salário do Mês</b> = o salário que o RH pôs no pedido deste mês. <b>Adiantamentos</b> = os adiantamentos descontados neste salário (clique para ver todos). <b>Líquido a Pagar</b> = salário do mês − adiantamentos. <b>Pago</b> = o que já foi pago no Centro de Pagamentos. <b>Por Pagar</b> = líquido − pago.</p>`;
 }
 
 function verAdiantamentos(chave) {

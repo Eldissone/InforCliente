@@ -190,7 +190,7 @@ rhRoutes.get(
             { OR: [{ legacyId: null }, { NOT: { legacyId: { startsWith: "user:" } } }] },
           ],
         },
-        select: { department: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true },
+        select: { department: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true, workerOrigin: true },
       }),
       prisma.personnelInsurance ? prisma.personnelInsurance.findMany().catch(() => []) : Promise.resolve([]),
       prisma.taxObligation
@@ -244,6 +244,9 @@ rhRoutes.get(
       verSalarios: verSal,
       funcionarios: {
         ativos: pessoas.length,
+        // Plano v746 RH: pela Condição Salarial (vazio = nacional)
+        nacionais: pessoas.filter((p) => F.origemDe(p) === "Nacional").length,
+        expatriados: pessoas.filter((p) => F.origemDe(p) === "Estrangeiro").length,
         porDepartamento: Object.entries(porDep).map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n),
         semSalario: verSal ? pessoas.filter((p) => !(Number(p.salaryLevel) > 0)).length : null,
         // Em AOA: as fichas noutra moeda convertem-se pelo câmbio (próprio ou da tabela).
@@ -313,6 +316,10 @@ async function dadosSalarios() {
         salaryCurrency: true,
         salaryExchangeRate: true,
         hourlyCost: true,
+        workerOrigin: true,
+        holidayPayMonth: true,
+        christmasPayMonth: true,
+        split13th: true,
       },
     }),
   ]);

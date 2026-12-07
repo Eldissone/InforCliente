@@ -878,7 +878,7 @@ const personnelRoutes = createRegistryRouter(personnelDef);
 // Fora da API geral de Pessoal: só sai e só se grava com rh:ver_salarios (e
 // rh:edit para gravar). Assim nenhum outro ecrã, exportação ou o assistente de
 // IA recebe estes dados por engano.
-const RH_SAL_SELECT = { id: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true, hourlyCost: true, bankName: true, iban: true };
+const RH_SAL_SELECT = { id: true, salaryLevel: true, salaryCurrency: true, salaryExchangeRate: true, hourlyCost: true, bankName: true, iban: true, workerOrigin: true, holidayPayMonth: true, christmasPayMonth: true, split13th: true };
 const rhSalSerialize = (r) => ({
   id: r.id,
   salaryLevel: r.salaryLevel == null ? null : Number(r.salaryLevel),
@@ -887,6 +887,11 @@ const rhSalSerialize = (r) => ({
   hourlyCost: r.hourlyCost == null ? null : Number(r.hourlyCost),
   salaryBankName: r.bankName || null,
   salaryIban: r.iban || null,
+  // Plano v746 RH — Condição Salarial (vazio = Nacional; férias em agosto; Natal em dezembro; 13.º repartido)
+  workerOrigin: r.workerOrigin === "Estrangeiro" ? "Estrangeiro" : "Nacional",
+  holidayPayMonth: r.holidayPayMonth || 8,
+  christmasPayMonth: r.christmasPayMonth || 12,
+  split13th: r.split13th !== false,
 });
 
 personnelRoutes.get(
@@ -907,6 +912,10 @@ const rhSalPatch = z.object({
   salaryCurrency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).nullable().optional(),
   hourlyCost: z.coerce.number().min(0).max(1e9).nullable().optional(),
   salaryExchangeRate: z.coerce.number().positive().max(1e7).nullable().optional(),
+  workerOrigin: z.enum(["Nacional", "Estrangeiro"]).nullable().optional(),
+  holidayPayMonth: z.coerce.number().int().min(1).max(12).nullable().optional(),
+  christmasPayMonth: z.coerce.number().int().min(1).max(12).nullable().optional(),
+  split13th: z.boolean().nullable().optional(),
   salaryBankName: optionalText(120),
   salaryIban: z.preprocess(
     (v) => (v == null || String(v).trim() === "" ? null : String(v).replace(/\s+/g, "").toUpperCase()),
@@ -930,6 +939,7 @@ personnelRoutes.patch(
     if (b.salaryExchangeRate !== undefined) data.salaryExchangeRate = b.salaryExchangeRate;
     if (b.salaryBankName !== undefined) data.bankName = b.salaryBankName;
     if (b.salaryIban !== undefined) data.iban = b.salaryIban;
+    ["workerOrigin", "holidayPayMonth", "christmasPayMonth", "split13th"].forEach((k) => b[k] !== undefined && (data[k] = b[k]));
     const row = await prisma.personnel.update({ where: { id }, data, select: RH_SAL_SELECT });
     // Só os nomes dos campos — nunca os valores.
     await logRegistry(req, "PERSONNEL_RH_UPDATE", { id, fields: Object.keys(data) });

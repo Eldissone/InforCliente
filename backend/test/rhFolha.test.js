@@ -37,7 +37,10 @@ test("R3 folha do mês: bruto, adiantamento descontado, sem pedido e diferença 
   assert.equal(ana.bruto, 300000);
   assert.equal(ana.ad, 30000);
   assert.equal(ana.liq, 270000);
-  assert.equal(ana.diferenca, 0);
+  // novembro, nacional: esperado 300 000 × 7/6 (13.º repartido) = 350 000
+  assert.equal(ana.esperado, 350000);
+  assert.equal(ana.diferenca, -50000);
+  assert.equal(F.folhaMes(L, pessoas.map((p) => ({ ...p, split13th: false })), "2026-11").itens.find((x) => x.personId === "a").diferenca, 0, "13.º desligado: compara com o nível");
   const eva = f.itens.find((x) => x.personId === "c");
   assert.equal(eva.semPedido, true, "o pedido rejeitado não conta");
   assert.equal(f.totais.semPedido, 1);
@@ -111,4 +114,26 @@ test("câmbio: ficha em USD converte pelo câmbio próprio, senão pela tabela; 
   const f = F.folhaMes([], [p], "2026-11", {});
   assert.equal(f.itens[0].semCambio, true);
   assert.equal(F.folhaMes([], [p], "2026-11", { USD: { cambio: 900 } }).itens[0].ficha, 900000);
+});
+
+test("Condição Salarial: salário esperado do mês (13.º repartido, subsídios do estrangeiro)", () => {
+  const F = require("../src/services/rh/folha");
+  const nac = { salaryLevel: 600000 };
+  assert.equal(F.fatorEsperado(nac, "2026-06"), 1);
+  assert.equal(F.esperadoAOA(nac, "2026-07"), 700000, "julho: +1/6");
+  assert.equal(F.esperadoAOA(nac, "2026-12"), 700000);
+  assert.equal(F.esperadoAOA({ ...nac, split13th: false }, "2026-12"), 600000, "13.º desligado");
+  const est = { salaryLevel: 1000, salaryCurrency: "USD", salaryExchangeRate: 900, workerOrigin: "Estrangeiro" };
+  assert.equal(F.origemDe(est), "Estrangeiro");
+  assert.equal(F.esperadoAOA(est, "2026-08"), 1800000, "agosto: subsídio de férias");
+  assert.equal(F.esperadoAOA(est, "2026-12"), 1800000, "dezembro: subsídio de Natal");
+  assert.equal(F.esperadoAOA(est, "2026-07"), 900000);
+  assert.equal(F.esperadoAOA({ ...est, holidayPayMonth: 7, christmasPayMonth: 7 }, "2026-07"), 2700000, "os dois no mesmo mês");
+  // a Folha compara o pago com o esperado
+  const pessoas = [{ id: "p1", firstName: "ANA", salaryLevel: 600000, active: true }];
+  const linhas = [{ tipo: "SAL", mes: "2026-07", chave: "f:p1", personId: "p1", nome: "ANA", valor: 700000, pago: 0, pedidoId: "o1", pedido: "REQ-1" }];
+  const R = F.folhaMes(linhas, pessoas, "2026-07");
+  assert.equal(R.itens[0].esperado, 700000);
+  assert.equal(R.itens[0].diferenca, 0);
+  assert.equal(R.totais.comDiferenca, 0);
 });
