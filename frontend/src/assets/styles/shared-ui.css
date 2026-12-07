@@ -1731,21 +1731,6 @@ body:has(> #globalChatFab, > #globalHelpFab) {
   padding-bottom: 6.5rem;
 }
 
-/* Plano v746 (secção 5): código do ecrã do protótipo (F0, P1, T2, V3, R2…) no título (no menu não) */
-h1[data-scr]::before {
-  content: attr(data-scr);
-  display: inline-block;
-  margin-right: 0.55rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 0.4rem;
-  background: #e6f4ec;
-  color: #1f7a42;
-  font-size: 0.6em;
-  font-weight: 700;
-  vertical-align: middle;
-  letter-spacing: 0.02em;
-}
-
 /* Plano v746 (secção 5, protótipo t746): ordenar ao clicar no cabeçalho */
 main table > thead th:not(:has(button, input, select, a)) {
   cursor: pointer;

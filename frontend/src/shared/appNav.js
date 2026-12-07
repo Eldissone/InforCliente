@@ -74,16 +74,16 @@ export const APP_MENU = [
         href: "/comercial/orcamentos",
         perm: "comercial:tab_orcamentos",
       },
-      { code: "18", label: "Folha de Despacho", icon: "fact_check", href: "/comercial/despacho", perm: "comercial:tab_despacho" },
-      { code: "19", label: "Propostas", icon: "forward_to_inbox", href: "/comercial/propostas", perm: "comercial:tab_propostas" },
-      { code: "C0", label: "Necessidades em orçamento", icon: "shopping_basket", href: "/comercial/necessidades", perm: "comercial:tab_orcamentos" },
+      { label: "Folha de Despacho", icon: "fact_check", href: "/comercial/despacho", perm: "comercial:tab_despacho" },
+      { label: "Propostas", icon: "forward_to_inbox", href: "/comercial/propostas", perm: "comercial:tab_propostas" },
+      { label: "Necessidades em orçamento", icon: "shopping_basket", href: "/comercial/necessidades", perm: "comercial:tab_orcamentos" },
       {
         label: "Base",
         icon: "dataset",
         children: [
-          { code: "14", label: "Baremes", icon: "price_change", href: "/comercial/base/baremes", perm: "comercial:tab_baremes" },
-          { code: "16", label: "Parâmetros", icon: "tune", href: "/comercial/base/parametros", perm: "comercial:tab_parametros" },
-          { code: "F1", label: "Funcionários", icon: "engineering", href: "/comercial/base/funcionarios", perm: "comercial:tab_funcionarios" },
+          { label: "Baremes", icon: "price_change", href: "/comercial/base/baremes", perm: "comercial:tab_baremes" },
+          { label: "Parâmetros", icon: "tune", href: "/comercial/base/parametros", perm: "comercial:tab_parametros" },
+          { label: "Funcionários", icon: "engineering", href: "/comercial/base/funcionarios", perm: "comercial:tab_funcionarios" },
         ],
       },
     ],
@@ -115,7 +115,6 @@ export const APP_MENU = [
             label: "Cotações",
             icon: "request_quote",
             selector: "[data-nav-cotacao]",
-            code: "C1",
             href: "/Projectos/Cotacao",
             navPerm: "navlinks:nav_cotacao",
             perm: "obras:view|stock:view|logistica:view",
@@ -123,7 +122,6 @@ export const APP_MENU = [
           {
             label: "Mapas Comparativos",
             icon: "compare",
-            code: "C2",
             href: "/compras/mapas-comparativos",
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
@@ -131,17 +129,15 @@ export const APP_MENU = [
           {
             label: "Encomendas",
             icon: "receipt_long",
-            code: "C5",
             href: "/compras/compromissos",
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
           },
           // Plano v746 Fase D: Receções — as compras pagas que entram em stock
-          { code: "S2", label: "Receções", icon: "local_shipping", href: "/compras/rececoes", perm: "stock:view|logistica:view|financeiro:view" },
+          { label: "Receções", icon: "local_shipping", href: "/compras/rececoes", perm: "stock:view|logistica:view|financeiro:view" },
           {
             label: "Fornecedores",
             icon: "storefront",
-            code: "C4",
             href: "/fornecedores",
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao|navlinks:nav_financeiro",
             perm: "fornecedores:view|stock:view|financeiro:view",
@@ -156,7 +152,6 @@ export const APP_MENU = [
           {
             label: "Base de Preços",
             icon: "price_change",
-            code: "C3",
             href: "/compras/base-precos",
             navPerm: "navlinks:nav_logistica|navlinks:nav_cotacao",
             perm: "stock:view|logistica:view|financeiro:view",
@@ -180,15 +175,15 @@ export const APP_MENU = [
           },
           // Protótipo v746: 🏬 Armazéns (cartões por armazém) primeiro
           { label: "Armazéns", icon: "warehouse", href: "/compras/armazens", perm: "stock:view" },
-          { code: "S3", label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view" },
-          { code: "S4", label: "Movimentos", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view" },
-          { code: "S1", label: "Requisições Internas", icon: "assignment_add", href: "/requisicoes", perm: "obras:view|stock:view" },
-          { code: "S5", label: "Ferramentas e Equipamentos", icon: "handyman", href: "/compras/ferramentas", perm: "ferramentas:view|ferramentas:tab_tools|stock:view" },
-          { code: "S6", label: "Configurar Armazéns", icon: "settings", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },
+          { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view" },
+          { label: "Movimentos", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view" },
+          { label: "Requisições Internas", icon: "assignment_add", href: "/requisicoes", perm: "obras:view|stock:view" },
+          { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/compras/ferramentas", perm: "ferramentas:view|ferramentas:tab_tools|stock:view" },
+          { label: "Configurar Armazéns", icon: "settings", href: "/registos/armazens", perm: "stock:tab_warehouses|stock:view" },
         ],
       },
       // Protótipo: «AU Autorizações» no fim do menu de todas as áreas
-      { code: "AU", label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
   {
@@ -202,10 +197,10 @@ export const APP_MENU = [
         icon: "insights",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "F0", label: "Painel Financeiro", icon: "insights", href: "/Financeiro/overview", perm: "financeiro:view" },
-          { code: "F1", label: "Calendário Financeiro", icon: "calendar_month", href: "/Financeiro/calendario?ver=tudo", perm: "financeiro:view" },
-          { code: "F2", label: "Mapa de Fluxos", icon: "table_chart", href: "/Financeiro/mapa-fluxos", perm: "financeiro:view" },
-          { code: "F3", label: "Previsto × Realizado", icon: "query_stats", href: "/Financeiro/controlo", perm: "financeiro:view" },
+          { label: "Painel Financeiro", icon: "insights", href: "/Financeiro/overview", perm: "financeiro:view" },
+          { label: "Calendário Financeiro", icon: "calendar_month", href: "/Financeiro/calendario?ver=tudo", perm: "financeiro:view" },
+          { label: "Mapa de Fluxos", icon: "table_chart", href: "/Financeiro/mapa-fluxos", perm: "financeiro:view" },
+          { label: "Previsto × Realizado", icon: "query_stats", href: "/Financeiro/controlo", perm: "financeiro:view" },
         ],
       },
       {
@@ -215,7 +210,6 @@ export const APP_MENU = [
           {
             label: "Centro de Pagamentos",
             icon: "account_balance",
-            code: "P1",
             href: "/Financeiro/centro-pagamentos",
             navPerm: "navlinks:nav_financeiro|navlinks:nav_centros_gerais",
             perm: "financeiro:view|pedidosExtras:view",
@@ -231,8 +225,8 @@ export const APP_MENU = [
           },
           { label: "Encontro de Contas", icon: "sync_alt", href: "/Financeiro/encontro-contas", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Mapa de Obrigações", icon: "table_chart", href: "/Financeiro/mapa-obrigacoes", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { code: "P2", label: "Calendário de Pagamentos", icon: "event", href: "/Financeiro/calendario?ver=pagar", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { code: "P3", label: "Despesas sem Comprovante", icon: "receipt", href: "/Financeiro/despesas-sem-comprovativo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Calendário de Pagamentos", icon: "event", href: "/Financeiro/calendario?ver=pagar", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Despesas sem Comprovante", icon: "receipt", href: "/Financeiro/despesas-sem-comprovativo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Pagamentos a Fornecedor", icon: "north_east", href: "/Financeiro/tesouraria/pagamentos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
         ],
       },
@@ -241,10 +235,10 @@ export const APP_MENU = [
         icon: "south_west",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "R1", label: "Centro de Recebimentos", icon: "post_add", href: "/Financeiro/faturacao/registar", perm: "financeiro:view" },
-          { code: "R2", label: "Calendário de Recebimentos", icon: "event_available", href: "/Financeiro/calendario?ver=receber", perm: "financeiro:view" },
-          { code: "R3", label: "Autos de Medição", icon: "straighten", href: "/Financeiro/autos-medicao", perm: "financeiro:view" },
-          { code: "R4", label: "Conta Corrente de Clientes", icon: "account_box", href: "/Financeiro/conta-corrente", perm: "financeiro:view" },
+          { label: "Centro de Recebimentos", icon: "post_add", href: "/Financeiro/faturacao/registar", perm: "financeiro:view" },
+          { label: "Calendário de Recebimentos", icon: "event_available", href: "/Financeiro/calendario?ver=receber", perm: "financeiro:view" },
+          { label: "Autos de Medição", icon: "straighten", href: "/Financeiro/autos-medicao", perm: "financeiro:view" },
+          { label: "Conta Corrente de Clientes", icon: "account_box", href: "/Financeiro/conta-corrente", perm: "financeiro:view" },
         ],
       },
       {
@@ -255,21 +249,19 @@ export const APP_MENU = [
           // Protótipo v746: T1 Extratos · T2 Conciliação · T3 Contas e Cartões · T4 Fundo de Maneio · T5 Fluxo de Caixa.
           // Contas e Saldos e Alocação de Cartões passaram a separadores de Contas e Cartões;
           // Previsão de Tesouraria e Mapa de Fluxo de Caixa, a vistas do Fluxo de Caixa.
-          { code: "T1", label: "Extratos Bancários", icon: "receipt_long", href: "/Financeiro/tesouraria/extratos", perm: "financeiro:view" },
-          { code: "T2", label: "Conciliação Bancária", icon: "rule", href: "/Financeiro/conciliacao", perm: "financeiro:view" },
+          { label: "Extratos Bancários", icon: "receipt_long", href: "/Financeiro/tesouraria/extratos", perm: "financeiro:view" },
+          { label: "Conciliação Bancária", icon: "rule", href: "/Financeiro/conciliacao", perm: "financeiro:view" },
           {
             label: "Contas e Cartões",
             icon: "credit_card",
-            code: "T3",
             href: "/Financeiro/contas-cartoes",
             alsoActive: ["/Financeiro/contas-saldos", "/Financeiro/alocacao-cartoes"],
             perm: "financeiro:view|fundoManeio:view",
           },
-          { code: "T4", label: "Fundo de Maneio", icon: "savings", href: "/Financeiro/fundo-maneio", perm: "financeiro:view|fundoManeio:view" },
+          { label: "Fundo de Maneio", icon: "savings", href: "/Financeiro/fundo-maneio", perm: "financeiro:view|fundoManeio:view" },
           {
             label: "Fluxo de Caixa",
             icon: "stacked_line_chart",
-            code: "T5",
             href: "/Financeiro/fluxo-caixa",
             alsoActive: ["/Financeiro/previsao-tesouraria"],
             perm: "financeiro:view",
@@ -281,7 +273,7 @@ export const APP_MENU = [
         icon: "payments",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "A1", label: "Custos da Empresa", icon: "task_alt", href: "/Financeiro/custos/realizados", perm: "financeiro:view" },
+          { label: "Custos da Empresa", icon: "task_alt", href: "/Financeiro/custos/realizados", perm: "financeiro:view" },
         ],
       },
       {
@@ -291,10 +283,10 @@ export const APP_MENU = [
         navPerm: "navlinks:nav_financeiro",
         children: [
           { label: "Armazéns", icon: "warehouse", href: "/compras/armazens", perm: "stock:view|financeiro:view" },
-          { code: "S1", label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view|financeiro:view" },
-          { code: "S2", label: "Movimentos de Armazém", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view|financeiro:view" },
-          { code: "S3", label: "Ferramentas e Equipamentos", icon: "handyman", href: "/compras/ferramentas", perm: "ferramentas:view|ferramentas:tab_tools|stock:view" },
-          { code: "S4", label: "Imobilizado", icon: "domain", href: "/Financeiro/imobilizado", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Stock por Armazém", icon: "inventory", href: "/compras/stock-armazem", perm: "stock:view|financeiro:view" },
+          { label: "Movimentos de Armazém", icon: "sync_alt", href: "/compras/movimentos-armazem", perm: "stock:view|financeiro:view" },
+          { label: "Ferramentas e Equipamentos", icon: "handyman", href: "/compras/ferramentas", perm: "ferramentas:view|ferramentas:tab_tools|stock:view" },
+          { label: "Imobilizado", icon: "domain", href: "/Financeiro/imobilizado", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
         ],
       },
       {
@@ -302,11 +294,11 @@ export const APP_MENU = [
         icon: "engineering",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "O1", label: "Resumo das Obras", icon: "dashboard", href: "/Financeiro/obras-resumo", perm: "financeiro:view" },
-          { code: "O2", label: "Custos por Obra", icon: "price_check", href: "/Financeiro/obras-custos", perm: "financeiro:view" },
-          { code: "O3", label: "Tesouraria da Obra", icon: "savings", href: "/Financeiro/obra-tesouraria", perm: "financeiro:view" },
-          { code: "O4", label: "Previsões por Obra", icon: "trending_up", href: "/Financeiro/obra-previsoes", perm: "financeiro:view" },
-          { code: "O5", label: "Áreas de Negócio", icon: "donut_small", href: "/Financeiro/areas-negocio", perm: "financeiro:view" },
+          { label: "Resumo das Obras", icon: "dashboard", href: "/Financeiro/obras-resumo", perm: "financeiro:view" },
+          { label: "Custos por Obra", icon: "price_check", href: "/Financeiro/obras-custos", perm: "financeiro:view" },
+          { label: "Tesouraria da Obra", icon: "savings", href: "/Financeiro/obra-tesouraria", perm: "financeiro:view" },
+          { label: "Previsões por Obra", icon: "trending_up", href: "/Financeiro/obra-previsoes", perm: "financeiro:view" },
+          { label: "Áreas de Negócio", icon: "donut_small", href: "/Financeiro/areas-negocio", perm: "financeiro:view" },
         ],
       },
       {
@@ -314,10 +306,10 @@ export const APP_MENU = [
         icon: "gavel",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "G1", label: "Impostos", icon: "receipt_long", href: "/Financeiro/impostos", perm: "financeiro:view" },
-          { code: "G2", label: "Planos de Pagamento (PPP)", icon: "event_repeat", href: "/Financeiro/impostos-planos", perm: "financeiro:view" },
-          { code: "G3", label: "IVA e Retenções", icon: "percent", href: "/Financeiro/impostos-iva", perm: "financeiro:view" },
-          { code: "G4", label: "Mapa Fiscal", icon: "calendar_view_month", href: "/Financeiro/mapa-fiscal", perm: "financeiro:view" },
+          { label: "Impostos", icon: "receipt_long", href: "/Financeiro/impostos", perm: "financeiro:view" },
+          { label: "Planos de Pagamento (PPP)", icon: "event_repeat", href: "/Financeiro/impostos-planos", perm: "financeiro:view" },
+          { label: "IVA e Retenções", icon: "percent", href: "/Financeiro/impostos-iva", perm: "financeiro:view" },
+          { label: "Mapa Fiscal", icon: "calendar_view_month", href: "/Financeiro/mapa-fiscal", perm: "financeiro:view" },
         ],
       },
       {
@@ -325,10 +317,10 @@ export const APP_MENU = [
         icon: "account_balance",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "E1", label: "Financiamentos Bancários", icon: "account_balance", href: "/Financeiro/financiamentos", perm: "financeiro:view" },
-          { code: "E2", label: "Empréstimos Obtidos e Concedidos", icon: "swap_horiz", href: "/Financeiro/emprestimos", perm: "financeiro:view" },
-          { code: "E3", label: "Garantias e Livranças", icon: "verified_user", href: "/Financeiro/garantias", perm: "financeiro:view" },
-          { code: "E4", label: "Distribuição aos Sócios", icon: "groups", href: "/Financeiro/socios", perm: "financeiro:view" },
+          { label: "Financiamentos Bancários", icon: "account_balance", href: "/Financeiro/financiamentos", perm: "financeiro:view" },
+          { label: "Empréstimos Obtidos e Concedidos", icon: "swap_horiz", href: "/Financeiro/emprestimos", perm: "financeiro:view" },
+          { label: "Garantias e Livranças", icon: "verified_user", href: "/Financeiro/garantias", perm: "financeiro:view" },
+          { label: "Distribuição aos Sócios", icon: "groups", href: "/Financeiro/socios", perm: "financeiro:view" },
         ],
       },
       {
@@ -336,7 +328,7 @@ export const APP_MENU = [
         label: "Importações",
         icon: "flight_land",
         navPerm: "navlinks:nav_financeiro",
-        children: [{ code: "I1", label: "Importações", icon: "local_shipping", href: "/Financeiro/importacoes", perm: "financeiro:view" }],
+        children: [{ label: "Importações", icon: "local_shipping", href: "/Financeiro/importacoes", perm: "financeiro:view" }],
       },
       {
         // Protótipo v699: V1 Custos por Viatura
@@ -344,7 +336,7 @@ export const APP_MENU = [
         icon: "local_shipping",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "V1", label: "Custos por Viatura", icon: "price_check", href: "/frota/custos", perm: "frota:view" },
+          { label: "Custos por Viatura", icon: "price_check", href: "/frota/custos", perm: "frota:view" },
         ],
       },
       {
@@ -353,10 +345,10 @@ export const APP_MENU = [
         icon: "folder_copy",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "D1", label: "Gestão Documental (X-Soft)", icon: "outgoing_mail", href: "/Financeiro/gestao-documental", perm: "financeiro:view" },
-          { code: "D2", label: "Transferências Internas", icon: "sync_alt", href: "/Financeiro/documentacao?ver=transferencias", perm: "financeiro:view" },
-          { code: "D3", label: "Encargos Bancários", icon: "account_balance_wallet", href: "/Financeiro/documentacao?ver=encargos", perm: "financeiro:view" },
-          { code: "D4", label: "Arquivo de Documentos", icon: "folder_open", href: "/Financeiro/arquivo-documentos", perm: "financeiro:view" },
+          { label: "Gestão Documental (X-Soft)", icon: "outgoing_mail", href: "/Financeiro/gestao-documental", perm: "financeiro:view" },
+          { label: "Transferências Internas", icon: "sync_alt", href: "/Financeiro/documentacao?ver=transferencias", perm: "financeiro:view" },
+          { label: "Encargos Bancários", icon: "account_balance_wallet", href: "/Financeiro/documentacao?ver=encargos", perm: "financeiro:view" },
+          { label: "Arquivo de Documentos", icon: "folder_open", href: "/Financeiro/arquivo-documentos", perm: "financeiro:view" },
         ],
       },
       {
@@ -365,8 +357,8 @@ export const APP_MENU = [
         icon: "verified",
         navPerm: "navlinks:nav_financeiro",
         children: [
-          { code: "AU1", label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
-          { code: "AU2", label: "Matriz de Aprovação", icon: "account_tree", href: "/Financeiro/matriz-aprovacao", perm: "financeiro:view|pedidosExtras:approve" },
+          { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
+          { label: "Matriz de Aprovação", icon: "account_tree", href: "/Financeiro/matriz-aprovacao", perm: "financeiro:view|pedidosExtras:approve" },
         ],
       },
       {
@@ -376,18 +368,18 @@ export const APP_MENU = [
         autoBadge: true,
         children: [
           // Protótipo v699: RG1 Produtos · RG2 Categorias · RG3 Terceiros · RG4 Obras · RG5 Frota · RG6 Seguros · RG8 Centros de Custo · RG9 Bancos
-          { code: "RG1", label: "Produtos e Serviços", icon: "inventory_2", href: "/produtos", navPerm: "navlinks:nav_financeiro", perm: "materiais:view" },
-          { code: "RG3", label: "Terceiros", icon: "groups", href: "/registos/terceiros/lista", navPerm: "navlinks:nav_financeiro", perm: "fornecedores:view|clientes:view" },
-          { code: "RG4", label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
-          { code: "RG5", label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
-          { code: "RG6", label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Produtos e Serviços", icon: "inventory_2", href: "/produtos", navPerm: "navlinks:nav_financeiro", perm: "materiais:view" },
+          { label: "Terceiros", icon: "groups", href: "/registos/terceiros/lista", navPerm: "navlinks:nav_financeiro", perm: "fornecedores:view|clientes:view" },
+          { label: "Obras", icon: "apartment", href: "/registos/obras", navPerm: "navlinks:nav_financeiro", perm: "obras:create" },
+          { label: "Frota", icon: "local_shipping", href: "/frota/viaturas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
+          { label: "Seguros", icon: "verified_user", href: "/frota/seguros", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Pneus", icon: "tire_repair", href: "/frota/pneus", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Peças e Stock", icon: "inventory_2", href: "/frota/pecas", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Histórico por Viatura", icon: "history", href: "/frota/historico", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
           { label: "Relatórios", icon: "analytics", href: "/frota/relatorios", navPerm: "navlinks:nav_financeiro", perm: "frota:view" },
-          { code: "RG8", label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { code: "RG9", label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
-          { code: "RG10", label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Centros de Custo", icon: "account_tree", href: "/Financeiro/centros-custo", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Bancos", icon: "account_balance", href: "/Financeiro/bancos", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
+          { label: "Registos Apagados", icon: "delete_history", href: "/Financeiro/registos-apagados", navPerm: "navlinks:nav_financeiro", perm: "financeiro:view" },
           { label: "Tipo de Custo (Produto ou Serviço)", icon: "category", href: "/registos/tipo-custo", perm: "financeiro:view|pedidosExtras:view" },
           { label: "Categorias de Custo", icon: "account_tree", href: "/registos/categorias-custo", perm: "financeiro:view|pedidosExtras:view" },
           { label: "Subcategorias de Custo", icon: "subdirectory_arrow_right", href: "/registos/subcategorias-custo", perm: "financeiro:view|pedidosExtras:view" },
@@ -402,8 +394,8 @@ export const APP_MENU = [
     icon: "local_shipping",
     navPerm: "navlinks:nav_frota|navlinks:nav_oficina",
     children: [
-      { code: "V3", label: "Frota", icon: "airport_shuttle", href: "/frota/viaturas", navPerm: "navlinks:nav_frota", perm: "frota:view" },
-      { code: "V1", label: "Painel de Gestão", icon: "insights", href: "/frota/painel", navPerm: "navlinks:nav_frota", perm: "frota:view" },
+      { label: "Frota", icon: "airport_shuttle", href: "/frota/viaturas", navPerm: "navlinks:nav_frota", perm: "frota:view" },
+      { label: "Painel de Gestão", icon: "insights", href: "/frota/painel", navPerm: "navlinks:nav_frota", perm: "frota:view" },
       { label: "Configurações", icon: "settings", href: "/frota/configuracoes", navPerm: "navlinks:nav_frota", perm: "frota:view" },
       {
         // Protótipo v667: Oficina (Calendário · Ordens de Trabalho · Material · Indicadores)
@@ -417,7 +409,7 @@ export const APP_MENU = [
           { label: "Indicadores", icon: "monitoring", href: "/frota/indicadores", perm: "oficina:view|frota:view" },
         ],
       },
-      { code: "AU", label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
   {
@@ -428,22 +420,22 @@ export const APP_MENU = [
     icon: "badge",
     navPerm: "navlinks:nav_rh",
     children: [
-      { code: "R0", label: "Painel de Recursos Humanos", icon: "insights", href: "/rh/painel", perm: "rh:view" },
+      { label: "Painel de Recursos Humanos", icon: "insights", href: "/rh/painel", perm: "rh:view" },
       {
         label: "Registos",
         icon: "folder_shared",
         children: [
-          { code: "R1", label: "Funcionários", icon: "badge", href: "/rh/funcionarios", perm: "rh:view&cadastros:view" },
-          { code: "R5", label: "Seguros Obrigatórios", icon: "verified_user", href: "/rh/seguros", perm: "rh:view" },
+          { label: "Funcionários", icon: "badge", href: "/rh/funcionarios", perm: "rh:view&cadastros:view" },
+          { label: "Seguros Obrigatórios", icon: "verified_user", href: "/rh/seguros", perm: "rh:view" },
         ],
       },
       {
         label: "Pedidos de Pagamento",
         icon: "payments",
         children: [
-          { code: "R2", label: "Pedidos de Pagamento", icon: "request_quote", href: "/rh/pedidos", perm: "rh:view" },
+          { label: "Pedidos de Pagamento", icon: "request_quote", href: "/rh/pedidos", perm: "rh:view" },
           // O Centro de Pagamentos é do Financeiro: só aparece a quem também tem esse acesso.
-          { code: "R2+", label: "Todos os Pedidos de Pagamento", icon: "list_alt", href: "/Financeiro/centro-pagamentos?area=rh", perm: "rh:view&financeiro:view" },
+          { label: "Todos os Pedidos de Pagamento", icon: "list_alt", href: "/Financeiro/centro-pagamentos?area=rh", perm: "rh:view&financeiro:view" },
         ],
       },
       {
@@ -451,12 +443,12 @@ export const APP_MENU = [
         label: "Salários",
         icon: "payments",
         children: [
-          { code: "R3", label: "Folha de Salários", icon: "table_view", href: "/rh/folha", perm: "rh:view&rh:ver_salarios" },
-          { code: "R4", label: "Salários por Funcionário", icon: "person_search", href: "/rh/salarios", perm: "rh:view&rh:ver_salarios" },
-          { code: "R6", label: "Custos por Cargo e Departamento", icon: "donut_small", href: "/rh/custos", perm: "rh:view&rh:ver_salarios" },
+          { label: "Folha de Salários", icon: "table_view", href: "/rh/folha", perm: "rh:view&rh:ver_salarios" },
+          { label: "Salários por Funcionário", icon: "person_search", href: "/rh/salarios", perm: "rh:view&rh:ver_salarios" },
+          { label: "Custos por Cargo e Departamento", icon: "donut_small", href: "/rh/custos", perm: "rh:view&rh:ver_salarios" },
         ],
       },
-      { code: "AU", label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
+      { label: "Autorizações", icon: "approval", href: "/Financeiro/autorizacoes", perm: "financeiro:view|pedidosExtras:approve" },
     ],
   },
 ];
@@ -570,8 +562,6 @@ function createMenuLink(definition, source, variant) {
   }
 
   const badgeHtml = definition.badge ? `<span class="app-sidebar-badge">${definition.badge}</span>` : "";
-  // Plano v746 (secção 5): o código do ecrã do protótipo (F0, P1, T2, V3, R2…)
-  if (definition.code) link.setAttribute("data-scr", definition.code);
 
   if (variant === "sidebar") {
     link.innerHTML = `
@@ -796,45 +786,6 @@ function setActiveState(sidebar = document.getElementById("appPrimarySidebar"), 
     if (active) group.open = true;
   });
   ensureActiveLinkVisible(sidebar, opts);
-  marcarCodigoDoEcra(sidebar);
-}
-
-/**
- * Plano v746 (secção 5): o título da página mostra o código do ecrã do link ativo (como o
- * «num» do protótipo). Vai num atributo e o CSS desenha-o, para não se perder quando a página
- * reescreve o texto do título.
- */
-// Ecrãs do protótipo que não têm entrada própria no menu (abrem-se de outro ecrã).
-const CODIGOS_SEM_MENU = {
-  "/frota/alertas": "V2",
-  "/frota/viatura": "V3",
-  "/frota/historico": "V3B",
-  "/frota/motoristas": "V4",
-  "/frota/abastecimentos": "V5",
-  "/frota/manutencoes": "V6",
-  "/frota/planos": "V7",
-  "/frota/ocorrencias": "V8",
-  "/frota/documentos": "V9",
-  "/frota/pneus": "V11",
-  "/frota/pecas": "V12",
-  "/frota/relatorios": "V14",
-};
-
-function marcarCodigoDoEcra(sidebar) {
-  const h1 = document.querySelector("main h1, h1.finance-title, h1.cm-title");
-  if (!h1) return;
-  // só o link desta página (não o que acende por ser da mesma família, ex.: Painel de Gestão da Frota)
-  const exato = (a) => {
-    const ap = a.getAttribute("data-active-path");
-    if (ap ? locationMatchesHref(ap) : locationMatchesHref(a.getAttribute("href"))) return true;
-    const also = a.getAttribute("data-also-active");
-    return Boolean(also && also.split(",").some((p) => locationMatchesHref(p)));
-  };
-  const ativo = [...(sidebar || document).querySelectorAll("a.app-sidebar-link.is-active[data-scr]"), ...document.querySelectorAll("#navMenu a.is-active[data-scr]")].find(exato);
-  const caminho = window.location.pathname.replace(/\/+$/, "");
-  const code = ativo?.getAttribute("data-scr") || CODIGOS_SEM_MENU[caminho] || "";
-  if (code) h1.setAttribute("data-scr", code);
-  else h1.removeAttribute("data-scr");
 }
 
 function syncGroupVisibility(sidebar = document.getElementById("appPrimarySidebar")) {
