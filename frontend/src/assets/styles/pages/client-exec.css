@@ -276,7 +276,7 @@ body:has(.cd-page) {
   padding: clamp(1.4rem, 3vw, 2.4rem);
   border-radius: 28px;
   color: #fff;
-  background: linear-gradient(125deg, #0e1b2c 0%, #1b2f4d 52%, #14284c 100%);
+  background: #1b2f4d;
   box-shadow: 0 34px 70px -42px rgba(9, 20, 38, 0.85);
 }
 

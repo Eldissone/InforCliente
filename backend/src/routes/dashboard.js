@@ -2,6 +2,7 @@ const express = require("express");
 const { prisma } = require("../db");
 const { authRequired, requirePermission } = require("../middlewares/auth");
 const { asyncHandler } = require("../utils/http");
+const { getAccessibleProjectWhere } = require("../services/scopeService");
 
 const dashboardRoutes = express.Router();
 
@@ -473,12 +474,15 @@ dashboardRoutes.get(
     let where = { status: "OPEN" };
     if (userRole === "cliente") {
       // Alertas internos (ex.: alertas preditivos da IA) nunca vão para o portal do cliente.
+      // O escopo é exclusivamente do cliente do JWT: estar atribuído à equipa de
+      // uma obra de outro cliente não pode expor alertas dessa obra.
       where.internal = false;
-      where.OR = [
-        ...(scopedClientId ? [{ clientId: scopedClientId }] : []),
-        ...(scopedClientId ? [{ project: { is: { clientId: scopedClientId } } }] : []),
-        { project: { is: { assignedUsers: { some: { id: req.user.sub } } } } }
-      ];
+      where.OR = scopedClientId
+        ? [
+            { clientId: scopedClientId },
+            { project: { is: { clientId: scopedClientId } } },
+          ]
+        : [{ id: "__none__" }];
     }
 
     const alerts = await prisma.alert.findMany({
@@ -509,8 +513,21 @@ dashboardRoutes.get(
     const clientId = req.user.clientId; // Pode ser null
 
     const { start, end } = req.query;
-    const dateStart = start ? new Date(start) : null;
-    const dateEnd = end ? new Date(end) : null;
+    const parseDate = (value, field) => {
+      if (!value) return null;
+      const parsed = new Date(String(value));
+      if (Number.isNaN(parsed.getTime())) {
+        const err = new Error(`INVALID_${field}`);
+        err.status = 400;
+        throw err;
+      }
+      return parsed;
+    };
+    const dateStart = parseDate(start, "START_DATE");
+    const dateEnd = parseDate(end, "END_DATE");
+    if (dateStart && dateEnd && dateStart > dateEnd) {
+      return res.status(400).json({ error: "INVALID_DATE_RANGE" });
+    }
 
     const paymentFilter = {
       status: "CONFIRMADO",
@@ -524,14 +541,9 @@ dashboardRoutes.get(
         : {}),
     };
 
-    // 1. Buscar todos os projetos do cliente
+    // 1. Buscar todos os projetos do cliente (escopo exclusivo do clientId)
     const projects = await prisma.project.findMany({
-      where: {
-        OR: [
-          ...(clientId ? [{ clientId }] : []),
-          { assignedUsers: { some: { id: req.user.sub } } }
-        ]
-      },
+      where: getAccessibleProjectWhere(req),
       include: {
         payments: { where: paymentFilter },
       },

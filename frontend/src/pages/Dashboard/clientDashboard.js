@@ -392,7 +392,7 @@ function renderExecutiveHero(project, data) {
     const tone = isDone ? "done" : isLate ? "late" : "progress";
     const label = isDone ? "Concluída" : isLate ? "Prazo excedido" : "Em execução";
     statusEl.className = `cd-status cd-status--${tone}`;
-    statusEl.innerHTML = `<span class="cd-status__dot" aria-hidden="true"></span>${label}`;
+    statusEl.textContent = label;
   }
 
   const deadlineEl = document.getElementById("heroDeadline");

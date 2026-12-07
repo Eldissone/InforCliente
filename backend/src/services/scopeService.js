@@ -35,19 +35,23 @@ function getStaffOwnProjectCondition(req) {
 
 /**
  * Condição Prisma sobre Project visível ao chamador.
- * - cliente: clientId activo no JWT e/ou obras atribuídas
+ * - cliente: apenas obras do clientId activo no JWT. `assignedUsers` NÃO
+ *   alarga o escopo — ser membro da equipa de uma obra de outro cliente não
+ *   deve dar acesso ao portal desse cliente (isolamento entre inquilinos).
+ *   Só se não houver clientId (conta antiga sem vínculo) é que se aceitam
+ *   obras sem cliente atribuídas ao utilizador.
  * - staff own: assignedUsers
  * - resto: null (sem filtro extra)
  */
 function getAccessibleProjectWhere(req) {
   if (isClienteRole(req)) {
     const clientId = getClienteClientId(req);
+    if (clientId) return { clientId };
+
     const userId = req.user?.sub;
-    const or = [
-      ...(clientId ? [{ clientId }] : []),
-      ...(userId ? [{ assignedUsers: { some: { id: userId } } }] : []),
-    ];
-    return or.length ? { OR: or } : noProjectMatch();
+    return userId
+      ? { clientId: null, assignedUsers: { some: { id: userId } } }
+      : noProjectMatch();
   }
   return getStaffOwnProjectCondition(req);
 }

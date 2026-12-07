@@ -130,6 +130,15 @@ const fileUpload = multer({
   limits: { fileSize: 20 * 1024 * 1024 } // 20MB limit
 });
 
+function safeStorageFileName(name, fallback = "ficheiro") {
+  const base = path
+    .basename(String(name || ""))
+    .replace(/[^\w.\-() ]+/g, "_")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (base || fallback).slice(0, 120);
+}
+
 function getScopedClientId(req) {
   const role = (req.user?.role || "").toLowerCase();
   if (role !== "cliente") return null;
@@ -1439,15 +1448,25 @@ projectRoutes.get(
 
 projectRoutes.post(
   "/:id/files",
-  requireRole(["admin", "operador", "cliente"]),
+  // O portal do cliente é de leitura: só a equipa interna carrega documentos.
+  requireRole(["admin", "operador"]),
   fileUpload.single("file"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
     if (!req.file) throw new Error("FILE_REQUIRED");
     await ensureProjectReadable(req, id);
 
-    const extension = path.extname(req.file.originalname).toLowerCase();
-    const storagePath = `projects/${id}/files/${Date.now()}-${req.file.originalname}`;
+    const folderId = req.body.folderId || null;
+    if (folderId) {
+      const folder = await prisma.projectFolder.findFirst({
+        where: { id: String(folderId), projectId: id },
+        select: { id: true },
+      });
+      if (!folder) return res.status(400).json({ error: "INVALID_FOLDER" });
+    }
+
+    const safeName = safeStorageFileName(req.file.originalname);
+    const storagePath = `projects/${id}/files/${Date.now()}-${safeName}`;
 
     const publicUrl = await uploadToSupabase(storagePath, req.file.buffer, req.file.mimetype);
 
@@ -1458,8 +1477,8 @@ projectRoutes.post(
         mimeType: req.file.mimetype,
         size: req.file.size,
         path: publicUrl,
-        category: req.body.category || "OUTROS",
-        folderId: req.body.folderId || null,
+        category: String(req.body.category || "OUTROS").slice(0, 60),
+        folderId,
       },
     });
 
@@ -1929,8 +1948,8 @@ projectRoutes.post(
       return res.status(400).json({ error: "NO_FILE_UPLOADED" });
     }
 
-    const extension = path.extname(req.file.originalname).toLowerCase();
-    const storagePath = `projects/${id}/photos/${Date.now()}${extension}`;
+    const extension = path.extname(req.file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+    const storagePath = `projects/${id}/photos/${Date.now()}${extension || ".jpg"}`;
 
     const publicUrl = await uploadToSupabase(storagePath, req.file.buffer, req.file.mimetype);
 
