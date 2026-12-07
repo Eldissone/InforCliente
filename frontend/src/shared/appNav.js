@@ -572,18 +572,17 @@ function createMenuLink(definition, source, variant) {
   const badgeHtml = definition.badge ? `<span class="app-sidebar-badge">${definition.badge}</span>` : "";
   // Plano v746 (secção 5): o código do ecrã do protótipo (F0, P1, T2, V3, R2…)
   if (definition.code) link.setAttribute("data-scr", definition.code);
-  const codeHtml = definition.code ? `<span class="app-scr-code">${definition.code}</span>` : "";
 
   if (variant === "sidebar") {
     link.innerHTML = `
       <span class="app-sidebar-icon-wrap" aria-hidden="true">
         <span class="material-symbols-outlined">${definition.icon || "article"}</span>
       </span>
-      <span class="app-sidebar-label">${codeHtml}${definition.label}</span>
+      <span class="app-sidebar-label">${definition.label}</span>
       ${badgeHtml}
     `;
   } else {
-    link.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${definition.icon || "article"}</span><span>${codeHtml}${definition.label}</span>`;
+    link.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${definition.icon || "article"}</span><span>${definition.label}</span>`;
   }
   return link;
 }

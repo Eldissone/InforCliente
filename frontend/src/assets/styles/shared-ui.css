@@ -1731,17 +1731,7 @@ body:has(> #globalChatFab, > #globalHelpFab) {
   padding-bottom: 6.5rem;
 }
 
-/* Plano v746 (secção 5): código do ecrã do protótipo (F0, P1, T2, V3, R2…) no menu e no título */
-.app-scr-code {
-  display: inline-block;
-  min-width: 1.9rem;
-  margin-right: 0.4rem;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #1f7a42;
-  opacity: 0.85;
-}
+/* Plano v746 (secção 5): código do ecrã do protótipo (F0, P1, T2, V3, R2…) no título (no menu não) */
 h1[data-scr]::before {
   content: attr(data-scr);
   display: inline-block;
