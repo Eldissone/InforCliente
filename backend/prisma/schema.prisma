@@ -8,39 +8,47 @@ datasource db {
 }
 
 model User {
-  id                       String                    @id @default(cuid())
-  email                    String                    @unique
+  id                       String                      @id @default(cuid())
+  email                    String                      @unique
   name                     String?
   passwordHash             String
-  role                     Role                      @default(leitura)
-  createdAt                DateTime                  @default(now())
+  role                     Role                        @default(leitura)
+  createdAt                DateTime                    @default(now())
   clientId                 String?
   profilePic               String?
   items                    Item[]
-  client                   Client?                   @relation("PrimaryClient", fields: [clientId], references: [id])
+  client                   Client?                     @relation("PrimaryClient", fields: [clientId], references: [id])
   accounts                 UserClient[]
-  assignedProjects         Project[]                 @relation("AssignedUsers")
+  assignedProjects         Project[]                   @relation("AssignedUsers")
   dailyPlanTasks           DailyPlanTask[]
   permissions              UserPermission[]
   systemLogs               SystemLog[]
   profile                  UserProfile?
   presence                 UserPresence?
   conversationParticipants ConversationParticipant[]
-  sentMessages             Message[]                 @relation("MessageSender")
+  sentMessages             Message[]                   @relation("MessageSender")
   messageReads             MessageRead[]
-  mentionsReceived         Mention[]                 @relation("MentionsReceived")
+  mentionsReceived         Mention[]                   @relation("MentionsReceived")
   notifications            Notification[]
   notificationPreference   UserNotificationPreference?
   aiRequests               AiRequestLog[]
   aiConversations          AiConversation[]
   aiDigests                AiDigest[]
   permissionAuditLogs      PermissionAuditLog[]
-  helpTicketsCreated       HelpTicket[]              @relation("HelpTicketAuthor")
-  helpTicketsResolved      HelpTicket[]              @relation("HelpTicketResolver")
-  contactsCreated          Contact[]                 @relation("ContactCreatedBy")
-  sectorsCreated           Sector[]                  @relation("SectorCreatedBy")
-  personnelCreated         Personnel[]               @relation("PersonnelCreatedBy")
-  registryImportBatches    RegistryImportBatch[]     @relation("RegistryImportBatchCreatedBy")
+  helpTicketsCreated       HelpTicket[]                @relation("HelpTicketAuthor")
+  helpTicketsResolved      HelpTicket[]                @relation("HelpTicketResolver")
+  contactsCreated          Contact[]                   @relation("ContactCreatedBy")
+  sectorsCreated           Sector[]                    @relation("SectorCreatedBy")
+  personnelCreated         Personnel[]                 @relation("PersonnelCreatedBy")
+  registryImportBatches    RegistryImportBatch[]       @relation("RegistryImportBatchCreatedBy")
+  budgetsCreated           Budget[]                    @relation("BudgetCreatedBy")
+  baremItemsCreated        BaremItem[]                 @relation("BaremCreatedBy")
+  baremPriceChanges        BaremPriceHistory[]         @relation("BaremPriceChangedBy")
+  companySettingsUpdated   CompanySetting[]            @relation("CompanySettingUpdatedBy")
+  proposalsCreated         Proposal[]                  @relation("ProposalCreatedBy")
+  proposalsSent            Proposal[]                  @relation("ProposalSentBy")
+  requisitionsRequested    MaterialRequisition[]       @relation("RequisitionRequestedBy")
+  requisitionsApproved     MaterialRequisition[]       @relation("RequisitionApprovedBy")
 
   @@index([clientId])
 }
@@ -169,14 +177,14 @@ enum NotificationPriority {
 }
 
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  title     String
-  body      String?
-  link      String?
-  read      Boolean          @default(false)
-  metadata  Json?
+  id         String               @id @default(cuid())
+  userId     String
+  type       NotificationType
+  title      String
+  body       String?
+  link       String?
+  read       Boolean              @default(false)
+  metadata   Json?
   /// Prioridade define o som/destaque no frontend (URGENT = alarme).
   priority   NotificationPriority @default(NORMAL)
   /// Obra a que a notificação diz respeito (filtros e silenciar por obra).
@@ -185,9 +193,11 @@ model Notification {
   /// fundidas numa só (groupCount conta as ocorrências; createdAt = última).
   groupKey   String?
   groupCount Int                  @default(1)
-  createdAt DateTime         @default(now())
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project   Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  /// Quando o utilizador a limpou do centro de notificações (deixa de ser listada).
+  clearedAt  DateTime?
+  createdAt  DateTime             @default(now())
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project    Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([userId, read, createdAt])
   @@index([userId, groupKey])
@@ -257,6 +267,7 @@ model Client {
   primaryUsers User[]             @relation("PrimaryClient")
   users        UserClient[]
   invoices     Invoice[]
+  budgets      Budget[]
 
   @@index([name])
   @@index([status])
@@ -322,6 +333,9 @@ model Project {
   progressHistory      ProjectProgressHistory[]
   progressTasks        ProjectProgressTask[]
   measurementReports   MeasurementReport[]
+  plannedMeasurements  PlannedMeasurement[]
+  cardAllocations      CardAllocation[]
+  financings           Financing[]
   transactions         ProjectTransaction[]
   stockMovements       StockMovement[]
   warehouses           Warehouse[]
@@ -341,20 +355,21 @@ model Project {
   pauses               ProjectPause[]
   projectContacts      ProjectContact[]
   invoices             Invoice[]
-  guaranteeReleases    GuaranteeRelease[]
   bankMovements        BankMovement[]
-  paymentRequests      PaymentRequest[]
   notifications        Notification[]
+  materialRequisitions MaterialRequisition[]
   aiExclusion          AiDataExclusion?
   aiConversations      AiConversation[]
+  /// Orçamento que originou esta obra (adjudicação)
+  sourceBudget         Budget?
 
   // ─── Configuração de faturação da obra (Área Financeira) ───
-  billingVatCativo          Boolean  @default(false) // IVA cativo: recebimento não considera IVA
-  billingVatCativoPercent   Decimal? @db.Decimal(5, 2) // % do IVA cativo pelo cliente (0, 50, 100)
-  billingVatPercent         Decimal? @db.Decimal(5, 2) // % IVA aplicada
-  billingWithholdingPercent Decimal? @db.Decimal(5, 2) // % Retenção na Fonte
-  billingCarPercent         Decimal? @db.Decimal(5, 2) // % Seguro CAR
-  billingGuaranteePercent   Decimal? @db.Decimal(5, 2) // % Garantia
+  billingVatCativo          Boolean           @default(false) // IVA cativo: recebimento não considera IVA
+  billingVatPercent         Decimal?          @db.Decimal(5, 2) // % IVA aplicada
+  billingWithholdingPercent Decimal?          @db.Decimal(5, 2) // % Retenção na Fonte
+  billingCarPercent         Decimal?          @db.Decimal(5, 2) // % Seguro CAR
+  billingGuaranteePercent   Decimal?          @db.Decimal(5, 2) // % Garantia
+  purchaseRequests          PurchaseRequest[]
 
   @@index([name])
   @@index([status])
@@ -475,30 +490,30 @@ model InteractionEvent {
 }
 
 model Alert {
-  id        String        @id @default(cuid())
-  severity  AlertSeverity @default(MEDIUM)
-  status    AlertStatus   @default(OPEN)
-  title     String
-  body      String?
-  createdAt DateTime      @default(now())
-  clientId  String?
-  projectId String?
+  id               String        @id @default(cuid())
+  severity         AlertSeverity @default(MEDIUM)
+  status           AlertStatus   @default(OPEN)
+  title            String
+  body             String?
+  createdAt        DateTime      @default(now())
+  clientId         String?
+  projectId        String?
   /// Alertas da IA (Fase 3.2): CHAIN_DELAY | MATERIAL_SHORTAGE | STALLED_NEED | BUDGET_OVERRUN
-  kind          String?
+  kind             String?
   /// Identifica a situação (ex.: "MATERIAL_SHORTAGE:obra:produto") para não repetir o alerta.
-  fingerprint   String?   @unique
+  fingerprint      String?       @unique
   /// Factos do sistema que deram origem ao alerta.
-  metadata      Json?
+  metadata         Json?
   /// Explicação/sugestão escrita pela IA a partir dos factos (opcional).
-  aiExplanation String?
+  aiExplanation    String?
   /// Interno: nunca mostrado a utilizadores com perfil cliente.
-  internal      Boolean   @default(false)
-  lastSeenAt    DateTime?
-  resolvedAt    DateTime?
+  internal         Boolean       @default(false)
+  lastSeenAt       DateTime?
+  resolvedAt       DateTime?
   /// Gravidade com que o alerta já foi enviado como urgente (evita repetir).
   notifiedSeverity String?
-  client    Client?       @relation(fields: [clientId], references: [id])
-  project   Project?      @relation(fields: [projectId], references: [id])
+  client           Client?       @relation(fields: [clientId], references: [id])
+  project          Project?      @relation(fields: [projectId], references: [id])
 
   @@index([status, severity, createdAt])
   @@index([projectId, status])
@@ -568,6 +583,21 @@ model MeasurementReport {
   @@index([projectId, reportDate])
 }
 
+/// R3: auto previsto (planeado), à parte dos autos de medição — só entra na
+/// previsão de recebimentos, nunca no medido nem no progresso da obra.
+model PlannedMeasurement {
+  id          String   @id @default(cuid())
+  projectId   String
+  number      Int
+  plannedDate DateTime
+  value       Decimal  @db.Decimal(18, 2)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, plannedDate])
+}
+
 model ProjectPayment {
   id               String        @id @default(cuid())
   projectId        String
@@ -585,43 +615,65 @@ model ProjectPayment {
 }
 
 model Warehouse {
-  id              String           @id @default(cuid())
-  name            String
-  type            WarehouseType    @default(CENTRAL)
-  active          Boolean          @default(true)
-  visibleToClient Boolean          @default(false)
-  projectId       String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  items           Item[]
-  targetItems     Item[]           @relation("ItemTargetWarehouse")
-  movements       StockMovement[]
-  project         Project?         @relation(fields: [projectId], references: [id])
-  stock           WarehouseStock[]
+  id               String                @id @default(cuid())
+  name             String
+  type             WarehouseType         @default(CENTRAL)
+  active           Boolean               @default(true)
+  visibleToClient  Boolean               @default(false)
+  projectId        String?
+  /// Plano v746 (S6): onde fica o armazém e quem responde por ele
+  location         String?
+  responsible      String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  items            Item[]
+  targetItems      Item[]                @relation("ItemTargetWarehouse")
+  movements        StockMovement[]
+  project          Project?              @relation(fields: [projectId], references: [id])
+  stock            WarehouseStock[]
+  requisitionsFrom MaterialRequisition[] @relation("RequisitionSourceWarehouse")
+  requisitionsTo   MaterialRequisition[] @relation("RequisitionTargetWarehouse")
 
   @@index([projectId])
 }
 
 model Product {
-  id                 String                @id @default(cuid())
-  sku                String?               @unique
-  barcode            String?               @unique
-  name               String
-  description        String?
-  image              String?
-  category           ProductCategory       @default(MATERIAL)
-  unit               ProductUnit           @default(UN)
-  minStock           Decimal               @default(0) @db.Decimal(16, 4)
-  active             Boolean               @default(true)
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
-  items              Item[]
-  movements          StockMovement[]
-  stock              WarehouseStock[]
-  dailyPlanMaterials DailyPlanMaterial[]
-  projectPlans       ProjectMaterialPlan[]
-  aliases            ProductAlias[]
-  supplierProducts   SupplierProduct[]
+  id                   String                    @id @default(cuid())
+  sku                  String?                   @unique
+  barcode              String?                   @unique
+  name                 String
+  description          String?
+  image                String?
+  category             ProductCategory           @default(MATERIAL)
+  unit                 ProductUnit               @default(UN)
+  minStock             Decimal                   @default(0) @db.Decimal(16, 4)
+  active               Boolean                   @default(true)
+  /// RG1 (protótipo): PRODUTO ou SERVICO
+  kind                 String                    @default("PRODUTO")
+  /// RG1 (protótipo v675): criado num pedido por quem não gere o catálogo — fica
+  /// provisório até as Compras o validarem (ou recusarem).
+  provisional          Boolean                   @default(false)
+  provisionalBy        String?
+  provisionalAt        DateTime?
+  /// Condição: COMERCIAL (orçamentos e propostas), COMPRA (compras e pedidos de pagamento) e outras
+  conditions           String[]                  @default([])
+  vatPercent           Decimal?                  @db.Decimal(5, 2)
+  withholdingPercent   Decimal?                  @db.Decimal(5, 2)
+  notes                String?
+  catalogCategoryId    String?
+  catalogSubcategoryId String?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+  catalogCategory      CatalogCategory?          @relation("ProdutoCategoria", fields: [catalogCategoryId], references: [id], onDelete: SetNull)
+  catalogSubcategory   CatalogCategory?          @relation("ProdutoSubcategoria", fields: [catalogSubcategoryId], references: [id], onDelete: SetNull)
+  items                Item[]
+  movements            StockMovement[]
+  stock                WarehouseStock[]
+  dailyPlanMaterials   DailyPlanMaterial[]
+  projectPlans         ProjectMaterialPlan[]
+  aliases              ProductAlias[]
+  supplierProducts     SupplierProduct[]
+  requisitionItems     MaterialRequisitionItem[]
 }
 
 model ProductAlias {
@@ -641,6 +693,9 @@ model WarehouseStock {
   productId   String
   ownerId     String?
   quantity    Decimal   @default(0) @db.Decimal(16, 4)
+  /// Custo medio ponderado deste produto NESTE armazem, mantido a cada entrada.
+  /// O custo da obra nasce na saida, a este valor.
+  avgCost     Decimal?  @db.Decimal(16, 4)
   updatedAt   DateTime  @updatedAt
   product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
@@ -666,6 +721,10 @@ model Item {
   assignedAt        DateTime?
   imageUrl          String?
   returnedAt        DateTime?
+  /// S5 Ferramentas e Equipamentos: quem tem a ferramenta (pessoa, mesmo sem conta no sistema)
+  responsibleName   String?
+  /// [{ d, por, a, t }] — transferências, avarias, reparações e baixas (com o motivo)
+  history           Json       @default("[]")
   product           Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   responsible       User?      @relation(fields: [responsibleId], references: [id])
   warehouse         Warehouse? @relation(fields: [warehouseId], references: [id])
@@ -676,12 +735,12 @@ model Item {
 }
 
 model StockMovement {
-  id              String         @id @default(cuid())
+  id              String               @id @default(cuid())
   projectId       String?
   type            MovementType
-  quantity        Decimal        @db.Decimal(16, 4)
+  quantity        Decimal              @db.Decimal(16, 4)
   notes           String?
-  createdAt       DateTime       @default(now())
+  createdAt       DateTime             @default(now())
   evidenceUrl     String?
   vehicleImageUrl String?
   ownerId         String?
@@ -695,12 +754,20 @@ model StockMovement {
   costDocNumber   String?
   costConfirmedAt DateTime?
   costConfirmedBy String?
+  /// Custo unitario usado neste movimento (entrada: o de compra; saida: o custo medio
+  /// do armazem no momento). Gravado quando o movimento e feito, para o custo da obra
+  /// nao mudar quando o custo medio mudar depois.
+  unitCost        Decimal?             @db.Decimal(16, 4)
+  totalValue      Decimal?             @db.Decimal(16, 2)
+  /// Requisicao de material que originou este movimento, quando ha.
+  requisitionId   String?
   photos          ProjectPhoto[]
-  product         Product        @relation(fields: [productId], references: [id])
-  project         Project?       @relation(fields: [projectId], references: [id])
-  warehouse       Warehouse      @relation(fields: [warehouseId], references: [id])
-  sourceQuote     NeedQuote?     @relation(fields: [sourceQuoteId], references: [id], onDelete: SetNull)
-  dailyPlan       DailyPlan?     @relation(fields: [dailyPlanId], references: [id], onDelete: SetNull)
+  product         Product              @relation(fields: [productId], references: [id])
+  project         Project?             @relation(fields: [projectId], references: [id])
+  warehouse       Warehouse            @relation(fields: [warehouseId], references: [id])
+  sourceQuote     NeedQuote?           @relation(fields: [sourceQuoteId], references: [id], onDelete: SetNull)
+  dailyPlan       DailyPlan?           @relation(fields: [dailyPlanId], references: [id], onDelete: SetNull)
+  requisition     MaterialRequisition? @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
 
   @@index([sourceQuoteId])
   @@index([dailyPlanId])
@@ -708,47 +775,47 @@ model StockMovement {
 }
 
 model ProjectPhoto {
-  id          String         @id @default(cuid())
-  projectId   String
-  movementId  String?
-  path        String
-  lat         Decimal?       @db.Decimal(10, 8)
-  lng         Decimal?       @db.Decimal(11, 8)
-  takenAt     DateTime?
-  description String?
-  createdAt   DateTime       @default(now())
-  itemId      String?
+  id                 String              @id @default(cuid())
+  projectId          String
+  movementId         String?
+  path               String
+  lat                Decimal?            @db.Decimal(10, 8)
+  lng                Decimal?            @db.Decimal(11, 8)
+  takenAt            DateTime?
+  description        String?
+  createdAt          DateTime            @default(now())
+  itemId             String?
   /// Tarefa WBS a que a foto foi associada (sugerida pela IA e confirmada por uma pessoa).
-  progressTaskId String?
+  progressTaskId     String?
   /// Última análise da IA: { caption, taskId, taskConfidence, risks[], ppe, model }.
-  aiAnalysis     Json?
-  aiAnalyzedAt   DateTime?
-  movement    StockMovement? @relation(fields: [movementId], references: [id])
-  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  aiAnalysis         Json?
+  aiAnalyzedAt       DateTime?
+  movement           StockMovement?      @relation(fields: [movementId], references: [id])
+  project            Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   safetyObservations SafetyObservation[]
 }
 
 /// Histórico de segurança da obra (Fase 3.5). Os riscos vistos pela IA nas fotos
 /// ficam SUGGESTED até uma pessoa os confirmar ou descartar.
 model SafetyObservation {
-  id          String        @id @default(cuid())
-  projectId   String
-  photoId     String?
+  id             String        @id @default(cuid())
+  projectId      String
+  photoId        String?
   /// AI_PHOTO | MANUAL
-  source      String        @default("AI_PHOTO")
+  source         String        @default("AI_PHOTO")
   /// PPE (EPI) | FALL (queda em altura) | HOUSEKEEPING (arrumação) | MACHINERY | ELECTRICAL | EXCAVATION | OTHER
-  category    String
-  severity    AlertSeverity @default(MEDIUM)
-  description String
+  category       String
+  severity       AlertSeverity @default(MEDIUM)
+  description    String
   /// SUGGESTED | CONFIRMED | DISMISSED | RESOLVED
-  status      String        @default("SUGGESTED")
+  status         String        @default("SUGGESTED")
   reviewedById   String?
   reviewedByName String?
-  reviewedAt  DateTime?
-  reviewNotes String?
-  createdAt   DateTime      @default(now())
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  photo       ProjectPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?
+  reviewNotes    String?
+  createdAt      DateTime      @default(now())
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  photo          ProjectPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
 
   @@index([projectId, status, createdAt])
   @@index([photoId])
@@ -824,6 +891,10 @@ enum ProductUnit {
   PAR
   MT2
   MT3
+  TON
+  H
+  DIA
+  MES
 }
 
 enum ItemStatus {
@@ -854,6 +925,8 @@ enum Role {
   admin
   operador
   financeiro
+  /// Recursos Humanos: área RH (funcionários, salários, pedidos de pessoal)
+  rh
   tecnico
   supervisor
   leitura
@@ -1054,21 +1127,22 @@ model ProjectMaterialPlan {
 // =============================================
 
 model CostCenter {
-  id                 String               @id @default(cuid())
-  projectId          String
-  code               String
-  name               String
-  currency           String               @default("AOA")
-  active             Boolean              @default(true)
-  requiresQuotation  Boolean              @default(true)
-  createdAt          DateTime             @default(now())
-  project            Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  needs              WorkNeed[]
-  payments           CostPayment[]
-  transactions       ProjectTransaction[]
-  extraRequests      ExtraRequest[]
-  freightAllocations FreightAllocation[]
-  purchaseOrders     PurchaseOrder[]
+  id                   String                @id @default(cuid())
+  projectId            String
+  code                 String
+  name                 String
+  currency             String                @default("AOA")
+  active               Boolean               @default(true)
+  requiresQuotation    Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  project              Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  needs                WorkNeed[]
+  materialRequisitions MaterialRequisition[]
+  payments             CostPayment[]
+  transactions         ProjectTransaction[]
+  extraRequests        ExtraRequest[]
+  freightAllocations   FreightAllocation[]
+  purchaseOrders       PurchaseOrder[]
 
   @@unique([projectId, code])
   @@index([projectId])
@@ -1101,6 +1175,8 @@ model WorkNeed {
   notes                  String?
   extraRequestId         String?
   purchaseOrderId        String?
+  /// Plano v746 Fase C: o Pedido de Compra que pediu esta cotação
+  purchaseRequestId      String?
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
   project                Project?             @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -1108,6 +1184,7 @@ model WorkNeed {
   budgetLine             ProjectBudgetLine?   @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
   extraRequest           ExtraRequest?        @relation(fields: [extraRequestId], references: [id], onDelete: SetNull)
   purchaseOrder          PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  purchaseRequest        PurchaseRequest?     @relation(fields: [purchaseRequestId], references: [id], onDelete: SetNull)
   payments               CostPayment[]
   quotes                 NeedQuote[]
   installments           PaymentInstallment[]
@@ -1116,6 +1193,49 @@ model WorkNeed {
   @@index([budgetLineId])
   @@index([extraRequestId])
   @@index([purchaseOrderId])
+  @@index([purchaseRequestId])
+}
+
+/// Plano v746 Fase C (protótipo v669 «Compras»): o Pedido de Compra — a porta de entrada de todas
+/// as compras (Obras, Frota / Oficina e Sede). Fases: Pedido → Em Cotação → Por Aprovar →
+/// Encomendado → Em Entrega → Entregue (ou Cancelado). Conversa e histórico no próprio pedido.
+model PurchaseRequest {
+  id              String    @id @default(cuid())
+  /// CP-AAAA-NNNN
+  number          String    @unique
+  title           String
+  /// OBRA · FROTA · OFICINA · SEDE
+  area            String    @default("OBRA")
+  projectId       String?
+  vehicle         String?
+  urgent          Boolean   @default(false)
+  neededBy        DateTime?
+  justification   String?
+  /// [{ desc, un, q, obs, productId? }]
+  items           Json      @default("[]")
+  /// PEDIDO · EM_COTACAO · POR_APROVAR · ENCOMENDADO · EM_ENTREGA · ENTREGUE · CANCELADO
+  phase           String    @default("PEDIDO")
+  /// a escolha feita no mapa comparativo, as aprovações por escalão e as notas de encomenda (fases seguintes)
+  choice          Json?
+  approvals       Json      @default("{}")
+  orderNotes      Json      @default("[]")
+  /// [{ d, por, porId, t, lado: "req" | "comp" }]
+  chat            Json      @default("[]")
+  /// [{ d, por, t }]
+  history         Json      @default("[]")
+  /// a requisição interna que originou o pedido, quando há
+  requisitionId   String?
+  requestedById   String?
+  requestedByName String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  project Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  needs   WorkNeed[]
+
+  @@index([phase])
+  @@index([projectId])
+  @@index([createdAt])
 }
 
 model CostPayment {
@@ -1224,6 +1344,7 @@ model PettyCashFund {
   movements             PettyCashMovement[]
   extraRequests         ExtraRequest[]
   reinforcementRequests PettyCashReinforcementRequest[]
+  purchaseOrders        PurchaseOrder[]
 
   @@index([projectId])
 }
@@ -1254,6 +1375,19 @@ model PettyCashCard {
   currentBalance   Decimal           @default(0) @db.Decimal(16, 2)
   active           Boolean           @default(true)
   createdAt        DateTime          @default(now())
+  /// Protótipo v742/v746 — estado do cartão da conta (Gerir Cartão).
+  /// «Tem Cartão?» da ficha da conta.
+  hasCard          Boolean           @default(true)
+  /// ATIVO | PEDIDO (novo cartão pedido) | ANULADO (a conta pode continuar ativa)
+  cardStatus       String            @default("ATIVO")
+  /// O que aconteceu ao cartão anulado: Estragado, Perdido / Roubado, Bloqueado, Outro, Caducado
+  cardReason       String?
+  /// Pedido de novo cartão: { em, por, motivo }
+  cardRequest      Json?
+  /// Histórico de cada conta: [{ d, por, t }]
+  cardHistory      Json              @default("[]")
+  /// Cartões que a conta já teve: [{ ult4, validade, ate, motivo, por }]
+  previousCards    Json              @default("[]")
 
   fund                  PettyCashFund                   @relation(fields: [fundId], references: [id], onDelete: Cascade)
   movements             PettyCashMovement[]
@@ -1262,11 +1396,35 @@ model PettyCashCard {
   bankStatements        BankStatement[]
   bankMovements         BankMovement[]
   bankBalances          BankBalance[]
+  allocations           CardAllocation[]
 
   @@index([fundId])
 }
 
 // Histórico auditável de todas as movimentações de um Fundo de Maneio.
+/// T6 Alocação de Cartões: a quem (e a que obra) um cartão está entregue, de/até.
+model CardAllocation {
+  id          String    @id @default(cuid())
+  cardId      String
+  responsible String
+  projectId   String?
+  /// Onde está o cartão quando não está numa obra (ex.: «SNG - R. Sul», «Viagem ao Cunene»)
+  location    String?
+  startDate   DateTime
+  endDate     DateTime?
+  /// Estado em que o cartão foi devolvido: BOM ou ESTRAGADO
+  returnState String?
+  returnNotes String?
+  notes       String?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+
+  card    PettyCashCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  project Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([cardId, startDate])
+}
+
 model PettyCashMovement {
   id             String           @id @default(cuid())
   fundId         String
@@ -1325,12 +1483,16 @@ model PettyCashReinforcementRequest {
 
 // Centros de custo gerais (fora do planeamento de obra).
 model GeneralCostCenter {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  name        String
-  description String?
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  active       Boolean  @default(true)
+  /// RG8 do protótipo: SEDE, FROTA ou OUTRO (o A1 separa Sede de Frota por aqui).
+  kind         String   @default("SEDE")
+  /// Orçamento anual, para comparar com o realizado (RG8).
+  annualBudget Decimal? @db.Decimal(16, 2)
+  createdAt    DateTime @default(now())
 
   extraRequests ExtraRequest[]
 
@@ -1378,6 +1540,7 @@ model ExtraRequest {
   description              String
   /// Quantidade pedida (obrigatória para ferramentas/material).
   quantity                 Decimal?           @db.Decimal(16, 4)
+  /// Valor pedido tal como foi escrito (em modo "gross" é o bruto, com IVA).
   amount                   Decimal            @db.Decimal(16, 2)
   /// "base" = valor sem impostos | "gross" = valor já inclui IVA/outros
   fiscalInputMode          String?            @default("base")
@@ -1387,6 +1550,15 @@ model ExtraRequest {
   fiscalVatPercent         Decimal?           @db.Decimal(5, 2)
   fiscalWithholdingPercent Decimal?           @db.Decimal(5, 2)
   fiscalDiscountPercent    Decimal?           @db.Decimal(5, 2)
+  /// Decomposição fiscal gravada (mesma convenção do CostPayment).
+  /// O `netAmount` é o que o beneficiário recebe — a retenção fica retida —
+  /// e é ele que manda em "Por pagar" e no valor por omissão do pagamento.
+  baseAmount               Decimal?           @db.Decimal(16, 2)
+  grossAmount              Decimal?           @db.Decimal(16, 2)
+  vatAmount                Decimal?           @db.Decimal(16, 2)
+  withholdingAmount        Decimal?           @db.Decimal(16, 2)
+  discountAmount           Decimal?           @db.Decimal(16, 2)
+  netAmount                Decimal?           @db.Decimal(16, 2)
   currency                 String             @default("AOA")
   paymentSource            ExtraPaymentSource @default(CAIXA)
   fundId                   String?
@@ -1496,6 +1668,18 @@ model Supplier {
   vatRegime          String? // Regime de IVA (AGT)
   agtStatus          String? // Estado no portal do contribuinte (AGT)
   agtType            String? // Tipo de contribuinte (AGT)
+  /// RG3 Terceiros (protótipo): uma só ficha para cliente, fornecedor, empresa do grupo e sócio
+  code               String?
+  /// CLIENTE, FORNECEDOR, GRUPO, SOCIO
+  roles              String[]     @default(["FORNECEDOR"])
+  country            String?      @default("Angola")
+  region             String?
+  /// [{ nome, cargo, telefone, email }]
+  contacts           Json         @default("[]")
+  /// Condições fiscais / financeiras: { cliente: {...}, fornecedor: {...} }
+  profile            Json         @default("{}")
+  /// O registo de cliente que corresponde a este terceiro (quando é cliente)
+  clientId           String?
   active             Boolean      @default(true)
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
@@ -1510,7 +1694,6 @@ model Supplier {
   purchaseRequisitions PurchaseRequisition[]
   quoteSupplierOrders  QuoteSupplierOrder[]
   bankMovements        BankMovement[]
-  paymentRequests      PaymentRequest[]
 }
 
 enum SupplierType {
@@ -1568,12 +1751,15 @@ model FreightAllocation {
 }
 
 model SupplierBankAccount {
-  id         String   @id @default(cuid())
-  supplierId String
-  bankName   String
-  iban       String
-  isPrimary  Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  id            String   @id @default(cuid())
+  supplierId    String
+  bankName      String
+  /// IBAN e/ou n.º de conta (pelo menos um)
+  iban          String?
+  accountNumber String?
+  description   String?
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
 
   supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 
@@ -1642,6 +1828,11 @@ model NeedQuote {
   invoiceConfirmedBy  String?
   receivedAt          DateTime?
   deliveryStatus      DeliveryStatus @default(PENDENTE)
+  /// Plano v746 Fase C (mapa com pesos): prazo de entrega prometido (dias), canal da resposta
+  /// (email · telefone · presencial · whatsapp · portal) e se o preço dado por telefone foi confirmado por escrito
+  deliveryDays        Int?
+  channel             String?
+  writtenConfirmed    Boolean        @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1762,6 +1953,36 @@ enum PurchaseType {
   ORCAMENTO
 }
 
+/// Tipo de pedido de pagamento, como no protótipo (RP_TIPOS).
+enum PaymentRequestType {
+  /// Pedido geral da sede
+  SEDE
+  /// Pedido para uma obra
+  OBRA
+  /// Frota e equipamentos
+  FROTA
+  /// Impostos (AGT): RUPE, mês de referência, data-limite
+  IMPOSTOS
+  /// Pessoal: linhas por colaborador
+  PESSOAL
+  /// Empréstimo a devolver
+  EMPRESTIMO
+}
+
+/// Quem paga: o fornecedor por transferência, ou o fundo de maneio.
+enum PaymentMode {
+  FORN
+  FM
+}
+
+/// Excepção documental de uma linha.
+enum PurchaseDocException {
+  /// Despesa sem comprovativo: não há documento fiscal
+  DSC
+  /// Autofaturação: a empresa emite o documento depois
+  AF
+}
+
 enum PurchasePaymentStatus {
   PENDENTE
   PARCIAL
@@ -1795,18 +2016,46 @@ model PurchaseOrder {
   notes           String?
   projectId       String?
   costCenterId    String?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
 
-  supplier    Supplier?            @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  project     Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  costCenter  CostCenter?          @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
-  items       PurchaseOrderItem[]
-  requisition PurchaseRequisition?
-  approvals   PurchaseApproval[]
-  paymentPlan PurchasePaymentPlan?
-  history     PurchaseHistoryLog[]
-  workNeeds   WorkNeed[]
+  // ─── Pedido de pagamento (Fase 5) ───
+  /// Tipo do pedido. Os tipos sem itens (impostos, pessoal, empréstimo) guardam
+  /// os seus dados próprios em `typeData`.
+  requestType     PaymentRequestType @default(SEDE)
+  paymentMode     PaymentMode        @default(FORN)
+  /// Dados próprios de cada tipo: impostos {tipo, mes, rupe, limite, valor},
+  /// pessoal {sub, mes, linhas:[{nome, iban, valor}]}, empréstimo {por, modo, valor, iban, fim, prest}
+  typeData        Json               @default("{}")
+  /// Fundo de maneio usado quando `paymentMode` = FM
+  pettyCashFundId String?
+  /// Condição acordada: PRONTO | CREDITO | PARCIAL
+  paymentTerm     String?            @default("PRONTO")
+  /// Dias de crédito, quando a condição é CREDITO
+  creditDays      Int?
+  /// Data pretendida de pagamento (pronto) ou vencimento (crédito)
+  dueDate         DateTime?
+  /// Marcado em pausa pela Direção, sem rejeitar
+  onHold          Boolean            @default(false)
+  holdReason      String?
+  /// Motivo da eliminação, quando o administrador apaga
+  deletedReason   String?
+  deletedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pettyCashFund        PettyCashFund?        @relation(fields: [pettyCashFundId], references: [id], onDelete: SetNull)
+  supplier             Supplier?             @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  project              Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  costCenter           CostCenter?           @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  items                PurchaseOrderItem[]
+  requisition          PurchaseRequisition?
+  materialRequisitions MaterialRequisition[]
+  approvals            PurchaseApproval[]
+  paymentPlan          PurchasePaymentPlan?
+  history              PurchaseHistoryLog[]
+  workNeeds            WorkNeed[]
+  /// Obrigação fiscal que este pedido paga (G1 Impostos)
+  taxObligation        TaxObligation?
 
   @@index([status])
   @@index([requestedById])
@@ -1825,7 +2074,44 @@ model PurchaseOrderItem {
   totalPrice      Decimal? @db.Decimal(16, 4)
   notes           String?
   order           Int      @default(0)
-  createdAt       DateTime @default(now())
+
+  // ─── Fiscalidade da linha (Fase 5) ───
+  // Antes vinham escritas em texto nas `notes` ("IVA 14% · Ret. 6,5%") e eram lidas
+  // por expressão regular; a retenção era extraída e descartada, o que fazia o
+  // sistema mandar pagar mais do que o devido. Agora são colunas.
+  vatPercent         Decimal?              @db.Decimal(5, 2)
+  withholdingPercent Decimal?              @db.Decimal(5, 2)
+  discountPercent    Decimal?              @db.Decimal(5, 2)
+  /// Código do produto do catálogo (o «Código» da requisição de pagamento)
+  code               String?
+  /// Fornecedor da linha, quando a requisição é por fundo de maneio (TRF INT):
+  /// cada item pode ser comprado a um fornecedor diferente.
+  lineSupplierName   String?
+  /// Excepção documental: sem comprovativo (DSC) ou autofaturação (AF)
+  docException       PurchaseDocException?
+  /// P3: decisão do financeiro sobre a linha sem comprovativo — null (por
+  /// decidir), DSC (mantém), AF (autofaturação) ou FATURA (apareceu a fatura).
+  dscDecision        String?
+  dscDecidedAt       DateTime?
+  dscDecidedBy       String?
+  /// P3: a fatura que apareceu (ou o documento da autofaturação).
+  dscDocPath         String?
+  dscDocName         String?
+  /// P6 Registo de Despesas (protótipo v689): a despesa sem comprovante ligada a
+  /// esta linha e o custo real gasto (a linha mantém o valor previsto).
+  dscExpenseId       String?
+  dscExpenseNumber   String?
+  dscRealAmount      Decimal?              @db.Decimal(16, 2)
+  dscRealQty         Decimal?              @db.Decimal(16, 4)
+  dscRealUnitPrice   Decimal?              @db.Decimal(16, 4)
+
+  /// Receções (plano v746 Fase D): quanto já entrou no armazém, as entradas feitas
+  /// [{ d, q, armazemId, armazem, movId, guia, por }] e o motivo quando a linha não entra em stock
+  receivedQuantity   Decimal               @default(0) @db.Decimal(16, 4)
+  receptions         Json                  @default("[]")
+  receptionSkip      String?
+
+  createdAt DateTime @default(now())
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
 
@@ -2020,25 +2306,62 @@ model Sector {
 }
 
 model Personnel {
-  id            String         @id @default(cuid())
-  firstName     String
-  lastName      String?
-  email         String?
-  phone         String?
-  type          PersonnelType?
-  role          String
+  id           String         @id @default(cuid())
+  firstName    String
+  lastName     String?
+  email        String?
+  phone        String?
+  type         PersonnelType?
+  role         String
   /// Obra principal (primeira da lista). Compatibilidade com código legado que lê um só id.
   /// Fonte da verdade para internos: PersonnelProject.
-  projectId     String?
-  employeeCode  String?
-  category      String?
-  photoUrl      String?
-  active        Boolean        @default(true)
-  legacyId      String?        @unique
+  projectId    String?
+  employeeCode String?
+  category     String?
+  photoUrl     String?
+  active       Boolean        @default(true)
+
+  // ─── Ficha de funcionário (módulo Comercial › Base › Funcionários) ───
+  /// Departamento: ver a lista `departamentos` em CompanySetting("budget.lists")
+  department       String?
+  /// Vínculo: ver a lista `vinculos` em CompanySetting("budget.lists")
+  contractType     String?
+  admissionDate    DateTime?
+  idNumber         String?
+  taxNumber        String?
+  emergencyContact String?
+  emergencyPhone   String?
+  notes            String?
+
+  // ─── RH-1 (protótipo R1 Funcionários) ───
+  phone2              String?
+  address             String?
+  /// Centro de custo habitual (código: obra ou centro geral)
+  costCenter          String?
+  /// Sensível — só pela API do RH (rh:ver_salarios). Nível salarial: líquido mensal.
+  salaryLevel         Decimal? @db.Decimal(16, 2)
+  salaryCurrency      String?
+  /// Sensível — custo por hora (para orçamentos e obras)
+  hourlyCost          Decimal? @db.Decimal(16, 2)
+  /// Sensível — conta para pagamento do salário
+  bankName            String?
+  iban                String?
+  /// Sensível — câmbio próprio do salário (AOA por 1 unidade da moeda); vazio = tabela de câmbios
+  salaryExchangeRate  Decimal? @db.Decimal(16, 6)
+  /// v622: Estagiário · Júnior · Pleno · Sénior · Especialista
+  professionalLevel   String?
+  /// v622: subcontratação — nível (Técnica, Administrativa, Cozinha, Especialista)
+  subcontractLevel    String?
+  /// v622: «Direto» (pagamos ao próprio) ou «Empresa» (outsourcing)
+  subcontractVia      String?
+  /// v622: empresa intermediária (outsourcing)
+  intermediaryCompany String?
+
+  legacyId      String?  @unique
   importBatchId String?
   createdById   String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   project            Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
   projectAssignments PersonnelProject[]
@@ -2050,6 +2373,7 @@ model Personnel {
   @@index([type])
   @@index([active])
   @@index([importBatchId])
+  @@index([department])
 }
 
 /// N:N funcionário ↔ obra. Fonte da verdade das alocações (internos: 0..N obras).
@@ -2103,12 +2427,6 @@ model RegistryImportBatch {
 // e regras de confirmação de custos.
 // =============================================
 
-enum InvoiceKind {
-  FATURA
-  ADIANTAMENTO
-  NOTA_CREDITO
-}
-
 enum InvoiceStatus {
   EM_ABERTO
   PAGO_PARCIAL
@@ -2143,38 +2461,39 @@ enum CostConfirmationStatus {
 
 // Fatura emitida ao cliente (receita) — folha "RECEBIMENTOS – REGISTO".
 model Invoice {
-  id                     String        @id @default(cuid())
-  // FATURA (trabalhos), ADIANTAMENTO (fatura de adiantamento) ou NOTA_CREDITO
-  // (valores gravados a negativo, ligada à fatura que corrige).
-  kind                   InvoiceKind   @default(FATURA)
-  projectId              String
-  clientId               String?
-  measurementId          String? // Auto de Medição (AM) associado
-  docNumber              String?
-  docDate                DateTime
-  dueDate                DateTime?
-  grossAmount            Decimal       @db.Decimal(16, 2) // V. Ilíquido Doc
-  workValue              Decimal?      @db.Decimal(16, 2) // Valor dos trabalhos (antes da amortização do adiantamento)
-  advanceDeductionAmount Decimal?      @db.Decimal(16, 2) // Amortização do adiantamento deduzida nesta fatura
-  creditedInvoiceId      String? // Nota de crédito: fatura corrigida
-  creditedAmount         Decimal       @default(0) @db.Decimal(16, 2) // Líquido anulado por notas de crédito
-  withholdingAmount      Decimal?      @db.Decimal(16, 2) // V. Retenção na Fonte
-  vatAmount              Decimal?      @db.Decimal(16, 2) // V. IVA (do documento)
-  vatCativoPercent       Decimal?      @db.Decimal(5, 2) // % do IVA cativo pelo cliente
-  vatCativoAmount        Decimal?      @db.Decimal(16, 2) // IVA cativo (deduzido no líquido)
-  carInsuranceAmount     Decimal?      @db.Decimal(16, 2) // Seguro CAR
-  guaranteeAmount        Decimal?      @db.Decimal(16, 2) // Garantia
-  netAmount              Decimal?      @db.Decimal(16, 2) // V. Líq. Doc
-  workPercent            Decimal?      @db.Decimal(5, 2) // % Obra
-  flagRetention          Boolean       @default(false)
-  flagVatCativo          Boolean       @default(false)
-  flagCar                Boolean       @default(false)
-  flagGuarantee          Boolean       @default(false)
-  status                 InvoiceStatus @default(EM_ABERTO)
-  receivedAmount         Decimal       @default(0) @db.Decimal(16, 2)
-  receivedDate           DateTime?
-  notes                  String?
-  createdBy              String?
+  id                 String        @id @default(cuid())
+  /// Protótipo v747: só as faturas de «Projeto de Eletrificação» têm obra; Manutenção,
+  /// Venda de Produtos e Outros ficam sem obra (o cliente é escolhido diretamente).
+  projectId          String?
+  /// Área de negócio: PROJ (Projeto de Eletrificação) · MANUT · VENDA · OUT
+  businessArea       String?
+  /// Moeda da fatura sem obra (a das faturas com obra é a da obra)
+  currency           String?
+  clientId           String?
+  measurementId      String? // Auto de Medição (AM) associado
+  docNumber          String?
+  invoiceType        String? // AM, FU, MC, ADI, RET, DRET, REV, SERV (R1 do protótipo)
+  docDate            DateTime
+  dueDate            DateTime?
+  grossAmount        Decimal       @db.Decimal(16, 2) // V. Ilíquido Doc
+  withholdingAmount  Decimal?      @db.Decimal(16, 2) // V. Retenção na Fonte
+  vatAmount          Decimal?      @db.Decimal(16, 2) // V. IVA
+  carInsuranceAmount Decimal?      @db.Decimal(16, 2) // Seguro CAR
+  guaranteeAmount    Decimal?      @db.Decimal(16, 2) // Garantia
+  netAmount          Decimal?      @db.Decimal(16, 2) // V. Líq. Doc
+  workPercent        Decimal?      @db.Decimal(5, 2) // % Obra
+  flagRetention      Boolean       @default(false)
+  flagVatCativo      Boolean       @default(false)
+  flagCar            Boolean       @default(false)
+  flagGuarantee      Boolean       @default(false)
+  status             InvoiceStatus @default(EM_ABERTO)
+  receivedAmount     Decimal       @default(0) @db.Decimal(16, 2)
+  /// Soma das notas de crédito emitidas sobre esta fatura (abate ao que falta receber)
+  creditedAmount     Decimal       @default(0) @db.Decimal(16, 2)
+  creditNotes        CreditNote[]
+  receivedDate       DateTime?
+  notes              String?
+  createdBy          String?
 
   // Documento físico da fatura (PDF ou imagem) — carregado pelo financeiro
   // ou anexado automaticamente após a leitura com IA.
@@ -2190,49 +2509,19 @@ model Invoice {
   scanModel  String?
   scanRaw    Json?
 
-  // Centro de Recebimentos (R1): tipo da fatura, moeda estrangeira e anulação.
-  invoiceType   String? // AUTO | FINAL | MARCO | ADI | RET | DRET | REV | SERV | OUT
-  description   String? // Descrição / auto
-  currency      String    @default("AOA")
-  foreignAmount Decimal?  @db.Decimal(16, 2) // valor na moeda da fatura (USD/EUR)
-  exchangeRate  Decimal?  @db.Decimal(16, 6) // câmbio para AOA
-  cancelledAt   DateTime?
-  cancelledBy   String?
-  cancelReason  String?
-
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project         Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  client          Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  measurement     MeasurementReport? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
-  receipts        InvoiceReceipt[]
-  creditedInvoice Invoice?           @relation("InvoiceCreditNotes", fields: [creditedInvoiceId], references: [id], onDelete: Restrict)
-  creditNotes     Invoice[]          @relation("InvoiceCreditNotes")
+  project     Project?           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client      Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  measurement MeasurementReport? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
+  receipts    InvoiceReceipt[]
 
   @@index([projectId, docDate])
   @@index([clientId])
   @@index([status])
   @@index([dueDate])
   @@index([documentPath])
-  @@index([creditedInvoiceId])
-  @@index([kind])
-}
-
-/// Devolução (total ou parcial) das garantias retidas pelo cliente numa obra.
-model GuaranteeRelease {
-  id           String   @id @default(cuid())
-  projectId    String
-  amount       Decimal  @db.Decimal(16, 2)
-  releasedDate DateTime
-  method       String?
-  notes        String?
-  createdBy    String?
-  createdAt    DateTime @default(now())
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId, releasedDate])
 }
 
 // Recebimento (parcial ou total) de uma fatura.
@@ -2248,9 +2537,6 @@ model InvoiceReceipt {
   // Movimento do extrato (entrada) que trouxe este dinheiro. Um movimento pode
   // pagar várias faturas; a soma dos recebimentos não pode passar o valor dele.
   bankMovementId String?
-  // Comprovativo do recebimento (banco).
-  proofPath      String?
-  proofName      String?
 
   invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   bankMovement BankMovement? @relation(fields: [bankMovementId], references: [id], onDelete: SetNull)
@@ -2284,56 +2570,52 @@ model BankStatement {
 
 // Movimento de um extrato bancário, classificado pela área financeira.
 model BankMovement {
-  id               String                @id @default(cuid())
-  statementId      String
-  cardId           String?
-  projectId        String?
-  docNumber        String?
-  docType          BankDocType?
-  supplierId       String?
-  movementType     BankMovementType      @default(OUTRO)
-  costCategoryId   String? // Tipo/Categoria de custo
-  subcategoryId    String? // Subcategoria de custo
-  direction        BankMovementDirection
-  amount           Decimal               @db.Decimal(16, 2)
-  movementDate     DateTime
-  description      String?
-  isMerchandise    Boolean               @default(false) // compra de mercadorias (custo via stock)
-  costAssigned     Boolean               @default(false) // já tem custo associado
-  notes            String?
-  // Conciliação Bancária (T2)
-  typeCode         String? // PF | RC | TRF INT | SL | AD SL | PE | EMP | CGM | CC | ENC | SC | REEMB
-  subtype          String? // subtipo (Tipos e Subtipos)
-  typeAuto         Boolean               @default(false) // tipo dado pelas regras (pode ser reclassificado)
-  ccCode           String? // obra / CC proposto pelas regras
-  refundOfId       String? // REEMB: a saída a que esta devolução corresponde
-  effectiveDate    DateTime? // data-valor
-  note             String? // nota interna
-  paymentRequestId String? // requisição do Centro de Pagamentos conciliada
-  transferCardId   String? // TRF INT: a outra conta
-  transferPairId   String? // TRF INT: o movimento simétrico na outra conta
-  reconcileKind    String? // REQUEST | INVOICE | AUTO | TRANSFER | NONE
-  reconcileReason  String? // conciliado sem pedido: motivo
-  reconciledAt     DateTime?
-  reconciledBy     String?
-  proofPath        String? // comprovativo do movimento
-  proofName        String?
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
+  id                String                @id @default(cuid())
+  statementId       String
+  cardId            String?
+  projectId         String?
+  docNumber         String?
+  docType           BankDocType?
+  supplierId        String?
+  movementType      BankMovementType      @default(OUTRO)
+  /// Tipo dado pelas regras de classificação (as regras podem voltar a mudá-lo; um tipo escolhido à mão não)
+  typeAuto          Boolean               @default(false)
+  /// Data em que o dinheiro saiu ou entrou de facto (a «data valor» do extrato)
+  effectiveDate     DateTime?
+  /// Transferência interna: a outra conta / cartão da MBT (origem, numa entrada; destino, numa saída)
+  transferCardId    String?
+  /// Conciliação (T2): o pedido do Centro de Pagamentos que esta saída paga
+  purchaseOrderId   String?
+  costCategoryId    String? // Tipo/Categoria de custo
+  subcategoryId     String? // Subcategoria de custo
+  direction         BankMovementDirection
+  amount            Decimal               @db.Decimal(16, 2)
+  movementDate      DateTime
+  description       String?
+  isMerchandise     Boolean               @default(false) // compra de mercadorias (custo via stock)
+  costAssigned      Boolean               @default(false) // já tem custo associado
+  notes             String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  /// Protótipo v740: histórico de conciliação deste movimento — [{ d, por, a, t, v }] (os 40 mais recentes)
+  reconciliationLog Json                  @default("[]")
+  /// Protótipo v732/v750/v752: comprovativos deste movimento (cada saída / entrada com o seu)
+  /// — [{ url, nome, tipo: "Comprovativo de Pagamento" | "Comprovativo de Recebimento", tam, por, em, pedidoId? }]
+  attachments       Json                  @default("[]")
+  /// Protótipo v734: numa entrada de devolução, as saídas que ela devolve —
+  /// { saidas: [{ id, valor }], excesso, nota, por, em } (a saída lê-se ao contrário: quem a devolveu)
+  refundLink        Json?
 
-  statement      BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
-  paymentRequest PaymentRequest?  @relation(fields: [paymentRequestId], references: [id], onDelete: SetNull)
-  card           PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)
-  project        Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  supplier       Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  receipts       InvoiceReceipt[]
+  statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  project   Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  supplier  Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  receipts  InvoiceReceipt[]
 
   @@index([statementId])
   @@index([projectId, movementDate])
   @@index([movementType])
   @@index([costAssigned])
-  @@index([paymentRequestId])
-  @@index([typeCode])
 }
 
 // Saldo de um cartão / conta bancária numa data — vem do saldo final de um
@@ -2356,254 +2638,33 @@ model BankBalance {
   @@index([cardId, balanceDate])
 }
 
-// =============================================
-// CENTRO DE PAGAMENTOS (P1) — Requisições de Pagamento
-// =============================================
-
-enum PaymentRequestKind {
-  GERAL // Pedido Geral (Sede)
-  OBRA // Pedido para Obra
-  FROTA // Frota e Equipamentos
-}
-
-enum PaymentRequestMode {
-  FORN // PF — Pagamento a Fornecedor
-  FM // TRF INT — Transferência para Fundo de Maneio
-}
-
-enum PaymentRequestState {
-  EM_COTACAO
-  POR_APROVAR
-  APROVADO
-  EM_PAUSA
-  REJEITADO
-}
-
-enum PaymentRequestCondition {
-  PRONTO // Pronto pagamento
-  CREDITO // Crédito total
-  PARCIAL // Crédito em parcelas
-}
-
-/// Requisição de pagamento (RPaa-nnnn). O estado mostrado (Em aberto, Atrasado,
-/// Pago parcial, Pago, Em trânsito) deriva de `state`, dos pagamentos e do
-/// vencimento. Linhas que vêm do resto do InfoCliente (compras, cotações,
-/// pedidos extra) têm `sourceRef` e espelham essa origem.
-model PaymentRequest {
-  id                String                  @id @default(cuid())
-  number            String                  @unique
-  kind              PaymentRequestKind      @default(GERAL)
-  mode              PaymentRequestMode      @default(FORN)
-  typeCode          String                  @default("PF")
-  requestDate       DateTime
-  currency          String                  @default("AOA")
-  requiresQuote     Boolean                 @default(false)
-  supplierId        String?
-  supplierName      String?
-  supplierNif       String?
-  supplierIban      String?
-  supplierBank      String?
-  supplierEmail     String?
-  fundCardId        String? // TRF INT: conta / cartão do fundo de maneio
-  projectId         String?
-  costCenterCode    String? // CC principal
-  vehicle           String?
-  fleetNature       String?
-  mileage           Decimal?                @db.Decimal(12, 1)
-  condition         PaymentRequestCondition @default(PRONTO)
-  creditDays        Int?
-  dueDate           DateTime?
-  notes             String?
-  state             PaymentRequestState     @default(POR_APROVAR)
-  inTransit         Boolean                 @default(false)
-  stateReason       String?
-  approvedBy        String?
-  approvedAt        DateTime?
-  requestedBy       String?
-  requestedById     String?
-  baseAmount        Decimal                 @default(0) @db.Decimal(16, 2)
-  vatAmount         Decimal                 @default(0) @db.Decimal(16, 2)
-  withholdingAmount Decimal                 @default(0) @db.Decimal(16, 2)
-  totalAmount       Decimal                 @default(0) @db.Decimal(16, 2)
-  paidAmount        Decimal                 @default(0) @db.Decimal(16, 2)
-  noInvoice         Boolean                 @default(false)
-  sourceType        String? // PAGAMENTO | PEDIDO_EXTRA | PEDIDO_COMPRA | LANCAMENTO | …
-  sourceId          String?
-  sourceRef         String?                 @unique
-  sourceMeta        Json?
-  createdAt         DateTime                @default(now())
-  updatedAt         DateTime                @updatedAt
-
-  supplier      Supplier?                   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  project       Project?                    @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  items         PaymentRequestItem[]
-  splits        PaymentRequestSplit[]
-  installments  PaymentRequestInstallment[]
-  payments      PaymentRequestPayment[]
-  documents     PaymentRequestDocument[]
-  history       PaymentRequestHistory[]
-  bankMovements BankMovement[]
-
-  @@index([state])
-  @@index([dueDate])
-  @@index([projectId])
-  @@index([supplierId])
-  @@index([typeCode])
-}
-
-model PaymentRequestItem {
-  id                 String  @id @default(cuid())
-  requestId          String
-  order              Int     @default(0)
-  productId          String?
-  code               String?
-  description        String
-  unit               String  @default("UN")
-  quantity           Decimal @default(1) @db.Decimal(16, 4)
-  unitPrice          Decimal @default(0) @db.Decimal(16, 4)
-  vatPercent         Decimal @default(0) @db.Decimal(5, 2)
-  withholdingPercent Decimal @default(0) @db.Decimal(5, 2)
-  discountPercent    Decimal @default(0) @db.Decimal(5, 2)
-  notes              String?
-  supplierId         String? // TRF INT: fornecedor do item
-  supplierName       String?
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-}
-
-/// Repartição por centros de custo (somam 100%).
-model PaymentRequestSplit {
-  id             String  @id @default(cuid())
-  requestId      String
-  projectId      String?
-  costCenterCode String
-  label          String?
-  percent        Decimal @db.Decimal(7, 4)
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-}
-
-model PaymentRequestInstallment {
-  id        String   @id @default(cuid())
-  requestId String
-  number    Int
-  dueDate   DateTime
-  amount    Decimal  @db.Decimal(16, 2)
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-}
-
-model PaymentRequestPayment {
-  id             String   @id @default(cuid())
-  requestId      String
-  paidAt         DateTime
-  amount         Decimal  @db.Decimal(16, 2)
-  cardId         String? // conta de saída
-  reference      String?
-  proofPath      String?
-  proofName      String?
-  bankMovementId String?
-  createdBy      String?
-  createdAt      DateTime @default(now())
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-  @@index([bankMovementId])
-}
-
-/// Documentos: proforma, faturas (FT / AF / DSC), comprovativos e outros.
-model PaymentRequestDocument {
-  id           String    @id @default(cuid())
-  requestId    String
-  kind         String // PROFORMA | FATURA | AF | DSC | COMPROVATIVO | OUTRO
-  number       String?
-  supplierName String?
-  docDate      DateTime?
-  amount       Decimal?  @db.Decimal(16, 2)
-  path         String?
-  name         String?
-  mimeType     String?
-  size         Int?
-  createdBy    String?
-  createdAt    DateTime  @default(now())
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId, kind])
-}
-
-model PaymentRequestHistory {
-  id        String   @id @default(cuid())
-  requestId String
-  text      String
-  by        String?
-  createdAt DateTime @default(now())
-
-  request PaymentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-}
-
-/// Regras de classificação automática dos movimentos do extrato (descrição → tipo).
-model BankClassificationRule {
-  id        String   @id @default(cuid())
-  pattern   String
-  typeCode  String
-  direction String? // ENTRADA | SAIDA | null (ambas)
-  subtype   String?
-  ccCode    String?
-  sortOrder Int      @default(0) // a primeira regra que corresponder ganha
-  active    Boolean  @default(true)
-  createdBy String?
-  createdAt DateTime @default(now())
-}
-
-// Subtipos de cada tipo de movimento bancário (Tipos e Subtipos).
-model BankMovementSubtype {
-  id        String   @id @default(cuid())
-  typeCode  String
-  name      String
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-
-  @@unique([typeCode, name])
-  @@index([typeCode])
-}
-
 // ─── Inteligência Artificial (Fase 2.0) ─────────────────────────────────────
 
 /// Configuração global da IA (linha única, id = "default"), gerida no
 /// separador "Inteligência Artificial" da Gestão do Sistema (só admin).
 model AiSettings {
-  id                   String    @id @default("default")
-  enabled              Boolean   @default(true)
+  id                   String   @id @default("default")
+  enabled              Boolean  @default(true)
   /// Adaptador em src/services/ai/providers ("gemini", "openai_compatible").
-  provider             String    @default("gemini")
-  model                String    @default("gemini-3.8-flash")
-  fallbackModels       Json      @default("[]")
+  provider             String   @default("gemini")
+  model                String   @default("gemini-3.8-flash")
+  fallbackModels       Json     @default("[]")
   baseUrl              String?
   /// Chave cifrada (AES-256-GCM com o JWT_SECRET). Nunca sai do servidor.
   apiKeyWrapped        String?
   /// { assistant, chat_mention, digests, alerts, voice, photos, invoice_scan }
-  features             Json      @default("{}")
+  features             Json     @default("{}")
   /// Categoria de dados → "off" | "on" | "anonymize"
-  dataCategories       Json      @default("{}")
-  monthlyBudget        Decimal?  @db.Decimal(12, 2)
-  budgetCurrency       String    @default("USD")
+  dataCategories       Json     @default("{}")
+  monthlyBudget        Decimal? @db.Decimal(12, 2)
+  budgetCurrency       String   @default("USD")
   /// Preço por 1 milhão de tokens (para estimar o custo de cada pedido).
-  inputPricePerMTok    Decimal?  @db.Decimal(12, 4)
-  outputPricePerMTok   Decimal?  @db.Decimal(12, 4)
-  dailyRequestsPerUser Int       @default(50)
+  inputPricePerMTok    Decimal? @db.Decimal(12, 4)
+  outputPricePerMTok   Decimal? @db.Decimal(12, 4)
+  dailyRequestsPerUser Int      @default(50)
   /// "AAAA-MM" do último aviso de 80 % do orçamento (para avisar 1x por mês).
   budgetAlertMonth     String?
-  updatedAt            DateTime  @updatedAt
+  updatedAt            DateTime @updatedAt
   updatedById          String?
 }
 
@@ -2710,4 +2771,1048 @@ model AiMessage {
   conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MÓDULO COMERCIAL / ORÇAMENTAÇÃO (Fase 0 — fundação)
+// Ver .plans/"Plano Faseado — Módulo Comercial (Orçamentação) espelhado no protótipo MBT.md"
+// ════════════════════════════════════════════════════════════════════════════
+
+enum BudgetStatus {
+  EM_ELABORACAO
+  EM_ANALISE
+  APROVADO
+  PROPOSTA_ENVIADA
+  ADJUDICADO
+  PERDIDO
+  CANCELADO
+}
+
+enum PriceMethod {
+  MARGEM_SOBRE_VENDA
+  MARKUP_SOBRE_CUSTO
+  /// Preço dado pelo cliente: o PV é o total do mapa de quantidades e a
+  /// margem é o que sobra depois do custo.
+  PRECO_DADO
+}
+
+enum BaremKind {
+  COMBUSTIVEL
+  RH
+  EQUIPAMENTO
+  VIATURA
+  FERRAMENTA
+  LOGISTICA
+}
+
+enum ProposalStatus {
+  RASCUNHO
+  ENVIADA
+  ACEITE
+  RECUSADA
+}
+
+/// Orçamento (pré-adjudicação). O documento vive em `params`/`sheets`/`baremSnapshot`
+/// (JSONB, como o estado `S` do protótipo); as colunas servem listas, filtros e relatórios.
+model Budget {
+  id       String       @id @default(cuid())
+  /// ORC-2026-0001 (sequencial por ano). As revisoes mantem o numero: a chave e (number, revision).
+  number   String
+  revision String       @default("R0")
+  status   BudgetStatus @default(EM_ELABORACAO)
+  /// Adjudicado → só consulta (equivale a S.meta.locked)
+  locked   Boolean      @default(false)
+
+  clientId        String?
+  projectName     String
+  location        String?
+  /// Código do centro de custo reservado (CC-2026-0001). O CostCenter real nasce na adjudicação.
+  costCenterCode  String?
+  responsibleName String?
+  projectDirName  String?
+
+  date          DateTime  @default(now())
+  startDate     DateTime?
+  endDate       DateTime?
+  priceBaseDate DateTime?
+  validityDays  Int       @default(30)
+
+  currencyBase     String      @default("AOA")
+  currencyRef      String?
+  method           PriceMethod @default(MARGEM_SOBRE_VENDA)
+  marginMin        Decimal?    @db.Decimal(7, 4)
+  marginTarget     Decimal?    @db.Decimal(7, 4)
+  vatRate          Decimal?    @db.Decimal(7, 4)
+  commercialAdjust Decimal?    @db.Decimal(16, 2)
+
+  /// Parâmetros do orçamento (bloco A–E dos Parâmetros)
+  params        Json @default("{}")
+  /// Folhas de custo: mat, rh, eq, vi, fe, sub, log, eng, ind, fin, ris, prod
+  sheets        Json @default("{}")
+  /// Fotografia dos baremes no momento da criação / última aplicação
+  baremSnapshot Json @default("{}")
+  /// Listas de validação (funções, unidades, famílias, tipo de ferramenta, categoria de risco)
+  lists         Json @default("{}")
+  /// Condições de pagamento do cliente (modo, marcos, prazos, retenção)
+  paymentTerms  Json @default("{}")
+  /// Folha de despacho (decisão, preparado por, aprovado por, data, observações)
+  dispatch      Json @default("{}")
+  /// Produção (P1–P8): calendário, tarefas, pessoal indireto, organograma, EPI e alimentação
+  production    Json @default("{}")
+
+  // Resultados materializados pelo motor de cálculo
+  directCost     Decimal? @db.Decimal(16, 2)
+  totalCost      Decimal? @db.Decimal(16, 2)
+  salePriceExVat Decimal? @db.Decimal(16, 2)
+  salePriceInVat Decimal? @db.Decimal(16, 2)
+  grossMargin    Decimal? @db.Decimal(16, 2)
+  grossMarginPct Decimal? @db.Decimal(7, 4)
+  /// good | warn | bad
+  marginState    String?
+
+  awardedProjectId String? @unique
+  /// Concorrência otimista: PATCH só avança se a versão coincidir
+  version          Int     @default(1)
+  createdById      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client         Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  awardedProject Project?   @relation(fields: [awardedProjectId], references: [id], onDelete: SetNull)
+  createdBy      User?      @relation("BudgetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  proposals      Proposal[]
+
+  @@unique([number, revision])
+  @@index([status, date])
+  @@index([clientId])
+  @@index([number])
+}
+
+/// Biblioteca de baremes da empresa (custos internos padrão). A ligação às folhas
+/// de custo é pelo NOME do recurso, como no protótipo.
+model BaremItem {
+  id           String    @id @default(cuid())
+  kind         BaremKind
+  code         String?
+  name         String
+  unit         String?
+  /// Campos próprios de cada tipo (mensal, encargos, consumo, depreciação…)
+  fields       Json      @default("{}")
+  /// Custo calculado pelas fórmulas, materializado para listas e para as folhas
+  computedCost Decimal?  @db.Decimal(16, 4)
+  /// Data do preço — base do estado Atualizado / Desatualizado
+  priceDate    DateTime?
+  /// Equipamentos: Próprio | Alugado
+  ownership    String?
+  active       Boolean   @default(true)
+  notes        String?
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User?               @relation("BaremCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  history   BaremPriceHistory[]
+
+  @@unique([kind, name])
+  @@index([kind, active])
+}
+
+/// Histórico de preços de cada barém — responde a «porque é que este custo subiu».
+model BaremPriceHistory {
+  id           String    @id @default(cuid())
+  baremId      String
+  fields       Json      @default("{}")
+  computedCost Decimal?  @db.Decimal(16, 4)
+  priceDate    DateTime?
+  changedById  String?
+  changedAt    DateTime  @default(now())
+
+  barem     BaremItem @relation(fields: [baremId], references: [id], onDelete: Cascade)
+  changedBy User?     @relation("BaremPriceChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([baremId, changedAt])
+}
+
+/// Parâmetros padrão da empresa e listas de validação (chave → valor JSON).
+/// Cada orçamento recebe uma cópia destes valores em `Budget.params` ao ser criado.
+model CompanySetting {
+  key         String   @id
+  value       Json
+  label       String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("CompanySettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// Proposta ao cliente, gerada a partir do orçamento aprovado em despacho.
+model Proposal {
+  id             String         @id @default(cuid())
+  /// PROP-2026-0001 (sequencial por ano)
+  number         String         @unique
+  budgetId       String
+  status         ProposalStatus @default(RASCUNHO)
+  body           Json           @default("{}")
+  /// O documento completo da Proposta Tecnica e Comercial (o que o modelo desenha)
+  document       Json           @default("{}")
+  /// Como a lista de precos se apresenta: fmt, mat, serv
+  docOptions     Json           @default("{}")
+  /// Outros orcamentos, quando a proposta junta varios lotes
+  extraBudgetIds Json           @default("[]")
+  validUntil     DateTime?
+  sentAt         DateTime?
+  pdfUrl         String?
+
+  /// Fotografia do orcamento no momento em que a proposta foi criada
+  currency      String    @default("AOA")
+  totalExVat    Decimal?  @db.Decimal(16, 2)
+  totalInVat    Decimal?  @db.Decimal(16, 2)
+  vatRate       Decimal?  @db.Decimal(7, 4)
+  /// Condicoes de pagamento propostas ao cliente
+  paymentTerms  Json      @default("{}")
+  sentById      String?
+  decidedAt     DateTime?
+  decisionNotes String?
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  budget    Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("ProposalCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sentBy    User?  @relation("ProposalSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([budgetId])
+  @@index([status])
+}
+
+/// Contadores sequenciais por ano (ORC, CC, PROP, OB). Incremento transacional.
+model DocumentCounter {
+  /// ex.: "ORC", "PROP", "CC"
+  kind      String
+  year      Int
+  last      Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([kind, year])
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// REQUISIÇÃO DE MATERIAL (Fase 4 do módulo Comercial / Logística)
+//
+// UM documento para os dois pedidos que o protótipo separava:
+//   destino ARMAZEM → o armazém atende do stock (era o `sreq`/`finReqInt`)
+//   destino COMPRA  → segue para compra (era o `oreq`)
+// O armazém pode mudar de ARMAZEM para COMPRA quando não há stock: é uma
+// transição, não um documento novo. Ver o plano, §S1.
+// ════════════════════════════════════════════════════════════════════════════
+
+enum RequisitionDestination {
+  /// O armazém atende do stock que tem
+  ARMAZEM
+  /// Não há stock (ou nunca houve): tem de se comprar
+  COMPRA
+}
+
+enum RequisitionStatus {
+  RASCUNHO
+  SUBMETIDA
+  APROVADA
+  /// Entregue em parte: falta material
+  PARCIAL
+  ATENDIDA
+  /// Convertida em pedido de compra
+  EM_COMPRA
+  RECUSADA
+  CANCELADA
+}
+
+model MaterialRequisition {
+  id          String                 @id @default(cuid())
+  /// RM-2026-0001 (sequencial por ano)
+  number      String                 @unique
+  destination RequisitionDestination @default(ARMAZEM)
+  status      RequisitionStatus      @default(RASCUNHO)
+
+  // ─── quem pede ───
+  /// Obra que pede. Vazio = um departamento da sede.
+  projectId       String?
+  department      String?
+  costCenterId    String?
+  /// Categoria de custo (MAT, FE, LOG…), para o custo cair no sítio certo
+  costCategory    String?
+  requestedById   String?
+  requestedByName String
+  neededBy        DateTime?
+  justification   String?
+
+  // ─── quem atende ───
+  /// Armazém de onde sai o material
+  sourceWarehouseId String?
+  /// Para onde vai: o armazém da obra, ou consumo direto na sede
+  targetWarehouseId String?
+
+  // ─── decisões ───
+  approvedById    String?
+  approvedByName  String?
+  approvedAt      DateTime?
+  refusalReason   String?
+  deliveredAt     DateTime?
+  /// Pedido de compra criado quando o destino passou a COMPRA
+  purchaseOrderId String?
+
+  notes   String?
+  /// Histórico do documento: [{ at, by, action, detail }]
+  history Json    @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project         Project?                  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  costCenter      CostCenter?               @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  requestedBy     User?                     @relation("RequisitionRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  approvedBy      User?                     @relation("RequisitionApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  sourceWarehouse Warehouse?                @relation("RequisitionSourceWarehouse", fields: [sourceWarehouseId], references: [id], onDelete: SetNull)
+  targetWarehouse Warehouse?                @relation("RequisitionTargetWarehouse", fields: [targetWarehouseId], references: [id], onDelete: SetNull)
+  purchaseOrder   PurchaseOrder?            @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  items           MaterialRequisitionItem[]
+  movements       StockMovement[]
+
+  @@index([status, createdAt])
+  @@index([projectId])
+  @@index([destination, status])
+}
+
+model MaterialRequisitionItem {
+  id                 String   @id @default(cuid())
+  requisitionId      String
+  /// Produto do catálogo. Vazio = escrito à mão (o armazém identifica depois).
+  productId          String?
+  description        String
+  unit               String?
+  quantity           Decimal  @db.Decimal(16, 4)
+  /// Quanto já foi entregue
+  fulfilledQuantity  Decimal  @default(0) @db.Decimal(16, 4)
+  /// Preço estimado, só para dar ideia do valor do pedido
+  estimatedUnitPrice Decimal? @db.Decimal(16, 4)
+  notes              String?
+  order              Int      @default(0)
+
+  requisition MaterialRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  product     Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([requisitionId])
+  @@index([productId])
+}
+
+// ─── Impostos (G1–G4 do protótipo) ───────────────────────────────────────────
+
+/// Uma obrigação fiscal: um imposto a entregar ao Estado, de um mês, com data
+/// limite. Existe antes de haver pedido de pagamento; quando se pede o
+/// pagamento, o pedido (tipo IMPOSTOS) fica ligado e o estado vem dele.
+/// As prestações dos planos de pagamento (PPP) são obrigações também.
+model TaxObligation {
+  id              String    @id @default(cuid())
+  /// IVA, IRT, IRT-B, INSS, RF, Imposto Industrial, Imposto de Selo, PPP…
+  type            String
+  /// Mês a que o imposto respeita (AAAA-MM)
+  referenceMonth  String
+  dueDate         DateTime?
+  amount          Decimal   @db.Decimal(16, 2)
+  /// N.º da nota de liquidação
+  liquidationNote String?
+  /// Referência Única de Pagamento ao Estado
+  rupe            String?
+  /// A nota de liquidação (PDF ou imagem)
+  docPath         String?
+  docName         String?
+  /// Pago fora de um pedido de pagamento (registo manual)
+  paidAt          DateTime?
+  paidNote        String?
+  notes           String?
+  planId          String?
+  installment     Int?
+  purchaseOrderId String?   @unique
+  createdBy       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  plan          TaxPaymentPlan? @relation(fields: [planId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+
+  @@index([referenceMonth])
+  @@index([dueDate])
+  @@index([planId])
+}
+
+/// Plano de pagamento de impostos em prestações (PPP), acordado com a AGT ou
+/// outra entidade. Cada prestação é uma `TaxObligation` com `planId`.
+model TaxPaymentPlan {
+  id          String   @id @default(cuid())
+  name        String
+  entity      String   @default("AGT")
+  /// N.º do acordo / processo
+  reference   String?
+  /// O imposto em dívida que o plano paga
+  taxType     String?
+  totalAmount Decimal  @db.Decimal(16, 2)
+  startDate   DateTime
+  notes       String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  installments TaxObligation[]
+}
+
+/// E1–E3 Financiamentos: empréstimos (bancário, grupo, outra empresa), leasing,
+/// linhas de crédito, livranças e garantias bancárias.
+model Financing {
+  id            String    @id @default(cuid())
+  /// EMPRESTIMO_BANCARIO, EMPRESTIMO_GRUPO, EMPRESTIMO_OUTRA, LEASING, LINHA_CREDITO, LIVRANCA, GARANTIA_BANCARIA
+  kind          String
+  /// BANCO, GRUPO, OUTRA
+  origin        String?
+  entity        String
+  contract      String?
+  currency      String    @default("AOA")
+  amount        Decimal   @db.Decimal(16, 2)
+  /// Linhas de crédito: o já utilizado
+  used          Decimal?  @db.Decimal(16, 2)
+  /// Taxa anual nominal (%)
+  rate          Decimal?  @db.Decimal(7, 4)
+  startDate     DateTime?
+  termMonths    Int?
+  periodMonths  Int?
+  graceMonths   Int?
+  endDate       DateTime?
+  /// Garantias: válida até
+  validUntil    DateTime?
+  projectId     String?
+  beneficiary   String?
+  modality      String?
+  commissionPct Decimal?  @db.Decimal(7, 4)
+  /// ATIVA, LIQUIDADO, LIBERTADA
+  state         String    @default("ATIVA")
+  notes         String?
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([kind])
+}
+
+/// E4: distribuição de lucros aprovada e a repartição pelos sócios.
+model ProfitDistribution {
+  id          String   @id @default(cuid())
+  date        DateTime
+  exercise    String?
+  description String?
+  total       Decimal  @db.Decimal(16, 2)
+  /// IAC (%) — 10 por omissão
+  iacPct      Decimal? @db.Decimal(5, 2)
+  /// [{ nome, pct }]
+  parts       Json     @default("[]")
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// E4: pagamentos aos sócios (lucro líquido) e do IAC ao Estado, por sócio.
+model DistributionPayment {
+  id        String   @id @default(cuid())
+  partner   String
+  /// LUCRO ou IAC
+  kind      String   @default("LUCRO")
+  date      DateTime
+  amount    Decimal  @db.Decimal(16, 2)
+  notes     String?
+  createdBy String?
+  createdAt DateTime @default(now())
+}
+
+/// R5 Conta Corrente: nota de crédito emitida ao cliente, sobre uma fatura.
+model CreditNote {
+  id        String   @id @default(cuid())
+  invoiceId String
+  number    String?
+  date      DateTime
+  amount    Decimal  @db.Decimal(16, 2)
+  reason    String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+/// RG2 Categorias de produtos e serviços (protótipo): cada categoria é de
+/// produtos ou de serviços; as subcategorias têm `parentId`.
+model CatalogCategory {
+  id        String   @id @default(cuid())
+  name      String
+  /// PRODUTO ou SERVICO
+  kind      String   @default("PRODUTO")
+  parentId  String?
+  examples  String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent           CatalogCategory?  @relation("CategoriaArvore", fields: [parentId], references: [id], onDelete: Cascade)
+  children         CatalogCategory[] @relation("CategoriaArvore")
+  productsCategory Product[]         @relation("ProdutoCategoria")
+  productsSub      Product[]         @relation("ProdutoSubcategoria")
+
+  @@index([parentId])
+  @@index([kind])
+}
+
+/// RG9 Bancos (protótipo): sigla, nome, código do banco no IBAN e os outros
+/// nomes com que aparece nos extratos e documentos.
+model Bank {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  ibanCode  String?
+  aliases   String[] @default([])
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Orçamentação de Obras (protótipo v605–v624): um orçamento de custo e de
+/// venda antes de a obra existir. Adjudicado, cria a obra (`projectId`).
+model WorkBudget {
+  id           String    @id @default(cuid())
+  /// ORC-26-001
+  code         String    @unique
+  /// Em Orçamentação, Em Análise pelo Cliente, Em Pausa, Adjudicado, Não Adjudicado
+  status       String    @default("Em Orçamentação")
+  name         String
+  clientId     String?
+  clientName   String?
+  /// Ficha: { areaNeg, sigla, tipos[], servicos[], temSub, provincia, local, obs }
+  ficha        Json      @default("{}")
+  currency     String    @default("AOA")
+  /// AOA por 1 unidade da moeda do contrato
+  exchangeRate Decimal?  @db.Decimal(16, 4)
+  /// { metodo: MARGEM|MARKUP, mMin, mObj, reserva }
+  pricing      Json      @default("{}")
+  startDate    DateTime?
+  endDate      DateTime?
+  /// Linhas do orçamento de custo: [{ id, cat, tipo, desc, productId, un, qt, pu, hrs, q: { semana: quantidade } }]
+  cost         Json      @default("[]")
+  /// Venda: { valor, rep: { tipo: valor }, cond: { modo, per, aprov, pag, adPct, ret, retAnos, adData, marcos[] } }
+  sale         Json      @default("{}")
+  /// Adjudicação: { data, igual, valorProposto, valorAdj, notas, contrato, cambio }
+  adjudication Json?
+  projectId    String?
+  /// [{ d, u, t }]
+  history      Json      @default("[]")
+  createdBy    String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+  @@index([projectId])
+}
+
+// ─── Frota (protótipo: área «frota», V1–V13) ─────────────────────────────────
+// Viaturas, máquinas e equipamentos da empresa e o que acontece com eles:
+// abastecimentos, intervenções, ocorrências, documentos e seguros. Os custos
+// por viatura saem destes registos (o protótipo soma-os em `custosLin`).
+
+/// V3 Viaturas e Equipamentos (o `FX.frota` do protótipo).
+model FleetVehicle {
+  id               String    @id @default(cuid())
+  /// FR-001, FR-002…
+  code             String    @unique
+  plate            String    @unique
+  /// Tipo livre (LIGEIRA, PESADA, MÁQUINA, TRAILER…)
+  kind             String
+  brand            String
+  model            String
+  year             Int?
+  /// KM | HORAS | KM_HORAS
+  unit             String    @default("KM")
+  fuel             String?
+  tankCapacity     Decimal?  @db.Decimal(10, 2)
+  /// Consumo de referência: L/100 km (ou L/h nas máquinas)
+  refConsumption   Decimal?  @db.Decimal(10, 2)
+  /// Km ou horas atuais
+  odometer         Decimal?  @db.Decimal(14, 1)
+  odometerAt       DateTime?
+  acquisitionValue Decimal?  @db.Decimal(16, 2)
+  /// PROPRIA | ALUGADA | LEASING
+  ownership        String    @default("PROPRIA")
+  assignedTo       String?
+  projectId        String?
+  driverId         String?
+  /// Operacional, Em obra, Em manutenção, Avariada, Acidentada, Parada, Em reserva, Vendida, Abatida
+  status           String    @default("Operacional")
+  active           Boolean   @default(true)
+  notes            String?
+  /// Planos preventivos: [{ id, nome, km, meses, ultKm, ultData }]
+  maintenancePlans Json      @default("[]")
+  /// VIATURA | TRACTOR | TRAILER | MAQUINA | EQUIPAMENTO (o TIPOL do protótipo)
+  tipologia        String    @default("VIATURA")
+  /// Empresa proprietária
+  company          String?
+  /// Identificação e ficha técnica: { caixa, cor, vin, motor, versao, cilindrada, potencia, dataEntrada, kmInicial,
+  ///   base, departamento, dataMat, vendedor, tractorId, eixos, suplentes, tracao, lugares, pbt, tara, carga, capac,
+  ///   dim, pnF, pnT, pnMarca, jante, janteMed, furos, prF, prT, gps, extintor, kit }
+  details          Json      @default("{}")
+  /// Fotografias por posição: { tq, frente, traseira, esq, dir, cima, interior, painel } → caminho do ficheiro
+  photos           Json      @default("{}")
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments      Json      @default("[]")
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  driver        FleetDriver?        @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  fuelLogs      FleetFuel[]
+  interventions FleetIntervention[]
+  incidents     FleetIncident[]
+  documents     FleetDocument[]
+  tyres         FleetTyre[]
+
+  @@index([active])
+  @@index([projectId])
+}
+
+/// V4 Motoristas (o `FX.fmot` do protótipo).
+model FleetDriver {
+  id              String    @id @default(cuid())
+  /// MOT-001…
+  code            String    @unique
+  name            String
+  licenseNumber   String?
+  licenseCategory String?
+  licenseExpiry   DateTime?
+  phone           String?
+  /// Ativo | Inativo
+  status          String    @default("Ativo")
+  department      String?
+  projectId       String?
+  personnelId     String?
+  notes           String?
+  photo           String?
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments     Json      @default("[]")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicles  FleetVehicle[]
+  fuelLogs  FleetFuel[]
+  incidents FleetIncident[]
+}
+
+/// V5 Abastecimentos (o `FX.fab` do protótipo).
+model FleetFuel {
+  id            String   @id @default(cuid())
+  /// AB-2026-001…
+  code          String   @unique
+  date          DateTime
+  vehicleId     String
+  driverId      String?
+  odometer      Decimal? @db.Decimal(14, 1)
+  liters        Decimal  @db.Decimal(10, 2)
+  pricePerLiter Decimal? @db.Decimal(12, 2)
+  amount        Decimal  @db.Decimal(16, 2)
+  fuelType      String?
+  fullTank      Boolean  @default(true)
+  station       String?
+  paymentMethod String?
+  receipt       String?
+  projectId     String?
+  /// Justificação de uma anomalia (km abaixo do anterior…)
+  justification String?
+  notes         String?
+  /// HH:MM
+  time          String?
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments   Json     @default("[]")
+  /// Plano v746 Frota fase 2: o pedido de pagamento de combustível ligado no registo (provisório)
+  purchaseOrderId String?
+  /// Conciliado com o pagamento (definitivo): { purchaseOrderId, number, valor, d, por }
+  conciliation  Json?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vehicle FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driver  FleetDriver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, date])
+}
+
+/// V6 Manutenções e Reparações (o `FX.fint` do protótipo).
+model FleetIntervention {
+  id              String    @id @default(cuid())
+  /// OS-2026-001…
+  code            String    @unique
+  date            DateTime
+  /// Vazia nas ordens de trabalho de clientes externos (workOrder.ext)
+  vehicleId       String?
+  odometer        Decimal?  @db.Decimal(14, 1)
+  /// Manutenção Preventiva, Manutenção Correctiva, Reparação…
+  type            String
+  system          String?
+  description     String
+  supplierId      String?
+  workshop        String?
+  technician      String?
+  entryDate       DateTime?
+  exitDate        DateTime?
+  /// Em curso | Concluída
+  status          String    @default("Concluída")
+  laborCost       Decimal?  @db.Decimal(16, 2)
+  partsCost       Decimal?  @db.Decimal(16, 2)
+  otherCost       Decimal?  @db.Decimal(16, 2)
+  warranty        String?
+  nextAction      String?
+  nextDate        DateTime?
+  nextOdometer    Decimal?  @db.Decimal(14, 1)
+  /// Planos preventivos cumpridos por esta intervenção (ids de FleetVehicle.maintenancePlans)
+  planIds         String[]  @default([])
+  incidentId      String?
+  notes           String?
+  /// Oficina (protótipo v660): estado da ordem de trabalho — Pedido, Marcado, Recebida, Em Trabalho,
+  /// Concluído, Entregue, Cancelado. Vazio numa intervenção registada sem passar pela oficina.
+  workOrderStatus String?
+  /// { origem, prio, dm, hm, de, tec, pedido:{d,por,porId,dp,hp,obs}, trab:[{desc,est,nota}], matMBT,
+  ///   mat:[{desc,q,un,est,qR,qA}], horas:[{tec,d,ini,fim}], chat:[{d,por,t}], ext:{cli,mat,viat,tel} }
+  workOrder       Json?
+  /// Peças e material: [{ cod, desc, qtd, pu }] — a soma vai para partsCost
+  parts           Json      @default("[]")
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments     Json      @default("[]")
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicle FleetVehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, date])
+  @@index([workOrderStatus])
+}
+
+/// V8 Ocorrências e Acidentes (o `FX.focr` do protótipo).
+model FleetIncident {
+  id             String    @id @default(cuid())
+  /// OC-2026-001…
+  code           String    @unique
+  date           DateTime
+  vehicleId      String
+  driverId       String?
+  type           String
+  /// Baixa | Média | Alta | Crítica
+  severity       String    @default("Média")
+  location       String?
+  description    String
+  action         String?
+  responsible    String?
+  deadline       DateTime?
+  /// Aberta | Em análise | Em reparação | Resolvida | Arquivada
+  status         String    @default("Aberta")
+  closedAt       DateTime?
+  estimatedCost  Decimal?  @db.Decimal(16, 2)
+  cost           Decimal?  @db.Decimal(16, 2)
+  insuranceClaim Boolean   @default(false)
+  injuries       Boolean   @default(false)
+  notes          String?
+  time           String?
+  /// A viatura fica Avariada / Acidentada enquanto a ocorrência está aberta
+  immobilizes    Boolean   @default(false)
+  /// Ref. / n.º do auto / participação
+  reference      String?
+  /// N.º da apólice / processo do sinistro
+  claimRef       String?
+  /// Terceiros envolvidos (nome, matrícula, contacto, seguradora)
+  thirdParties   String?
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments    Json      @default("[]")
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  vehicle FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driver  FleetDriver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, date])
+  @@index([status])
+}
+
+/// V9 Documentos da viatura (o `FX.fdoc` do protótipo).
+model FleetDocument {
+  id          String    @id @default(cuid())
+  vehicleId   String
+  /// Livrete / Título de Propriedade, Inspecção Periódica, Taxa de Circulação…
+  type        String
+  number      String?
+  entity      String?
+  issueDate   DateTime?
+  expiryDate  DateTime?
+  cost        Decimal?  @db.Decimal(16, 2)
+  /// Em vigor | Não se aplica | Arquivado
+  situation   String    @default("Em vigor")
+  notes       String?
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments Json      @default("[]")
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  vehicle FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, type])
+}
+
+/// V10 Seguros (o `FX.seg` do protótipo). Uma apólice cobre uma ou várias viaturas.
+/// RH-4: seguros obrigatórios do pessoal (protótipo R5). Independente dos seguros da Frota.
+model PersonnelInsurance {
+  id               String    @id @default(cuid())
+  /// SRH-001…
+  code             String    @unique
+  /// AT (Acidentes de Trabalho) | RC (Responsabilidade Civil) | OUT (Outro)
+  type             String
+  insurer          String
+  policyNumber     String?
+  startDate        DateTime?
+  endDate          DateTime?
+  /// false enquanto o período coberto não estiver confirmado
+  datesConfirmed   Boolean   @default(true)
+  premium          Decimal?  @db.Decimal(16, 2)
+  /// ANUAL | SEMESTRAL | TRIMESTRAL | MENSAL | ÚNICO
+  paymentMode      String?
+  /// N.º do pedido de pagamento do prémio (texto, ex.: RP26-0312)
+  purchaseOrderRef String?
+  notes            String?
+  /// Documentos: [{ nome, url, tipo, em, por }]
+  attachments      Json      @default("[]")
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([type])
+  @@index([endDate])
+}
+
+model FleetInsurance {
+  id           String   @id @default(cuid())
+  /// SEG-001…
+  code         String   @unique
+  insurer      String
+  supplierId   String?
+  policyNumber String
+  coverages    String[] @default([])
+  vehicleIds   String[] @default([])
+  startDate    DateTime
+  endDate      DateTime
+  premium      Decimal? @db.Decimal(16, 2)
+  /// ANUAL | SEMESTRAL | TRIMESTRAL | MENSAL
+  periodicity  String   @default("ANUAL")
+  notes        String?
+  /// Ficheiros: [{ nome, url, tipo, d, por }]
+  attachments  Json     @default("[]")
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([endDate])
+}
+
+/// P6 Registo de Despesas sem Comprovante (protótipo v689 `FX.dsc`): despesa feita
+/// sem documento fiscal; cada produto liga-se à linha do pedido de pagamento a que
+/// corresponde (o pedido mantém o valor previsto e guarda o custo real ao lado) ou
+/// fica «sem pedido» até se criar o pedido a partir da despesa.
+model ExpenseNoReceipt {
+  id             String    @id @default(cuid())
+  /// DSC-AAAA-NNNN
+  number         String    @unique
+  date           DateTime
+  responsible    String
+  projectId      String?
+  notes          String?
+  attachmentUrl  String?
+  attachmentName String?
+  total          Decimal   @db.Decimal(16, 2)
+  currency       String    @default("AOA")
+  /// [{ productId, code, description, unit, qty, unitPrice, obs, link: "pedido"|"novo", purchaseOrderId, purchaseOrderItemId }]
+  lines          Json      @default("[]")
+  /// [{ d, por, t }]
+  history        Json      @default("[]")
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([date])
+  @@index([projectId])
+}
+
+/// S4 / RG7 Imobilizado (protótipo v451 `FX.imob`): bens que duram mais de um ano e valem
+/// pelo menos o valor mínimo; amortizam-se por quotas constantes, mês a mês, a partir da
+/// entrada em funcionamento. As classes e o valor mínimo estão em CompanySetting
+/// «finance.imobilizado_cfg».
+model FixedAsset {
+  id              String    @id @default(cuid())
+  /// IM-0001
+  code            String    @unique
+  description     String
+  assetClass      String
+  /// C (corpóreo) ou I (incorpóreo)
+  assetGroup      String    @default("C")
+  acquisitionDate DateTime
+  inServiceDate   DateTime?
+  /// Valor de aquisição sem IVA
+  value           Decimal   @db.Decimal(16, 2)
+  usefulLifeYears Decimal   @db.Decimal(6, 2)
+  /// SEDE · FROTA · OBRA (onde entra a amortização)
+  allocation      String    @default("SEDE")
+  projectId       String?
+  vehicleId       String?
+  supplierId      String?
+  supplierName    String?
+  invoiceNumber   String?
+  purchaseOrderId String?
+  serial          String?
+  location        String?
+  responsible     String?
+  /// EM_USO · VENDIDO · ABATIDO
+  status          String    @default("EM_USO")
+  exitDate        DateTime?
+  saleValue       Decimal?  @db.Decimal(16, 2)
+  exitReason      String?
+  notes           String?
+  /// Melhorias e adições: [{ d, desc, valor }]
+  additions       Json      @default("[]")
+  history         Json      @default("[]")
+  createdById     String?
+  createdByName   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  @@index([assetClass])
+  @@index([status])
+  @@index([projectId])
+}
+
+/// I1 Importações (protótipo v451/v467 `FX.imp`): processo de importação com o DU, a
+/// requisição de fundos, o despachante, o BL, o fornecedor e a fatura; os pedidos de
+/// pagamento ligados (fundos ao despachante, fornecedor, serviços) e registos manuais de
+/// pagamentos e documentos. Por regularizar = pago − documentado.
+model ImportProcess {
+  id               String    @id @default(cuid())
+  /// N.º do DU (documento único da alfândega)
+  du               String?
+  /// Requisição(ões) de fundos
+  rf               String?
+  broker           String?
+  bl               String?
+  supplierName     String?
+  invoice          String?
+  reason           String?
+  projectId        String?
+  /// EM_CURSO · DESALFANDEGADO · REGULARIZADO
+  status           String    @default("EM_CURSO")
+  notes            String?
+  /// Pedidos de pagamento ligados a este processo
+  purchaseOrderIds String[]  @default([])
+  /// Registos manuais: [{ data, k: PAG|DOC, ent, desc, valor, ref, pp: DESP|MBT, est: OK|FALTA|INV, anexo: { url, nome } }]
+  lines            Json      @default("[]")
+  history          Json      @default("[]")
+  createdById      String?
+  createdByName    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  @@index([status])
+  @@index([du])
+}
+
+/// D4 Arquivo de Documentos (protótipo `FX.doc`): documentos carregados à mão —
+/// contratos, certidões, licenças, seguros, extratos… com validade opcional.
+model ArchiveDocument {
+  id            String    @id @default(cuid())
+  docType       String
+  name          String
+  entity        String?
+  reference     String?
+  date          DateTime?
+  expiresAt     DateTime?
+  url           String
+  fileName      String?
+  mimeType      String?
+  notes         String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+
+  @@index([docType])
+  @@index([expiresAt])
+}
+
+/// D1 Gestão Documental (X-Soft): o que já foi enviado à contabilidade (ou que não
+/// se envia), por ficheiro. Sem registo = por enviar.
+model DocumentDelivery {
+  /// O endereço do ficheiro (o mesmo documento nunca se conta duas vezes)
+  key    String   @id
+  /// ENVIADO · NAO_ENVIAR
+  status String
+  reason String?
+  byName String?
+  at     DateTime @default(now())
+}
+
+/// Plano v746 Frota fase 2 (protótipo V11 «Pneus»): instalação, desgaste e posição de cada pneu.
+model FleetTyre {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  vehicleId       String
+  /// E1E, E2DI, SUP1… (esquema dos eixos da viatura)
+  pos             String?
+  /// O rótulo da posição («Eixo 1 (dianteiro) · Esquerdo»)
+  position        String?
+  brand           String?
+  size            String?
+  installDate     DateTime
+  installOdometer Decimal?  @db.Decimal(14, 1)
+  cost            Decimal?  @db.Decimal(16, 2)
+  supplierId      String?
+  treadInitial    Decimal?  @db.Decimal(6, 2)
+  lifeKm          Decimal?  @db.Decimal(14, 1)
+  treadCurrent    Decimal?  @db.Decimal(6, 2)
+  measureDate     DateTime?
+  /// Montado · Removido
+  status          String    @default("Montado")
+  removalDate     DateTime?
+  removalOdometer Decimal?  @db.Decimal(14, 1)
+  mountReason     String?
+  removalReason   String?
+  replacedBy      String?
+  notes           String?
+  /// [{ d, por, t }]
+  history         Json      @default("[]")
+  attachments     Json      @default("[]")
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicle FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, status])
 }

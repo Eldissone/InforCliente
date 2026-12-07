@@ -1,5 +1,8 @@
 const { prisma } = require("../db");
-const { billedRevenue, invoiceOpenAmount } = require("./invoiceAmountsService");
+const {
+  extraPayableAmount,
+  extraWithheldAmount,
+} = require("./extraRequestFiscal");
 const { computeProjectBudgetSummary } = require("./projectBudgetSummaryService");
 const PT = require("./purchase/purchaseTotals");
 
@@ -173,6 +176,15 @@ async function loadCostInputs(whereProject) {
         supplierName: true,
         description: true,
         amount: true,
+        netAmount: true,
+        withholdingAmount: true,
+        fiscalInputMode: true,
+        fiscalApplyVat: true,
+        fiscalApplyWithholding: true,
+        fiscalApplyDiscount: true,
+        fiscalVatPercent: true,
+        fiscalWithholdingPercent: true,
+        fiscalDiscountPercent: true,
         currency: true,
         status: true,
         paymentSource: true,
@@ -195,6 +207,7 @@ async function loadCostInputs(whereProject) {
         realizedAmount: true,
         supplier: true,
         paymentType: true,
+        currency: true,
       },
     }),
     prisma.purchaseOrder.findMany({
@@ -216,6 +229,31 @@ async function loadCostInputs(whereProject) {
         supplierId: true,
         supplierName: true,
         createdAt: true,
+        // Pedido de pagamento: o total certo sai das linhas e de `typeData`
+        // (purchaseTotals), não de `totalValue`.
+        requestType: true,
+        paymentMode: true,
+        requestedByName: true,
+        paymentTerm: true,
+        creditDays: true,
+        dueDate: true,
+        onHold: true,
+        typeData: true,
+        pettyCashFund: { select: { name: true } },
+        items: {
+          select: {
+            quantity: true,
+            unitPrice: true,
+            totalPrice: true,
+            notes: true,
+            name: true,
+            vatPercent: true,
+            withholdingPercent: true,
+            discountPercent: true,
+            docException: true,
+          },
+        },
+        requisition: { select: { quotedValue: true } },
         paymentPlan: { select: { installments: { select: { amount: true, dueDate: true, status: true } } } },
       },
     }),
@@ -379,17 +417,27 @@ function isMerchandisePayment(payment, merchNeedIds) {
  * pago). O que ainda não saiu do caixa vai para `committed`, e o que já saiu
  * mas aguarda confirmação do financeiro fica em `pending`.
  */
+/**
+ * Custos de uma obra.
+ *
+ * Com `currency` (a moeda da obra), os pedidos extra, os lançamentos, as ordens
+ * de compra e os fretes numa **outra** moeda não entram nos totais — somar
+ * kwanzas a dólares dava um custo sem sentido — e ficam em `otherCurrency`,
+ * por moeda, para o ecrã os mostrar à parte. Não se converte: converter um
+ * custo antigo pelo câmbio de hoje não dá o custo que foi.
+ */
 function aggregateCosts(projectId, inputs, currency = null) {
   const bucket = newBucket({ stockConsumption: 0, atm: 0, stockPurchases: 0, realizedVat: 0, committedVat: 0 });
-  const obraCurrency = currency ? String(currency).toUpperCase() : null;
-  const otherCurrency = {};
-  const isOtherCurrency = (value, realized, committed) => {
-    const code = String(value || "").toUpperCase();
-    if (!obraCurrency || !code || code === obraCurrency) return false;
-    const other = (otherCurrency[code] ||= { realized: 0, committed: 0, count: 0 });
-    other.realized += realized;
-    other.committed += committed;
-    other.count += 1;
+  const obraMoeda = currency ? String(currency).toUpperCase() : null;
+  const outras = {};
+  /** Fica de fora (e conta à parte) o que está noutra moeda. */
+  const noutraMoeda = (moeda, realizado, comprometido) => {
+    const m = String(moeda || "").toUpperCase();
+    if (!obraMoeda || !m || m === obraMoeda) return false;
+    const x = (outras[m] = outras[m] || { realized: 0, committed: 0, count: 0 });
+    x.realized += realizado;
+    x.committed += comprometido;
+    x.count += 1;
     return true;
   };
 
@@ -423,8 +471,10 @@ function aggregateCosts(projectId, inputs, currency = null) {
   inputs.extraRequests
     .filter((e) => e.projectId === projectId)
     .forEach((e) => {
-      const amount = toNumber(e.amount);
-      if (isOtherCurrency(e.currency, e.status === "PAGO" ? amount : 0, e.status === "APROVADO" ? amount : 0)) return;
+      // Líquido, igual aos pagamentos (que entram pelo `cashDueOf`): a retenção
+      // não vai para o beneficiário, e o agregado não pode ter duas convenções.
+      const amount = extraPayableAmount(e);
+      if (noutraMoeda(e.currency, e.status === "PAGO" ? amount : 0, e.status === "APROVADO" ? amount : 0)) return;
       if (e.status === "PAGO") {
         bucket.realized += amount;
         bucket.extraRequests += amount;
@@ -438,7 +488,15 @@ function aggregateCosts(projectId, inputs, currency = null) {
     .forEach((t) => {
       const amount = toNumber(t.amount);
       const realized = toNumber(t.realizedAmount) || amount;
-      if (isOtherCurrency(t.currency, t.status === "PAID" ? realized : 0, t.status !== "PAID" && t.status !== "CANCELLED" ? amount : 0)) return;
+      if (
+        noutraMoeda(
+          t.currency,
+          t.status === "PAID" ? realized : 0,
+          t.status !== "PAID" && t.status !== "CANCELLED" ? amount : 0
+        )
+      ) {
+        return;
+      }
       if (t.status === "PAID") {
         bucket.realized += realized;
         bucket.projectTransactions += realized;
@@ -451,7 +509,7 @@ function aggregateCosts(projectId, inputs, currency = null) {
     .filter((o) => o.projectId === projectId)
     .forEach((o) => {
       const value = toNumber(o.totalValue);
-      if (isOtherCurrency(o.currency, 0, value)) return;
+      if (noutraMoeda(o.currency, 0, value)) return;
       bucket.committed += value;
       bucket.purchaseOrders += value;
     });
@@ -460,7 +518,7 @@ function aggregateCosts(projectId, inputs, currency = null) {
     .filter((a) => a.projectId === projectId)
     .forEach((a) => {
       const value = toNumber(a.amount);
-      if (isOtherCurrency(a.freightOrder?.currency, 0, value)) return;
+      if (noutraMoeda(a.freightOrder?.currency, 0, value)) return;
       bucket.committed += value;
       bucket.freight += value;
     });
@@ -487,7 +545,9 @@ function aggregateCosts(projectId, inputs, currency = null) {
     realized: round2(bucket.realized),
     pending: round2(bucket.pending),
     committed: round2(bucket.committed),
-    otherCurrency: Object.fromEntries(Object.entries(otherCurrency).map(([code, value]) => [code, { realized: round2(value.realized), committed: round2(value.committed), count: value.count }])),
+    otherCurrency: Object.fromEntries(
+      Object.entries(outras).map(([m, x]) => [m, { realized: round2(x.realized), committed: round2(x.committed), count: x.count }])
+    ),
     realizedVat: round2(bucket.realizedVat),
     committedVat: round2(bucket.committedVat),
     // Mercadoria paga ainda em stock (não é custo da obra até sair para obra).
@@ -533,11 +593,8 @@ function computeProgress({ physicalPct, tasks, invoiced, saleBudget }) {
  * Desvio de custo à data e custo final previsto.
  *  - custo esperado à data = orçamento de custo × avanço;
  *  - desvio à data = realizado − esperado (positivo = gasta mais do que devia);
- *  - custo final previsto = realizado + o que falta gastar. O que falta é o
- *    orçamento da parte por executar (orçamento × (1 − avanço)), mas nunca
- *    menos do que já está comprometido. Assim uma obra concluída fecha no
- *    realizado e uma obra que gasta acima do avanço leva esse desvio até ao fim;
- *    sem avanço conhecido: realizado + comprometido, nunca abaixo do orçamento;
+ *  - custo final previsto = realizado + comprometido, nunca abaixo do orçamento
+ *    (o que falta executar ainda vai custar);
  *  - desvio final = custo final previsto − orçamento.
  * Sem avanço conhecido (progressPct null) não há desvio à data: comparar com
  * zero faria parecer que todo o gasto é derrapagem.
@@ -549,8 +606,7 @@ function computeCostControl({ budget, realized, committed, progressPct }) {
   const tracked = progressPct !== null && progressPct !== undefined;
   const expectedToDate = tracked ? round2((b * toNumber(progressPct)) / 100) : null;
   const deviationToDate = tracked ? round2(r - expectedToDate) : null;
-  const remainingBudget = tracked ? Math.max(b - expectedToDate, 0) : null;
-  const eac = tracked && b > 0 ? round2(r + Math.max(remainingBudget, c)) : round2(Math.max(b, r + c));
+  const eac = round2(Math.max(b, r + c));
   return {
     expectedToDate,
     deviationToDate,
@@ -602,8 +658,6 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
         withholdingAmount: true,
         receivedAmount: true,
         creditedAmount: true,
-        kind: true,
-        advanceDeductionAmount: true,
         dueDate: true,
         status: true,
       },
@@ -652,12 +706,11 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
     const costInputs = aggregateCosts(project.id, inputs, currency);
     const costPlan = costBudgetByProject.get(project.id) || { budget: 0, committedMarket: 0, settled: 0 };
 
-    // Faturado = ilíquidos menos o adiantamento por amortizar (ainda não é receita).
-    const { invoiced, advanceOutstanding } = billedRevenue(projectInvoices);
+    const invoiced = round2(projectInvoices.reduce((a, i) => a + toNumber(i.grossAmount), 0));
     const received = round2(projectInvoices.reduce((a, i) => a + toNumber(i.receivedAmount), 0));
     const missing = round2(
       projectInvoices.reduce(
-        (a, i) => a + invoiceOpenAmount(i),
+        (a, i) => a + (toNumber(i.netAmount ?? i.grossAmount) - toNumber(i.receivedAmount) - toNumber(i.creditedAmount)),
         0
       )
     );
@@ -706,6 +759,7 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
       costs: {
         realized: costInputs.realized,
         pending: costInputs.pending,
+        // Custos noutra moeda que não a da obra: fora dos totais, por moeda.
         otherCurrency: costInputs.otherCurrency || {},
         // Comprometido (ainda não gasto) = pedidos de compra abertos +
         // pedidos extra aprovados por pagar + lançamentos por liquidar.
@@ -725,7 +779,6 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
       control,
       revenue: {
         invoiced,
-        advanceOutstanding,
         received,
         missing,
         toInvoice: round2(Math.max(saleBudget - invoiced, 0)),
@@ -769,7 +822,6 @@ function emptyTotals() {
     received: 0,
     missing: 0,
     toInvoice: 0,
-    invoicedOnBudget: 0,
     executedPct: 0,
     realizedMargin: 0,
     realizedMarginPct: 0,
@@ -803,13 +855,11 @@ function sumTotals(items) {
     t.received += i.revenue.received;
     t.missing += i.revenue.missing;
     t.toInvoice += i.revenue.toInvoice;
-    // Execução só conta o faturado das obras com venda prevista (até ao previsto).
-    if (i.budget.sale > 0) t.invoicedOnBudget += Math.min(i.revenue.invoiced, i.budget.sale);
     t.realizedMargin += i.margin.realized;
   });
   Object.keys(t).forEach((k) => (t[k] = round2(t[k])));
   t.plannedMarginPct = safeDiv(t.plannedMargin, t.saleBudget);
-  t.executedPct = safeDiv(t.invoicedOnBudget, t.saleBudget);
+  t.executedPct = safeDiv(t.invoiced, t.saleBudget);
   t.realizedMarginPct = safeDiv(t.realizedMargin, t.invoiced);
   t.realizedMarginBasePct = safeDiv(t.realizedMarginBase, t.invoiced);
   return t;
@@ -848,18 +898,42 @@ function cashDueOf(payment) {
   );
 }
 
-/** Encomenda com plano de pagamento: prestações por pagar e a próxima data. */
+/**
+ * O que falta pagar de um pedido de pagamento, e quando.
+ *
+ * Com plano de prestações, são as prestações por liquidar. Sem plano, é o total
+ * do pedido pela **fonte única** (`purchaseTotals`): base + IVA − retenção, com
+ * os tipos sem itens (impostos, pessoal, empréstimo) a tirarem o valor de
+ * `typeData`. Era `totalValue`, a soma de quantidade × preço das linhas — duas
+ * contas diferentes para a mesma coisa:
+ *   - num pedido com IVA e retenção, o Centro de Pagamentos mandava pagar o
+ *     ilíquido (1 000 000 em vez de 1 021 250);
+ *   - os pedidos de impostos, pessoal e empréstimo não têm linhas, logo não têm
+ *     `totalValue`: valiam **zero** e desapareciam da fila (o filtro é
+ *     `payable > 0`).
+ * A data era `null` sem plano, mesmo quando o pedido traz a sua própria data —
+ * pronto pagamento com data pretendida, ou crédito com vencimento.
+ */
 function purchasePayable(order) {
   if (order.paymentPlan) {
     const pending = (order.paymentPlan.installments || []).filter((i) => i.status === "PENDENTE");
     const next = pending.map((i) => new Date(i.dueDate)).sort((a, b) => a - b)[0] || null;
-    return { payable: round2(pending.reduce((a, i) => a + toNumber(i.amount), 0)), dueDate: next || PT.nextDueDate(order) };
+    return {
+      payable: round2(pending.reduce((a, i) => a + toNumber(i.amount), 0)),
+      dueDate: next || PT.nextDueDate(order),
+    };
   }
   return { payable: round2(PT.orderTotals(order).total), dueDate: PT.nextDueDate(order) };
 }
 
+/**
+ * O que um pedido de pagamento acrescenta à linha do ledger: o tipo, como se
+ * paga e para quem. Serve tanto os pedidos de obra (aqui) como os que não têm
+ * obra (`loadGeneralPurchasePayables`, em finance.js), para os dois chegarem ao
+ * Centro de Pagamentos com os mesmos campos.
+ */
 function purchaseRequestFields(order) {
-  const derived = PT.derivedStatus(order);
+  const status = PT.derivedStatus(order);
   return {
     requestType: order.requestType || "SEDE",
     paymentMode: order.paymentMode || "FORN",
@@ -869,10 +943,11 @@ function purchaseRequestFields(order) {
     fundName: order.pettyCashFund?.name || null,
     beneficiary: PT.beneficiary(order),
     shortDescription: PT.shortDescription(order),
-    requestedByName: order.requestedByName || null,
-    derivedStatus: derived.code,
-    derivedStatusLabel: derived.label,
-    derivedStatusSeverity: derived.severity,
+    // Quem pediu: o P1 do protótipo filtra por «Pedido por».
+    requestedBy: order.requestedByName || null,
+    derivedStatus: status.code,
+    derivedStatusLabel: status.label,
+    derivedStatusSeverity: status.severity,
   };
 }
 
@@ -983,8 +1058,6 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
       // Só os pagamentos ainda abertos têm valor por pagar (como no agregado por obra):
       // o que vai sair do caixa — líquido do documento (com IVA, sem retenção) ou da prestação.
       remaining: open ? round2(cashDueOf(p)) : 0,
-      // Por pagar sem o IVA dedutível (compara com o orçamento de custo).
-      remainingBase: open ? round2(costBaseOf(p, cashDueOf(p))) : 0,
       payable: open ? round2(cashDueOf(p)) : 0,
       dueDate: p.paymentInstallment?.dueDate || p.paymentDate,
       payStage: open ? "A_PAGAR" : null,
@@ -1010,15 +1083,18 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
       date: e.paidAt || e.paymentDueDate,
       description: e.description,
       category: null,
+      // O que sai do caixa é o líquido do pedido: o bruto inclui a retenção, que
+      // fica retida e é entregue ao Estado (igual ao `cashDueOf` dos pagamentos).
       budgetedAmount: round2(e.amount),
-      paidAmount: paid ? round2(e.amount) : 0,
-      netAmount: paid ? round2(e.amount) : 0,
+      paidAmount: paid ? extraPayableAmount(e) : 0,
+      netAmount: paid ? extraPayableAmount(e) : 0,
+      withholdingAmount: extraWithheldAmount(e),
       amount: round2(e.amount),
       confirmationStatus: paid ? "CONFIRMADO" : "POR_CONFIRMAR",
       status: e.status,
       kind: paid ? "REALIZADO" : "COMPROMETIDO",
-      remaining: paid ? 0 : round2(e.amount),
-      payable: paid ? 0 : round2(e.amount),
+      remaining: paid ? 0 : extraPayableAmount(e),
+      payable: paid ? 0 : extraPayableAmount(e),
       dueDate: e.paymentDueDate || null,
       // Pedido ainda por aprovar é compromisso; aprovado já é conta a pagar.
       payStage: paid ? null : e.status === "APROVADO" ? "A_PAGAR" : "COMPROMISSO",
@@ -1056,7 +1132,10 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
       payable: paid ? 0 : round2(t.amount),
       dueDate: t.date,
       payStage: paid ? null : "A_PAGAR",
-      currency: project.currency || "AOA",
+      // A moeda do próprio lançamento, como nos pedidos extra e nas ordens de
+      // compra. Antes era sempre a da obra: os lançamentos em kwanzas da obra
+      // do Sumbe (em dólares) apareciam como 3 474 000 USD.
+      currency: t.currency || project.currency || "AOA",
     });
   });
 
@@ -1086,6 +1165,7 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
       kind: "COMPROMETIDO",
       remaining: round2(o.totalValue),
       ...purchasePayable(o),
+      ...purchaseRequestFields(o),
       // Encomenda aprovada já está autorizada para pagamento: é conta a pagar.
       // Antes disso (rascunho, requisição, aprovação) é só compromisso.
       payStage: PAYABLE_PURCHASE_STATUSES.includes(o.status) ? "A_PAGAR" : "COMPROMISSO",
@@ -1205,7 +1285,6 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
     e.payable = e.payable || 0;
     e.dueDate = e.dueDate || null;
     if (e.paidBase === undefined) e.paidBase = toNumber(e.paidAmount);
-    if (e.remainingBase === undefined) e.remainingBase = toNumber(e.remaining);
     e.payStage = e.payable > 0 ? e.payStage || "A_PAGAR" : null;
   });
 
@@ -1232,8 +1311,6 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
     (acc, e) => {
       const paid = toNumber(e.paidAmount);
       acc.realized += paid;
-      // Sem o IVA dedutível: o custo que conta para a obra.
-      acc.realizedBase += toNumber(e.paidBase);
       acc.amount += toNumber(e.amount);
       if (e.confirmationStatus === "CONFIRMADO") acc.confirmed += paid;
       else acc.pending += paid;
@@ -1250,7 +1327,6 @@ async function buildCostLedger({ projectId, status, source, from, to } = {}) {
     },
     {
       realized: 0,
-      realizedBase: 0,
       amount: 0,
       confirmed: 0,
       pending: 0,
@@ -1344,10 +1420,11 @@ module.exports = {
   computeCostControl,
   SOURCE_LABELS,
   OPEN_PURCHASE_STATUSES,
+  PAYABLE_PURCHASE_STATUSES,
+  purchasePayable,
+  purchaseRequestFields,
   PENDING_COST_STATUSES,
   round2,
   toNumber,
   safeDiv,
-  purchasePayable,
-  purchaseRequestFields,
 };

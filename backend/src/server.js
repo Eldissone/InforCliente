@@ -1,4 +1,6 @@
 const express = require("express");
+const fs = require("fs");
+const path = require("path");
 const http = require("http");
 const cors = require("cors");
 const { config } = require("./config");
@@ -10,9 +12,11 @@ const { projectRoutes } = require("./routes/projects");
 const { userRoutes } = require("./routes/users");
 const { stockRoutes } = require("./routes/stock");
 const { productRoutes } = require("./routes/products");
+const { catalogCategoryRoutes } = require("./routes/catalogCategories");
+const { bankRoutes } = require("./routes/banks");
 const { warehouseRoutes } = require("./routes/warehouses");
 const { itemRoutes } = require("./routes/items");
-const { permissionsRoutes } = require("./routes/permissions");
+const { permissionsRoutes, ensureDefaults: ensurePermissionDefaults } = require("./routes/permissions");
 const { dailyPlansRoutes } = require("./routes/dailyPlans");
 const { logRoutes } = require("./routes/logs");
 const { costCenterRoutes } = require("./routes/costCenters");
@@ -26,14 +30,21 @@ const { prefillRoutes } = require("./routes/prefill");
 const { pettyCashRoutes } = require("./routes/pettyCash");
 const { extraRequestRoutes } = require("./routes/extraRequests");
 const { generalCostCenterRoutes } = require("./routes/generalCostCenters");
+const { projectLabelRoutes } = require("./routes/projectLabels");
 const { costCategoryRoutes } = require("./routes/costCategories");
 const { freightOrderRoutes } = require("./routes/freightOrders");
 const { purchaseOrderRoutes } = require("./routes/purchaseOrders");
 const { helpTicketRoutes } = require("./routes/helpTickets");
 const { contactRoutes, sectorRoutes, personnelRoutes } = require("./routes/registry");
+const { rhRoutes } = require("./routes/rh");
 const { financeRoutes } = require("./routes/finance");
-const { paymentRequestRoutes } = require("./routes/paymentRequests");
-const { reconciliationRoutes } = require("./routes/bankReconciliation");
+const { comprasStockRoutes } = require("./routes/comprasStock");
+const { fleetRoutes } = require("./routes/fleet");
+const { baremRoutes } = require("./routes/baremes");
+const { companySettingsRoutes } = require("./routes/companySettings");
+const { budgetRoutes } = require("./routes/budgets");
+const { proposalRoutes } = require("./routes/proposals");
+const { requisitionRoutes } = require("./routes/requisitions");
 const { backupRoutes } = require("./routes/backups");
 const { uploadsRoutes } = require("./routes/uploads");
 const { initialize } = require("./utils/startup");
@@ -111,10 +122,13 @@ app.use(auditMiddleware());
 app.use("/auth", authRoutes);
 app.use("/dashboard", dashboardRoutes);
 app.use("/clients", clientRoutes);
+app.use("/project-labels", projectLabelRoutes);
 app.use("/projects", projectRoutes);
 app.use("/users", userRoutes);
 app.use("/stock", stockRoutes);
 app.use("/products", productRoutes);
+app.use("/catalog-categories", catalogCategoryRoutes);
+app.use("/banks", bankRoutes);
 app.use("/warehouses", warehouseRoutes);
 app.use("/items", itemRoutes);
 app.use("/permissions", permissionsRoutes);
@@ -139,13 +153,58 @@ app.use("/help-tickets", helpTicketRoutes);
 app.use("/contacts", contactRoutes);
 app.use("/sectors", sectorRoutes);
 app.use("/personnel", personnelRoutes);
+// Área RH (protótipo R0–R6) — só leitura do que já existe
+app.use("/rh", rhRoutes);
+// Comercial / Orçamentação (Base: baremes e parâmetros)
+app.use("/baremes", baremRoutes);
+app.use("/company-settings", companySettingsRoutes);
+app.use("/budgets", budgetRoutes);
+app.use("/proposals", proposalRoutes);
+app.use("/requisitions", requisitionRoutes);
 // Área Financeira (faturação, custos, tesouraria, overview)
-app.use("/finance/payment-requests", paymentRequestRoutes);
-app.use("/finance/reconciliation", reconciliationRoutes);
+// P6 Registo de Despesas sem Comprovante (antes de /finance para não cair nas rotas dele)
+app.use("/finance/despesas-sc", require("./routes/despesasSemComprovante").despesasScRoutes);
+// S4 / RG7 Imobilizado
+app.use("/finance/imobilizado", require("./routes/imobilizado").imobilizadoRoutes);
+// I1 Importações
+app.use("/finance/importacoes", require("./routes/importacoes").importacoesRoutes);
+// D1 Gestão Documental (X-Soft) e D4 Arquivo de Documentos
+app.use("/finance/documentos", require("./routes/documentos").documentosRoutes);
+// AU1 Autorizações e AU2 Matriz de Aprovação
+app.use("/finance/autorizacoes", require("./routes/autorizacoes").autorizacoesRoutes);
 app.use("/finance", financeRoutes);
+// Área Compras e Stock (base de preços, compromissos, conta corrente de fornecedores, stock)
+app.use("/compras-stock", comprasStockRoutes);
+app.use("/compras/pedidos", require("./routes/pedidosCompra").pedidosCompraRoutes);
+app.use("/fleet", fleetRoutes);
 
 // Backups
 app.use("/backups", backupRoutes);
+
+/**
+ * Os erros 500 ficam também em `logs/erros-500.log`.
+ *
+ * O `console.error` escreve na janela onde o servidor arrancou, que nem sempre
+ * se tem à mão: quando um ecrã devolve 500, é neste ficheiro que se vê qual foi
+ * o pedido e onde rebentou. Guarda o método, o caminho, o utilizador e a pilha;
+ * não guarda o corpo do pedido, que pode trazer dados de clientes.
+ */
+function registarErro500(err, req) {
+  try {
+    const dir = path.join(__dirname, "..", "logs");
+    fs.mkdirSync(dir, { recursive: true });
+    const linhas = [
+      `[${new Date().toISOString()}] ${req?.method || "?"} ${req?.originalUrl || req?.url || "?"}`,
+      `  utilizador: ${req?.user?.sub || "(sem sessão)"} ${req?.user?.email || ""}`.trimEnd(),
+      `  ${err?.name || "Error"}: ${err?.message || String(err)}`,
+      ...String(err?.stack || "").split("\n").slice(1, 9).map((l) => "  " + l.trim()),
+      "",
+    ];
+    fs.appendFileSync(path.join(dir, "erros-500.log"), linhas.join("\n") + "\n", "utf8");
+  } catch {
+    // Falhar a escrever o registo não pode agravar o erro que se está a tratar.
+  }
+}
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
@@ -176,6 +235,7 @@ app.use((err, _req, res, _next) => {
 
   if (status >= 500) {
     console.error(err);
+    registarErro500(err, _req);
   }
 
   return res.status(status).json({
@@ -196,6 +256,9 @@ server.listen(config.port, async () => {
 
   await initialize();
   ensureUploadsDir();
+  // Permissões por omissão de perfis novos (ex.: «rh») sem esperar que alguém abra o ecrã
+  // de Permissões. Só acrescenta o que falta; não mexe no que um administrador configurou.
+  ensurePermissionDefaults().catch((e) => console.warn("ensurePermissionDefaults:", e.message));
 
   const io = app.get("io");
   const scanPayments = () => {

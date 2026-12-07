@@ -1,8 +1,5 @@
 const { prisma } = require("../db");
-const {
-  assertOwnProjectAccess,
-  getAccessibleProjectWhere,
-} = require("../services/scopeService");
+const { assertOwnProjectAccess } = require("../services/scopeService");
 
 function getUserRole(req) {
   return (req.user?.role || "").toLowerCase();
@@ -19,9 +16,14 @@ function isClienteRole(req) {
 }
 
 function buildProjectScopeForCliente(req) {
-  // Fonte única de verdade: impede que um cliente veja obras de outro
-  // cliente só por estar atribuído à equipa dessa obra.
-  return getAccessibleProjectWhere(req) || { id: "__none__" };
+  const scopedClientId = getScopedClientId(req);
+  const userId = req.user?.sub;
+  return {
+    OR: [
+      ...(scopedClientId ? [{ clientId: scopedClientId }] : []),
+      { assignedUsers: { some: { id: userId } } },
+    ],
+  };
 }
 
 /** Filtro Prisma para listagem de armazéns conforme perfil */
