@@ -15,25 +15,10 @@ body[data-registry="pessoal"] {
   margin-bottom: 20px;
 }
 
-.pessoal-head .material-symbols-outlined {
-  color: #10a142;
-  font-size: 22px;
-}
-
-.pessoal-head h1 {
-  margin: 0;
-  color: #121212;
-  font-family: Inter, system-ui, sans-serif;
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.pessoal-head p,
 .pessoal-back {
   margin: 0;
   color: #515151;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -46,7 +31,7 @@ body[data-registry="pessoal"] {
   border: 0;
   background: transparent;
   color: #0d3fd1;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -72,7 +57,7 @@ body[data-registry="pessoal"] {
   gap: 8px;
   min-width: 0;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -86,7 +71,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #fff;
   color: #121212;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -116,14 +101,14 @@ body[data-registry="pessoal"] {
 .pessoal-count strong {
   display: block;
   color: #272525;
-  font-size: 24px;
+  font-size: 22.5px;
   font-weight: 800;
   line-height: 1.1;
 }
 
 .pessoal-count span {
   color: #515151;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -135,7 +120,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -162,7 +147,7 @@ body[data-registry="pessoal"] {
 .pessoal-form-card h2 {
   margin: 0;
   color: #121212;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
 }
 
@@ -171,7 +156,7 @@ body[data-registry="pessoal"] {
   gap: 8px;
   align-items: center;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .pessoal-page-size b {
@@ -196,7 +181,7 @@ body[data-registry="pessoal"] {
 .pessoal-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -223,7 +208,7 @@ body[data-registry="pessoal"] {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -246,7 +231,7 @@ body[data-registry="pessoal"] {
   border-radius: 8px;
   background: #fff;
   color: #515151;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -298,7 +283,7 @@ body[data-registry="pessoal"] {
   object-fit: cover;
   background: #f2f2f2;
   color: #777;
-  font-size: 32px;
+  font-size: 30px;
   line-height: 88px;
 }
 
@@ -319,7 +304,7 @@ body[data-registry="pessoal"] {
   flex-direction: column;
   gap: 8px;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -334,7 +319,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -352,7 +337,7 @@ body[data-registry="pessoal"] {
   flex-direction: column;
   gap: 8px;
   color: #121212;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
 }
 
@@ -390,7 +375,7 @@ body[data-registry="pessoal"] {
   border: 0;
   background: transparent;
   color: #c0392b;
-  font: 400 13px/20px Inter, system-ui, sans-serif;
+  font: 400 12px/20px Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -408,7 +393,7 @@ body[data-registry="pessoal"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 400 14px/24px Inter, system-ui, sans-serif;
+  font: 400 13px/24px Inter, sans-serif;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -436,5 +421,5 @@ body[data-registry="pessoal"] {
 
 /* Botão Voltar na linha do título, à direita */
 .pessoal-head .pessoal-back { margin: 0 0 0 auto; }
-.pessoal-head .pessoal-back .material-symbols-outlined { color: inherit; font-size: 20px; }
+.pessoal-head .pessoal-back .material-symbols-outlined { color: inherit; font-size: 19px; }
 .pessoal-form-card > .registry-note { grid-column: 1 / -1; margin: 0; }

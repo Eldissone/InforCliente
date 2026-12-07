@@ -24,6 +24,10 @@ const { notifyPaymentBatchCreated } = require("../services/paymentNotificationSe
 const { quoteFiscalSnapshot } = require("../services/needInstallmentSchedulingService");
 const { buildInstallmentFiscalFields } = require("../services/fiscalCalculationService");
 const {
+  syncNeedPaymentStatus,
+  deletePendingPaymentsFor,
+} = require("../services/needPaymentStatusService");
+const {
   syncQuoteFiscalSnapshot,
   syncAllSelectedQuoteFiscalSnapshots,
 } = require("../services/quoteFiscalSnapshotService");
@@ -812,8 +816,26 @@ quoteRoutes.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     const id = String(req.params.id);
-    await prisma.needQuote.delete({ where: { id } });
-    res.json({ ok: true });
+    const quote = await prisma.needQuote.findUnique({
+      where: { id },
+      select: { id: true, needId: true, supplierId: true, selected: true },
+    });
+    if (!quote) return res.status(404).json({ error: "Cotação não encontrada" });
+
+    // Remove também os lançamentos pendentes de liquidação gerados por esta cotação
+    const removedPayments = await prisma.$transaction(async (tx) => {
+      const count = await deletePendingPaymentsFor(tx, { quote });
+      await tx.needQuote.delete({ where: { id } });
+      return count;
+    });
+    if (removedPayments > 0 && quote.needId) {
+      try {
+        await syncNeedPaymentStatus(quote.needId);
+      } catch (e) {
+        console.error("syncNeedPaymentStatus:", e);
+      }
+    }
+    res.json({ ok: true, removedPayments });
   })
 );
 
@@ -1455,6 +1477,9 @@ quoteRoutes.post(
 // Cria o fornecedor lido da fatura, só depois de o utilizador confirmar.
 quoteRoutes.post(
   "/scan-document/create-supplier",
+  // Antes sem verificação de permissão. Fechado (só Administrador): o fornecedor lido do
+  // documento regista-se na ficha Novo Terceiro (o ecrã abre-a já preenchida).
+  require("../services/terceiros/acesso").rotaAntigaDeCriacao(),
   asyncHandler(async (req, res) => {
     const body = req.body || {};
     const name = String(body.name || "").trim();

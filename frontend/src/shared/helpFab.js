@@ -309,7 +309,7 @@ function renderChoose(body) {
   };
   body.innerHTML = `
     <div class="p-4 flex flex-col gap-2.5">
-      <p class="text-[13px] text-slate-500 font-medium leading-snug">Ajude a melhorar o sistema. Captura e descreva sua dúvida ou sugestão.</p>
+      <p class="text-[12px] text-slate-500 font-medium leading-snug">Ajude a melhorar o sistema. Captura e descreva sua dúvida ou sugestão.</p>
       ${option("MELHORIA", "bg-slate-900 text-[#2afc8d]", "lightbulb", "Sugerir melhoria", "Propor uma alteração neste ecrã")}
       ${option("DUVIDA", "bg-sky-700 text-white", "contact_support", "Tirar uma dúvida", "Perguntar sobre este ponto do sistema")}
       <button type="button" id="globalHelpMineBtn" ${busy ? "disabled" : ""} class="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest text-slate-500 hover:bg-slate-50 transition-colors disabled:opacity-40">

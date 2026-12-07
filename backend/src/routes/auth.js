@@ -83,7 +83,7 @@ authRoutes.post(
 
     // Perfis internos com login directo (sem ecrã de selecção de obra)
     const userRole = (user.role || "").toUpperCase();
-    const isDirectLoginRole = ["ADMIN", "OPERADOR", "FINANCEIRO", "TECNICO", "SUPERVISOR"].includes(userRole);
+    const isDirectLoginRole = ["ADMIN", "OPERADOR", "FINANCEIRO", "RH", "TECNICO", "SUPERVISOR"].includes(userRole);
     
     let projectsCount = 0;
     if (isDirectLoginRole) {
@@ -131,7 +131,7 @@ authRoutes.post(
     // Se tiver apenas uma ou nenhuma (caso de admin sem client)
     const activeClientId = accounts.length === 1 ? accounts[0].clientId : (user.clientId || null);
     const activeRole =
-      userRole === "FINANCEIRO"
+      userRole === "FINANCEIRO" || userRole === "RH"
         ? userRole
         : accounts.length === 1
           ? (accounts[0].role || "").toUpperCase()
@@ -163,7 +163,7 @@ authRoutes.post(
     const userRole = (user.role || "").toUpperCase();
     let activeRole = userRole;
 
-    const INTERNAL_ROLES = ["ADMIN", "OPERADOR", "FINANCEIRO"];
+    const INTERNAL_ROLES = ["ADMIN", "OPERADOR", "FINANCEIRO", "RH"];
 
     // Se não for perfil interno, validar se tem acesso a este cliente
     if (!INTERNAL_ROLES.includes(userRole)) {
@@ -224,7 +224,7 @@ authRoutes.get(
 
     let where = {};
 
-    if (!["admin", "operador", "financeiro"].includes(user.role)) {
+    if (!["admin", "operador", "financeiro", "rh"].includes(user.role)) {
         const links = await prisma.userClient.findMany({
             where: { userId },
             select: { clientId: true }

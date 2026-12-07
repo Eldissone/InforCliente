@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const role = (user.role || "").toLowerCase();
 
     if (projects.length === 0) {
-      if (role === "financeiro") {
+      if (role === "financeiro" || role === "rh") {
         try {
           const authRes = await apiRequest("/auth/select-account", {
             method: "POST",
@@ -71,12 +71,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       card.innerHTML = `
             <div class="client-badge">
-                <span class="material-symbols-outlined text-[14px]">corporate_fare</span>
+                <span class="material-symbols-outlined text-[13px]">corporate_fare</span>
                 ${clientName}
             </div>
             <h3 class="project-name">${p.name}</h3>
             <div class="project-location">
-                <span class="material-symbols-outlined text-[16px]">location_on</span>
+                <span class="material-symbols-outlined text-[15px]">location_on</span>
                 ${p.location || 'Localização não definida'}
             </div>
             <div class="p-footer">

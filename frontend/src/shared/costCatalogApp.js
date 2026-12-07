@@ -1,5 +1,5 @@
 import { apiRequest } from "/services/api.js";
-import { can, initPermissionLayer } from "/shared/permissions.js";
+import { can, guardPageAccess, initPermissionLayer } from "/shared/permissions.js";
 import { checkAuth } from "/services/auth.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { initMobileMenu, toast } from "/shared/ui.js";
@@ -657,7 +657,7 @@ function renderCostCatalogTipos() {
             <td class="px-4 py-3.5 align-middle">
               <div class="flex items-center gap-3.5 min-w-0">
                 <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[22px]">category</span>
+                  <span class="material-symbols-outlined text-[20.5px]">category</span>
                 </span>
                 <span class="min-w-0">
                   <span class="block text-sm font-bold text-slate-900 leading-tight">${escapeHtml(formatCategoryDisplayName(g.tipo2))}</span>
@@ -1027,11 +1027,11 @@ function renderEstruturaCatalog() {
               const gActions = canManage
                 ? `<span class="inline-flex items-center gap-0.5 shrink-0">
                           <button type="button" class="cost-catalog-action" data-edit-category="${g.id}" title="Editar grupo">
-                            <span class="material-symbols-outlined text-[16px]">edit</span>
+                            <span class="material-symbols-outlined text-[15px]">edit</span>
                           </button>
                           ${canDeleteCostCatalog()
                   ? `<button type="button" class="cost-catalog-action cost-catalog-action--danger" data-delete-category="${g.id}" title="Eliminar grupo">
-                                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                                  <span class="material-symbols-outlined text-[15px]">delete</span>
                                 </button>`
                   : ""
                 }
@@ -1826,6 +1826,8 @@ function lockCostCatalogTab() {
 
 async function bootCostCatalog() {
   checkAuth();
+  const ok = await guardPageAccess("pedidosExtras:view|financeiro:view");
+  if (!ok) return;
   wireUsersNav();
   wireLogout();
   initMobileMenu();

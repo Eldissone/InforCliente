@@ -1449,7 +1449,7 @@ function renderProgressBreakdownRows() {
       const invoicedValStr = invoicedVal > 0 ? `${invoicedVal.toLocaleString('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cStr} ` : "-";
 
       const indentStyle = isSub ? "pl-14 bg-slate-50/40" : "px-6";
-      const iconSub = isSub ? `<span class="material-symbols-outlined text-[16px] text-slate-300 mr-2 -ml-6">subdirectory_arrow_right</span>` : "";
+      const iconSub = isSub ? `<span class="material-symbols-outlined text-[15px] text-slate-300 mr-2 -ml-6">subdirectory_arrow_right</span>` : "";
       const parentClass = hasChildren ? "bg-slate-100 border-y border-slate-200/50 cursor-pointer select-none" : "";
       const descClass = hasChildren ? "font-black text-slate-900" : "font-medium text-slate-800";
       const toggleAttr = hasChildren ? `data-toggle-sub-tasks="${task.id}"` : "";

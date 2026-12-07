@@ -162,7 +162,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     wireLogout();
     initMobileMenu();
     wireProductImagePreview();
-    await guardPageAccess("stock", "view");
+    const stockGuardSpec =
+        pageView === "warehouses"
+            ? "stock:tab_warehouses|stock:view"
+            : "stock:view|logistica:view|obras:tab_stock_requests|logistica:tab_deliveries";
+    const ok = await guardPageAccess(stockGuardSpec);
+    if (!ok) return;
     await initPermissionLayer();
     await initExtraRequestModal({ showToast: toast });
     wireExtraRequestButton("btnNewExtra", () => ({ type: "GERAL" }));
@@ -1869,6 +1874,12 @@ async function openRegistryWarehouseFicha(warehouse, warehouseId, projects) {
                             ${(projects || []).map((p) => `<option value="${p.id}" ${warehouse?.projectId === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
                         </select>
                     </label>
+                    <label class="rf-field"><span>Local</span>
+                        <input type="text" name="location" value="${esc(warehouse?.location || "")}" placeholder="Ex: Luanda, Viana — Km 12">
+                    </label>
+                    <label class="rf-field"><span>Responsável</span>
+                        <input type="text" name="responsible" value="${esc(warehouse?.responsible || "")}" placeholder="Quem responde pelo armazém">
+                    </label>
                     <label id="warehouseVisibilityRow" class="rf-check span-2 ${warehouse?.projectId || !warehouse ? "" : "is-disabled"}">
                         <input type="checkbox" name="visibleToClient" value="true" ${visibleChecked}>
                         <span>Visível para o cliente
@@ -2133,7 +2144,7 @@ async function renderMovements(container) {
                                 <span class="text-xs font-bold text-slate-700 truncate" title="Entregou">${esc(deliveredLabel)}</span>
                                 ${receivedLabel ? `
                                 <div class="flex items-center gap-1 min-w-0">
-                                    <span class="material-symbols-outlined text-[14px] text-slate-300 shrink-0">arrow_forward</span>
+                                    <span class="material-symbols-outlined text-[13px] text-slate-300 shrink-0">arrow_forward</span>
                                     <span class="text-xs font-bold text-emerald-700 truncate" title="Recebeu">${esc(receivedLabel)}</span>
                                 </div>
                                 ` : ""}
@@ -3545,12 +3556,8 @@ function renderReturnModalRow(m, isTool) {
 }
 
 function renderRequestItemChips(items, badgeClass) {
-    return items.map(m => `
-        <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
-            <span class="text-sm font-bold text-slate-800 line-clamp-1">${esc(m.product?.name || "Desconhecido")}</span>
-            <span class="${badgeClass} px-2 py-1 rounded-lg text-xs font-black shrink-0">${m.requestedQty} ${m.product?.unit || ""}</span>
-        </div>
-    `).join("");
+    // Etiquetas «artigo · quantidade», no aspecto do protótipo (badgeClass fica para compatibilidade).
+    return items.map(m => `<span class="lg-chip">${esc(m.product?.name || "Desconhecido")} <b>${m.requestedQty} ${esc(m.product?.unit || "")}</b></span>`).join("");
 }
 
 function renderProvideItemRow(m, index, isTool) {
@@ -3618,81 +3625,38 @@ async function renderRequests(container) {
             return `${dt.getDate().toString().padStart(2, '0')}/${(dt.getMonth() + 1).toString().padStart(2, '0')}/${dt.getFullYear()}`;
         };
 
-        const plansHtml = plans.map(p => `
-            <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-lg transition-all flex flex-col lg:flex-row justify-between gap-6 mb-4 relative overflow-hidden group">
-                <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-400"></div>
-                <div class="flex-1 space-y-4 ml-2">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="flex items-center gap-3">
-                            <span class="bg-blue-50 text-blue-700 px-3 py-1 rounded-xl text-xs font-black tracking-widest uppercase flex items-center gap-1">
-                                <span class="material-symbols-outlined text-xs">construction</span>
-                                ${esc(p.project?.name || "Obra Desconhecida")}
-                            </span>
-                            <span class="text-slate-400 text-xs font-bold flex items-center gap-1">
-                                <span class="material-symbols-outlined text-xs">calendar_today</span>
-                                ${formatDt(p.date)}
-                            </span>
-                        </div>
-                        <span class="px-3 py-1 bg-amber-50 text-amber-600 rounded-xl text-[10px] font-black tracking-widest uppercase animate-pulse border border-amber-200">
-                            Aguardando Material
-                        </span>
+        const plansHtml = plans.map(p => {
+            const { materials: reqMats, tools: reqTools } = splitRequestedItems(p.materials);
+            const bloco = (titulo, L) => L.length
+                ? `<div class="lg-itens-h">${titulo}</div><div class="lg-itens-l">${renderRequestItemChips(L)}</div>`
+                : "";
+            return `
+            <section class="lg-pedido">
+                <div class="lg-pedido-main">
+                    <div class="lg-pedido-meta">
+                        <b>${esc(p.project?.name || "Obra desconhecida")}</b>
+                        <span>${formatDt(p.date)}</span>
+                        <span class="fcal-pill fcal-pill--warn">Aguardando material</span>
                     </div>
-                    
-                    <div>
-                        <h4 class="text-lg font-bold text-slate-900 mb-1">${esc(p.description || "Sem Descrição")}</h4>
-                        <p class="text-sm font-semibold text-slate-500">${p.tasks?.length || 0} Tarefas associadas</p>
-                    </div>
-
-                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-4">
-                        ${(() => {
-                            const { materials: reqMats, tools: reqTools } = splitRequestedItems(p.materials);
-                            const mats = reqMats.length > 0 ? `
-                                <div>
-                                    <h5 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-sm">inventory_2</span> Materiais Requisitados
-                                    </h5>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        ${renderRequestItemChips(reqMats, "bg-amber-100 text-amber-800")}
-                                    </div>
-                                </div>
-                            ` : "";
-                            const tools = reqTools.length > 0 ? `
-                                <div>
-                                    <h5 class="text-xs font-black uppercase tracking-widest text-indigo-400 mb-3 flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-sm">build</span> Ferramentas Requisitadas
-                                    </h5>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        ${renderRequestItemChips(reqTools, "bg-indigo-100 text-indigo-800")}
-                                    </div>
-                                </div>
-                            ` : "";
-                            return mats + tools;
-                        })()}
+                    <h4 class="lg-pedido-t">${esc(p.description || "Sem descrição")}</h4>
+                    <div class="fx2-mut">${p.tasks?.length || 0} tarefa(s) associada(s)</div>
+                    <div class="lg-itens">
+                        ${bloco("Materiais requisitados", reqMats)}
+                        ${bloco("Ferramentas requisitadas", reqTools)}
                     </div>
                 </div>
-
-                <div class="flex items-end shrink-0">
-                    <button onclick="window.providePlanMaterialsGlobal('${p.id}', event)" 
-                        style="background-color: #ea580c !important;"
-                        class="w-full lg:w-auto h-12 text-white px-8 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-orange-600/20 active:scale-95 hover:brightness-110">
-                        <span class="material-symbols-outlined text-lg">check_circle</span>
-                        Disponibilizar Stock
-                    </button>
-                </div>
-            </div>
-        `).join('');
+                <button type="button" onclick="window.providePlanMaterialsGlobal('${p.id}', event)" class="lg-btn lg-btn--pri">
+                    <span class="material-symbols-outlined">check_circle</span> Disponibilizar stock
+                </button>
+            </section>`;
+        }).join('');
 
         container.innerHTML = `
-            <div class="mb-6">
-                <h2 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-                    <span class="material-symbols-outlined text-3xl text-amber-500">fact_check</span>
-                    Pedidos de Obra Pendentes
-                </h2>
-                <p class="text-slate-500 font-medium mt-1">Autorize a saída de materiais do armazém para os Planos Diários em aguardo.</p>
+            <div class="lg-sec-h">
+                <h3>Pedidos de obra pendentes <span class="fx2-mut" style="text-transform:none;letter-spacing:0">· ${plans.length}</span></h3>
+                <p class="fx2-ajuda" style="margin:2px 0 0">Autorize a saída de materiais do armazém para os planos diários em aguardo.</p>
             </div>
-            <div class="space-y-2">
-                ${plansHtml}
-            </div>
+            ${plansHtml}
         `;
     } catch (err) {
         container.innerHTML = `<div class="bg-red-50 text-red-600 p-8 rounded-2xl font-bold text-center">Erro ao carregar pedidos: ${err.message}</div>`;

@@ -19,6 +19,65 @@ const upload = multer({
 });
 
 const productRoutes = express.Router();
+
+/** As unidades do protótipo (UN, M, M², M³, KG, TON, L, H, DIA, MÊS) e as que já havia (CX, PAR). */
+const PRODUCT_UNITS = ["UN", "KG", "M", "L", "CX", "PAR", "MT2", "MT3", "TON", "H", "DIA", "MES"];
+
+/** A ficha RG1 do protótipo: tipo, condição, IVA, retenção, categoria, observações. */
+const fichaSchema = {
+  kind: z.enum(["PRODUTO", "SERVICO"]).optional(),
+  conditions: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  vatPercent: z.number().min(0).max(100).nullable().optional(),
+  withholdingPercent: z.number().min(0).max(100).nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  catalogCategoryId: z.string().nullable().optional(),
+  catalogSubcategoryId: z.string().nullable().optional(),
+  active: z.boolean().optional(),
+};
+
+/** Próximo código livre: o maior código só com algarismos + 1, com 8 algarismos (ex.: 00000958). */
+async function proximoCodigo() {
+  const rows = await prisma.$queryRaw`SELECT MAX(CAST("sku" AS BIGINT)) AS m FROM "Product" WHERE "sku" ~ '^[0-9]{1,15}$'`;
+  const m = Number(rows?.[0]?.m || 0);
+  return String(m + 1).padStart(8, "0");
+}
+
+/** A categoria e a subcategoria têm de existir e a subcategoria tem de ser dessa categoria. */
+async function validarCategorias(body) {
+  if (body.catalogSubcategoryId) {
+    const sub = await prisma.catalogCategory.findUnique({ where: { id: body.catalogSubcategoryId }, select: { parentId: true } });
+    if (!sub) return "A subcategoria não existe.";
+    if (body.catalogCategoryId && sub.parentId !== body.catalogCategoryId) return "A subcategoria não é desta categoria.";
+    if (!body.catalogCategoryId) body.catalogCategoryId = sub.parentId;
+  }
+  if (body.catalogCategoryId) {
+    const cat = await prisma.catalogCategory.findUnique({ where: { id: body.catalogCategoryId }, select: { id: true } });
+    if (!cat) return "A categoria não existe.";
+  }
+  return null;
+}
+
+/** O que a lista e a ficha mostram de cada produto. */
+const productListInclude = {
+  aliases: { select: { id: true, alias: true, normalized: true }, orderBy: { alias: "asc" } },
+  catalogCategory: { select: { id: true, name: true } },
+  catalogSubcategory: { select: { id: true, name: true } },
+  supplierProducts: {
+    select: { price: true, currency: true, updatedAt: true, supplier: { select: { name: true } } },
+    orderBy: { updatedAt: "desc" },
+    take: 1,
+  },
+};
+
+/** Preço de referência: o último preço de fornecedor registado para o produto. */
+function withRef(p) {
+  const sp = p.supplierProducts?.[0];
+  const { supplierProducts, ...rest } = p;
+  return {
+    ...withUppercaseProductName(rest),
+    precoRef: sp ? { valor: Number(sp.price), moeda: sp.currency, fornecedor: sp.supplier?.name || null, data: sp.updatedAt } : null,
+  };
+}
 productRoutes.use(authRequired);
 
 async function findNomenclatureConflict(name, excludeProductId = null) {
@@ -71,10 +130,10 @@ productRoutes.get(
         ...(category && { category }),
         ...productSearchWhere(search),
       },
-      include: { aliases: { select: productAliasSelect, orderBy: { alias: "asc" } } },
+      include: productListInclude,
       orderBy: { name: "asc" },
     });
-    return res.json({ items: items.map(withUppercaseProductName) });
+    return res.json({ items: items.map(withRef) });
   })
 );
 
@@ -94,7 +153,6 @@ productRoutes.get(
   })
 );
 
-const PRODUCT_UNITS = ["UN", "KG", "M", "L", "CX", "PAR", "MT2", "MT3"];
 const ensureToolLocks = new Map();
 
 function normalizeToolName(value) {
@@ -120,6 +178,10 @@ function mapProductUnit(raw) {
   if (t.startsWith("mt2") || t.includes("m2")) return "MT2";
   if (t.startsWith("mt3") || t.includes("m3")) return "MT3";
   if (t.startsWith("par")) return "PAR";
+  if (t === "h" || t.startsWith("hora")) return "H";
+  if (t.startsWith("dia")) return "DIA";
+  if (t.startsWith("mes") || t.startsWith("mês")) return "MES";
+  if (t.startsWith("ton") || t === "t") return "TON";
   if (t === "m" || t.startsWith("metro")) return "M";
   if (PRODUCT_UNITS.includes(t.toUpperCase())) return t.toUpperCase();
   return "UN";
@@ -191,6 +253,133 @@ productRoutes.post(
   })
 );
 
+// ─── RG1 (protótipo v675): provisórios «Por Validar» e «Possíveis Duplicados» ───
+const PV = require("../services/produtosValidacao");
+const { requireAnyPermission } = require("../middlewares/auth");
+/** O cliente Prisma só conhece os campos novos depois de `prisma generate`. */
+const temProvisorio = () => Boolean(prisma.product?.fields?.provisional);
+const semCampos = (res) => res.status(503).json({ error: "PRISMA_DESATUALIZADO", message: "Reinicie o servidor (prisma generate) para validar produtos." });
+const quemE = (req) => req.user?.name || req.user?.email || "";
+
+/** Produto novo criado num pedido por quem não gere o catálogo: fica provisório (PROV-0001…). */
+productRoutes.post(
+  "/provisorio",
+  requireAnyPermission([
+    ["pedidosExtras", "create"],
+    ["materiais", "manage"],
+  ]),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const body = z
+      .object({
+        name: z.string().trim().min(2),
+        unit: z.enum(PRODUCT_UNITS).default("UN"),
+        kind: z.enum(["PRODUTO", "SERVICO"]).optional(),
+        category: z.enum(["MATERIAL", "TOOL", "EQUIPMENT", "CONSUMABLE"]).optional(),
+      })
+      .parse(req.body);
+    const name = normalizeProductName(body.name);
+    const conflict = await findNomenclatureConflict(name);
+    if (conflict) return res.status(409).json(nomenclatureConflictResponse(conflict));
+    const codigos = (await prisma.product.findMany({ where: { sku: { startsWith: "PROV-" } }, select: { sku: true } })).map((x) => x.sku);
+    const kind = body.kind || (body.category === "CONSUMABLE" ? "SERVICO" : "PRODUTO");
+    const product = await prisma.product.create({
+      data: {
+        sku: PV.proximoProvisorio(codigos),
+        name,
+        unit: body.unit,
+        kind,
+        category: body.category || (kind === "SERVICO" ? "CONSUMABLE" : "MATERIAL"),
+        minStock: 0,
+        provisional: true,
+        provisionalBy: quemE(req) || null,
+        provisionalAt: new Date(),
+        notes: `Criado num pedido por ${quemE(req) || "—"} — por validar pelas Compras.`,
+      },
+    });
+    return res.status(201).json(product);
+  })
+);
+
+/** Validar: deixa de ser provisório (pode receber o código definitivo). */
+productRoutes.post(
+  "/:id/validar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const p = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
+    if (!p) return res.status(404).json({ error: "NOT_FOUND" });
+    let sku = p.sku;
+    if (/^PROV-/.test(sku || "")) sku = req.body?.sku ? String(req.body.sku).trim() : await proximoCodigo();
+    try {
+      const r = await prisma.product.update({ where: { id: p.id }, data: { provisional: false, sku, notes: [p.notes, `Validado por ${quemE(req) || "—"} em ${new Date().toISOString().slice(0, 10)}.`].filter(Boolean).join(" ") } });
+      return res.json(r);
+    } catch (error) {
+      if (error.code === "P2002") return res.status(400).json({ error: "Esse código já está em uso." });
+      throw error;
+    }
+  })
+);
+
+/** Recusar: o provisório fica inativo (os pedidos que o usam não mudam). */
+productRoutes.post(
+  "/:id/recusar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    if (!temProvisorio()) return semCampos(res);
+    const p = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
+    if (!p) return res.status(404).json({ error: "NOT_FOUND" });
+    const motivo = String(req.body?.motivo || "").trim();
+    const r = await prisma.product.update({ where: { id: p.id }, data: { active: false, provisional: false, notes: [p.notes, `Recusado por ${quemE(req) || "—"}${motivo ? `: ${motivo}` : ""}.`].filter(Boolean).join(" ") } });
+    return res.json(r);
+  })
+);
+
+/** Possíveis duplicados (pares com nomes parecidos ou o mesmo código). */
+productRoutes.get(
+  "/duplicados",
+  requirePermission("materiais", "view"),
+  asyncHandler(async (_req, res) => {
+    const [L, s] = await Promise.all([
+      prisma.product.findMany({ where: { active: true }, select: { id: true, sku: true, name: true, kind: true, unit: true, active: true } }),
+      prisma.companySetting.findUnique({ where: { key: PV.IGNORAR_KEY } }),
+    ]);
+    const ign = Array.isArray(s?.value?.pares) ? s.value.pares : [];
+    return res.json({ items: PV.duplicados(L, ign) });
+  })
+);
+
+/** «Não são duplicados»: o par deixa de aparecer. */
+productRoutes.post(
+  "/duplicados/ignorar",
+  requirePermission("materiais", "manage"),
+  asyncHandler(async (req, res) => {
+    const a = String(req.body?.a || "");
+    const b = String(req.body?.b || "");
+    if (!a || !b) return res.status(400).json({ error: "VALIDACAO" });
+    const s = await prisma.companySetting.findUnique({ where: { key: PV.IGNORAR_KEY } });
+    const pares = [...new Set([...(Array.isArray(s?.value?.pares) ? s.value.pares : []), PV.chavePar(a, b)])];
+    await prisma.companySetting.upsert({
+      where: { key: PV.IGNORAR_KEY },
+      create: { key: PV.IGNORAR_KEY, value: { pares }, label: "Produtos — pares que não são duplicados", updatedById: req.user?.sub || null },
+      update: { value: { pares }, updatedById: req.user?.sub || null },
+    });
+    return res.json({ ok: true });
+  })
+);
+
+// GET - Ficha de um produto
+productRoutes.get(
+  "/:id",
+  requirePermission("materiais", "view"),
+  asyncHandler(async (req, res) => {
+    if (["tools"].includes(req.params.id)) return res.status(404).json({ error: "Produto não encontrado." });
+    const p = await prisma.product.findUnique({ where: { id: req.params.id }, include: productListInclude });
+    if (!p) return res.status(404).json({ error: "Produto não encontrado." });
+    return res.json(withRef(p));
+  })
+);
+
 // POST - Criar produto
 productRoutes.post(
   "/",
@@ -201,12 +390,18 @@ productRoutes.post(
       barcode: z.string().trim().optional().nullable().transform(v => v === "" ? null : v),
       name: z.string().min(2),
       description: z.string().optional().nullable(),
-      category: z.enum(["MATERIAL", "TOOL", "EQUIPMENT", "CONSUMABLE"]),
-      unit: z.enum(["UN", "KG", "M", "L", "CX", "PAR", "MT2", "MT3"]),
+      category: z.enum(["MATERIAL", "TOOL", "EQUIPMENT", "CONSUMABLE"]).optional(),
+      unit: z.enum(PRODUCT_UNITS),
       minStock: z.number().default(0),
+      ...fichaSchema,
     }).parse(req.body);
 
     body.name = normalizeProductName(body.name);
+    // Um serviço não entra em stock: fica na categoria de stock «consumível».
+    if (!body.category) body.category = body.kind === "SERVICO" ? "CONSUMABLE" : "MATERIAL";
+    if (!body.sku) body.sku = await proximoCodigo();
+    const errCat = await validarCategorias(body);
+    if (errCat) return res.status(400).json({ error: errCat });
 
     const conflict = await findNomenclatureConflict(body.name);
     if (conflict) {
@@ -246,10 +441,13 @@ productRoutes.patch(
       name: z.string().optional(),
       description: z.string().optional().nullable(),
       category: z.enum(["MATERIAL", "TOOL", "EQUIPMENT", "CONSUMABLE"]).optional(),
-      unit: z.enum(["UN", "KG", "M", "L", "CX", "PAR", "MT2", "MT3"]).optional(),
+      unit: z.enum(PRODUCT_UNITS).optional(),
       minStock: z.number().optional(),
       image: z.string().optional().nullable(),
+      ...fichaSchema,
     }).parse(req.body);
+    const errCat = await validarCategorias(body);
+    if (errCat) return res.status(400).json({ error: errCat });
 
     if (body.name != null) {
       body.name = normalizeProductName(body.name);

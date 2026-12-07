@@ -30,8 +30,8 @@ body[data-registry="clientes"] {
 .cli-title {
   margin: 0 0 0.45rem;
   color: #17191d;
-  font-family: Inter, system-ui, sans-serif;
-  font-size: clamp(1.85rem, 3vw, 2.15rem);
+  font-family: Inter, sans-serif;
+  font-size: clamp(1.75rem, 3vw, 2.0313rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -40,7 +40,7 @@ body[data-registry="clientes"] {
 .cli-lead {
   margin: 0;
   color: #8d95a3;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -53,8 +53,8 @@ body[data-registry="clientes"] {
   border-radius: 10px;
   background: #ffffff;
   color: #1f2937 !important;
-  font-family: Inter, system-ui, sans-serif;
-  font-size: 14px;
+  font-family: Inter, sans-serif;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -70,7 +70,7 @@ body[data-registry="clientes"] {
 }
 
 .cli-top-btn .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 19px;
   color: #475569;
 }
 
@@ -89,7 +89,7 @@ body[data-registry="clientes"] {
 .cli-card h2 {
   margin: 0 0 1.35rem;
   color: #17191d;
-  font-size: 1.15rem;
+  font-size: 1.0938rem;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -106,7 +106,7 @@ body[data-registry="clientes"] {
   gap: 0.45rem;
   min-width: 0;
   color: #2a2e36;
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -123,7 +123,7 @@ body[data-registry="clientes"] {
   border-radius: 0.95rem;
   background: #f3f5f8;
   color: #2a2e36;
-  font: 400 0.9rem/1.4 Inter, system-ui, sans-serif;
+  font: 400 0.8438rem/1.4 Inter, sans-serif;
   box-shadow: none;
 }
 
@@ -170,7 +170,7 @@ body[data-registry="clientes"] {
   border-radius: 10px;
   background: #212e3e;
   color: #fff;
-  font: 600 0.92rem/1 Inter, system-ui, sans-serif;
+  font: 600 0.875rem/1 Inter, sans-serif;
   cursor: pointer;
 }
 
@@ -186,7 +186,7 @@ body[data-registry="clientes"] {
 .cli-denied {
   margin: 0;
   color: #8d95a3;
-  font-size: 0.88rem;
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 720px) {

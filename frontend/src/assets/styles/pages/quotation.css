@@ -1,13 +1,13 @@
 /* quotation.css — bloco 1 */
 body {
-            font-family: 'Outfit', sans-serif;
+            font-family: Inter, sans-serif;
         }
 
         .tab-btn {
             position: relative;
             height: 48px;
             padding: 0 24px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             color: #64748b;
             transition: all 0.3s;
@@ -61,7 +61,7 @@ body {
         .sub-tab-btn {
             height: 40px;
             padding: 0 16px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
             color: #64748b;
             display: inline-flex;
@@ -131,7 +131,7 @@ body {
 
         .supplier-action-link:hover { background: #f1f5f9; color: #212e3e; }
         .supplier-action-link.is-danger:hover { background: #fef2f2; color: #dc2626; }
-        .supplier-action-link .material-symbols-outlined { font-size: 16px; }
+        .supplier-action-link .material-symbols-outlined { font-size: 15px; }
 
         .nomenclature-results {
             position: absolute;
@@ -168,3 +168,26 @@ body {
             margin-top: 0 !important;
             max-width: none;
         }
+
+/* ─── Pedidos de Cotação (C1) no layout do protótipo ───────────────────── */
+.cot-page .finance-page-header { align-items: flex-end; }
+.cot-page .cot-obra { color: var(--pt-fg, #1f2937); font-weight: 600; }
+.cot-page .cot-obra-sel { max-width: 280px; text-overflow: ellipsis; }
+.cot-page .fcal-filtros .finance-btn { height: 2.25rem; }
+.cot-page .cot-t td { vertical-align: middle; }
+.cot-page .cot-t th:first-child,
+.cot-page .cot-t td:first-child { width: 1%; min-width: 0; }
+.cot-page .cot-t .fcal-pill { white-space: nowrap; }
+.cot-page .cot-t td:nth-child(4) { min-width: 18rem; }
+.cot-btn {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 10px;
+  border: 1px solid var(--pt-line-in, #d5dbe3); border-radius: 6px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--pt-fg, #1f2937);
+  white-space: nowrap; cursor: pointer;
+}
+.cot-btn:hover { border-color: var(--pt-accent, #1f5fd1); }
+.cot-btn--pri { border-color: var(--pt-brand, #168a5a); background: var(--pt-brand, #168a5a); color: #fff; }
+.cot-btn--pri:hover { background: var(--pt-brand2, #1fa36a); border-color: var(--pt-brand2, #1fa36a); }
+.cot-page tr.quote-bundle-head td { background: #f1f4f7; border-top: 1px solid var(--pt-line-in, #d5dbe3); }
+.cot-page tr.quote-bundle-child td { background: #fafbfc; }
+.cot-page tr.quote-bundle-last td { border-bottom: 1px solid var(--pt-line-in, #d5dbe3); }

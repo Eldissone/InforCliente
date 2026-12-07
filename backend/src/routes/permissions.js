@@ -21,11 +21,36 @@ const {
 const DEFAULT_PERMISSIONS = buildDefaultPermissions();
 
 const { invalidateLiveUserCache } = require("../services/sessionUser");
-const { computeRoleBulk, computeUserBulk, computeCopyPlan } = require("../services/permissionPlans");
+const { computeRoleBulk, computeUserBulk, computeCopyPlan, chavesDesconhecidas, recusaAlteracao } = require("../services/permissionPlans");
 
 const permissionsRoutes = express.Router();
 
-const ROLE_ENUM = z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]);
+/** Todas as chaves módulo:ação do catálogo (as únicas que se podem gravar). */
+const CHAVES_CATALOGO = new Set(DEFAULT_PERMISSIONS.map((p) => `${p.module}:${p.action}`));
+const ator = (req) => ({ id: req.user?.sub, role: req.user?.role });
+
+/** Recusa chaves que o catálogo não conhece (400) — devolve true quando já respondeu. */
+function recusarChaves(res, items) {
+  const desconhecidas = chavesDesconhecidas(items, CHAVES_CATALOGO);
+  if (!desconhecidas.length) return false;
+  res.status(400).json({ error: "UNKNOWN_PERMISSION_KEYS", keys: desconhecidas.slice(0, 20) });
+  return true;
+}
+
+/** Recusa alterações que subiriam o nível de quem as faz (403) — devolve true quando já respondeu. */
+function recusarAlvo(req, res, alvo) {
+  const codigo = recusaAlteracao(ator(req), alvo);
+  if (!codigo) return false;
+  res.status(403).json({ error: codigo });
+  return true;
+}
+
+async function roleDoUtilizador(userId) {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return u ? String(u.role).toLowerCase() : null;
+}
+
+const ROLE_ENUM = z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]);
 const BULK_MAX = 1500;
 
 async function logPermissionChange({
@@ -119,6 +144,32 @@ async function ensureDefaults() {
   if (missing.length) {
     await prisma.rolePermission.createMany({ data: missing, skipDuplicates: true });
   }
+  for (const role of PERFIS_NOVOS) await alinharPerfilIntacto(role);
+}
+
+/**
+ * Perfis acrescentados depois (ex.: «rh»). As linhas podem ter sido criadas antes de
+ * o catálogo ter os valores do perfil (servidor a meio de uma atualização), ficando
+ * tudo a «false». Enquanto ninguém tiver mexido nesse perfil (sem registos no
+ * histórico de permissões), alinha-se com o catálogo. Depois da primeira alteração
+ * feita por um administrador, nunca mais se toca.
+ */
+const PERFIS_NOVOS = ["rh"];
+async function alinharPerfilIntacto(role) {
+  try {
+    const mexido = await prisma.permissionAuditLog.count({ where: { OR: [{ role }, { targetType: "role", targetId: role }] } });
+    if (mexido) return;
+    const quer = new Map(DEFAULT_PERMISSIONS.filter((p) => p.role === role).map((p) => [`${p.module}|${p.action}`, p.allowed]));
+    const rows = await prisma.rolePermission.findMany({ where: { role } });
+    const errados = rows.filter((r) => quer.has(`${r.module}|${r.action}`) && quer.get(`${r.module}|${r.action}`) !== r.allowed);
+    if (!errados.length) return;
+    await prisma.$transaction(
+      errados.map((r) => prisma.rolePermission.update({ where: { id: r.id }, data: { allowed: quer.get(`${r.module}|${r.action}`) } }))
+    );
+    console.info(`[permissões] perfil ${role}: ${errados.length} permissão(ões) alinhadas com o catálogo (perfil ainda não configurado).`);
+  } catch (e) {
+    console.warn(`[permissões] não foi possível alinhar o perfil ${role}:`, e.message);
+  }
 }
 
 // ─── GET /permissions — matriz por perfil ────────────────────────────────────
@@ -199,6 +250,7 @@ permissionsRoutes.put(
   asyncHandler(async (req, res) => {
     const { role } = z.object({ role: ROLE_ENUM }).parse(req.params);
     const body = roleBulkSchema.parse(req.body);
+    if (recusarAlvo(req, res, { tipo: "role", role }) || recusarChaves(res, body.items)) return;
     const existingRows = await prisma.rolePermission.findMany({ where: { role } });
     const existing = new Map(existingRows.map((r) => [`${r.module}:${r.action}`, r.allowed]));
     const { changes, rejected, unchanged } = computeRoleBulk({ role, items: body.items, existing });
@@ -238,6 +290,7 @@ permissionsRoutes.put(
     const body = userBulkSchema.parse(req.body);
     const data = await getEffectivePermissionsForUser(userId);
     if (!data) return res.status(404).json({ error: "USER_NOT_FOUND" });
+    if (recusarAlvo(req, res, { tipo: "user", userId, role: data.user.role }) || recusarChaves(res, body.items)) return;
 
     const overrides = new Map(data.overrides.map((o) => [`${o.module}:${o.action}`, o.allowed]));
     const { changes, unchanged } = computeUserBulk({ items: body.items, overrides });
@@ -294,6 +347,11 @@ async function buildCopyPlan({ sourceId, targetId, mode, strategy }) {
     getEffectivePermissionsForUser(targetId),
   ]);
   return computeCopyPlan({ source, target, mode, strategy });
+}
+
+/** A cópia também não pode servir para subir de nível (o destino é um utilizador). */
+function recusaCopia(req, plan) {
+  return recusaAlteracao(ator(req), { tipo: "user", userId: plan.target.user.id, role: plan.target.user.role, novoRole: plan.roleChange?.to });
 }
 
 async function applyCopyPlan(plan, { actorUserId, copyProjects }) {
@@ -369,6 +427,8 @@ permissionsRoutes.post(
     } catch (e) {
       return res.status(e.status || 400).json({ error: e.message });
     }
+    const recusa = recusaCopia(req, plan);
+    if (recusa) return res.status(403).json({ error: recusa });
     if (!body.dryRun) await applyCopyPlan(plan, { actorUserId: req.user.sub, copyProjects: body.copyProjects });
     return res.json({ ok: true, dryRun: body.dryRun, mode: body.mode, applied: body.dryRun ? 0 : plan.changes.length, ...summarizePlan(plan) });
   })
@@ -385,6 +445,11 @@ permissionsRoutes.post(
     for (const targetId of [...new Set(body.targetIds)]) {
       try {
         const plan = await buildCopyPlan({ sourceId: body.sourceId, targetId, mode: body.mode, strategy: body.strategy });
+        const recusa = recusaCopia(req, plan);
+        if (recusa) {
+          results.push({ ok: false, targetId, error: recusa });
+          continue;
+        }
         if (!body.dryRun) await applyCopyPlan(plan, { actorUserId: req.user.sub, copyProjects: body.copyProjects });
         results.push({ ok: true, ...summarizePlan(plan), changes: plan.changes.length });
       } catch (e) {
@@ -414,6 +479,7 @@ permissionsRoutes.put(
 
     const data = await getEffectivePermissionsForUser(userId);
     if (!data) return res.status(404).json({ error: "USER_NOT_FOUND" });
+    if (recusarAlvo(req, res, { tipo: "user", userId, role: data.user.role }) || recusarChaves(res, [{ module: mod, action }])) return;
 
     const key = `${mod}:${action}`;
     const roleDefault = data.roleMap[key] ?? "false";
@@ -468,7 +534,24 @@ permissionsRoutes.delete(
   "/users/:userId/overrides",
   asyncHandler(async (req, res) => {
     const { userId } = z.object({ userId: z.string().min(1) }).parse(req.params);
+    const role = await roleDoUtilizador(userId);
+    if (!role) return res.status(404).json({ error: "USER_NOT_FOUND" });
+    if (recusarAlvo(req, res, { tipo: "user", userId, role })) return;
+    const antes = await prisma.userPermission.findMany({ where: { userId }, select: { module: true, action: true, allowed: true } });
     const deleted = await prisma.userPermission.deleteMany({ where: { userId } });
+    if (deleted.count) {
+      await logPermissionChange({
+        actorUserId: req.user.sub,
+        targetType: "user",
+        targetId: userId,
+        module: "*",
+        action: "clear",
+        beforeValue: String(deleted.count),
+        afterValue: "0",
+        reason: "Todas as exceções removidas (volta a herdar o perfil)",
+        context: { changes: antes.map((o) => ({ module: o.module, action: o.action, before: o.allowed, after: "inherit" })) },
+      });
+    }
     return res.json({ ok: true, count: deleted.count });
   })
 );
@@ -484,9 +567,16 @@ permissionsRoutes.delete(
       })
       .parse(req.params);
 
+    const role = await roleDoUtilizador(userId);
+    if (!role) return res.status(404).json({ error: "USER_NOT_FOUND" });
+    if (recusarAlvo(req, res, { tipo: "user", userId, role })) return;
+    const antes = await prisma.userPermission.findUnique({ where: { userId_module_action: { userId, module: mod, action } } });
     await prisma.userPermission.deleteMany({
       where: { userId, module: mod, action },
     });
+    if (antes) {
+      await logPermissionChange({ actorUserId: req.user.sub, targetType: "user", targetId: userId, module: mod, action, beforeValue: antes.allowed, afterValue: "inherit" });
+    }
 
     const data = await getEffectivePermissionsForUser(userId);
     const key = `${mod}:${action}`;
@@ -504,7 +594,7 @@ permissionsRoutes.put(
   asyncHandler(async (req, res) => {
     const { role, module: mod, action } = z
       .object({
-        role: z.enum(["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"]),
+        role: z.enum(["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"]),
         module: z.string().min(1),
         action: z.string().min(1),
       })
@@ -513,6 +603,7 @@ permissionsRoutes.put(
     const { allowed } = z
       .object({ allowed: z.enum(["true", "false", "own", "view"]) })
       .parse(req.body);
+    if (recusarAlvo(req, res, { tipo: "role", role }) || recusarChaves(res, [{ module: mod, action }])) return;
 
     if (role === "admin" && mod === "sistema" && ["view", "full_access"].includes(action) && allowed === "false") {
       return res.status(400).json({ error: "CANNOT_REVOKE_ADMIN_SYSTEM_ACCESS" });
@@ -576,6 +667,8 @@ permissionsRoutes.post(
   "/reset",
   asyncHandler(async (req, res) => {
     const body = z.object({ role: ROLE_ENUM.optional() }).parse(req.body || {});
+    // repor todos os perfis inclui o admin: só um admin o pode fazer
+    if (recusarAlvo(req, res, { tipo: "role", role: body.role || "admin" })) return;
     const where = body.role ? { role: body.role } : {};
     const data = body.role ? DEFAULT_PERMISSIONS.filter((p) => p.role === body.role) : DEFAULT_PERMISSIONS;
     const removed = await prisma.rolePermission.count({ where });

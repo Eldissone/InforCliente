@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Registos — layout no espírito do protótipo (mais denso, página mais larga,
+   grelha de 3 colunas, campos e cartões mais compactos).
+
+   SÓ LAYOUT: não mexe em cores nem em letra (família, tamanho, peso). As
+   cores e a fonte continuam as de registry-form.css, registry-fichas.css,
+   fornecedores.css e produtos-servicos.css.
+
+   Carrega-se apenas nas páginas de /registos/… (e não no modal de obra da
+   Gestão de Obras, que também usa registry-form.css): as regras do
+   `registry-form` vão limitadas a body[data-registry].
+   ========================================================================== */
+
+/* ─── Página: mais larga e menos espaço em cima, como as do Financeiro ───── */
+.rf-page,
+.forn-page,
+.ps-page,
+body[data-registry] .registry-page {
+  max-width: 1280px !important;
+  padding: 6rem 2rem 4rem !important;
+}
+
+/* Cabeçalho: título e texto mais juntos, menos espaço até ao formulário */
+.rf-title,
+.forn-title,
+.ps-title,
+body[data-registry] .obra-form-heading h1 {
+  margin-bottom: 0.25rem !important;
+}
+
+.rf-lead,
+.forn-lead,
+.ps-lead {
+  margin-bottom: 1rem !important;
+}
+
+.rf-catalog-head,
+.forn-header,
+.ps-header {
+  align-items: flex-end;
+  margin-bottom: 1rem !important;
+}
+
+.rf-crumb,
+.forn-crumb,
+.ps-crumb {
+  margin-bottom: 0.5rem !important;
+}
+
+/* ─── Formulário e cartões: cantos de 8px, menos enchimento ─────────────── */
+.rf-form,
+.forn-form,
+.ps-form,
+body[data-registry] .obra-form,
+body[data-registry] .registry-form {
+  gap: 0.85rem !important;
+}
+
+.rf-card,
+.forn-card,
+.ps-card,
+body[data-registry] .obra-card,
+body[data-registry] .registry-form:not(.obra-form) {
+  padding: 1rem 1.25rem 1.15rem !important;
+  border-radius: 8px !important;
+}
+
+.rf-card h2,
+.forn-card h2,
+.ps-card h2,
+body[data-registry] .obra-card h3 {
+  margin-bottom: 0.85rem !important;
+}
+
+/* ─── Grelha: 3 colunas em ecrãs largos (o «span-2» continua a linha inteira) ─ */
+.rf-grid,
+.forn-grid,
+.ps-grid,
+body[data-registry] .registry-grid {
+  gap: 0.75rem 1rem !important;
+}
+
+@media (min-width: 1100px) {
+  .rf-grid,
+  .forn-grid,
+  body[data-registry] .registry-form:not(.obra-form) .registry-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+.rf-field,
+.forn-field,
+.ps-field,
+body[data-registry] .registry-field {
+  gap: 0.3rem !important;
+}
+
+/* ─── Campos: mais baixos e com cantos de 6px ───────────────────────────── */
+.rf-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.rf-field select,
+.forn-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.forn-field select,
+.ps-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ps-field select,
+body[data-registry] .registry-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body[data-registry] .registry-field select {
+  height: 2.5rem !important;
+  min-height: 2.5rem !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-radius: 6px !important;
+}
+
+/* Seletor múltiplo das Obras (Tipo de Obra, Composição de Serviços) */
+body[data-registry] .obra-multiselect > summary {
+  height: 2.5rem !important;
+  min-height: 2.5rem !important;
+  border-radius: 6px !important;
+}
+
+.rf-field textarea,
+.forn-field textarea,
+.ps-field textarea,
+body[data-registry] .registry-field textarea {
+  min-height: 4.5rem !important;
+  border-radius: 6px !important;
+}
+
+.rf-field input[type="file"],
+.forn-field input[type="file"],
+.ps-field input[type="file"],
+body[data-registry] .registry-field input[type="file"] {
+  min-height: 2.5rem !important;
+  padding: 0.45rem 0.75rem !important;
+  border-radius: 6px !important;
+}
+
+.rf-check,
+body[data-registry] .registry-check {
+  padding: 0.55rem 0.75rem !important;
+  min-height: 2.5rem;
+  border-radius: 6px !important;
+}
+
+/* ─── Botões: mesma cor, mais baixos e com cantos de 6px ────────────────── */
+.rf-submit,
+.rf-ghost,
+.forn-submit,
+.ps-submit,
+body[data-registry] .registry-submit,
+body[data-registry] .registry-ghost {
+  min-width: 9rem !important;
+  height: 2.5rem !important;
+  margin-bottom: 0 !important;
+  border-radius: 6px !important;
+}
+
+.rf-top-btn,
+.forn-top-btn,
+.ps-top-btn,
+body[data-registry] .obra-top-list-btn {
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+}
+
+.rf-actions,
+.forn-actions,
+.ps-actions,
+body[data-registry] .registry-actions {
+  padding: 0 !important;
+}
+
+/* ─── Lista de registos existentes (por baixo do formulário) ────────────── */
+.reg-existing {
+  margin-top: 1rem !important;
+  padding: 0.85rem 1rem 0.25rem !important;
+  border-radius: 8px !important;
+}
+
+.reg-existing-head {
+  margin-bottom: 0.5rem !important;
+}
+
+.reg-existing th {
+  padding: 0.5rem 0.65rem !important;
+}
+
+.reg-existing td {
+  padding: 0.5rem 0.65rem !important;
+  vertical-align: middle !important;
+}
+
+/* ─── Ecrãs estreitos ────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .rf-page,
+  .forn-page,
+  .ps-page,
+  body[data-registry] .registry-page {
+    padding: 5rem 1rem 3rem !important;
+  }
+
+  .rf-submit,
+  .rf-ghost,
+  .forn-submit,
+  .ps-submit {
+    width: 100%;
+  }
+}

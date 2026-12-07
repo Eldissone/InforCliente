@@ -11,7 +11,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Inter', sans-serif;
+      font-family: Inter, sans-serif;
       color: white;
       overflow-x: hidden;
     }
@@ -55,8 +55,8 @@
     }
 
     .welcome-text {
-      font-family: 'Outfit', sans-serif;
-      font-size: 32px;
+      font-family: Inter, sans-serif;
+      font-size: 30px;
       font-weight: 800;
       margin-bottom: 10px;
       background: linear-gradient(to bottom, #fff, #94a3b8);
@@ -65,7 +65,7 @@
     }
 
     .subtitle {
-      font-size: 14px;
+      font-size: 13px;
       color: #94a3b8;
       margin-bottom: 40px;
       font-weight: 500;
@@ -116,10 +116,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Outfit', sans-serif;
+      font-family: Inter, sans-serif;
       font-weight: 800;
       color: var(--primary);
-      font-size: 20px;
+      font-size: 19px;
       border: 1px solid rgba(255, 255, 255, 0.1);
       overflow: hidden;
     }
@@ -131,7 +131,7 @@
     }
 
     .client-info h3 {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 700;
       color: white;
       margin: 0;

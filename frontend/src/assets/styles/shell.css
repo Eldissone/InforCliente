@@ -19,13 +19,13 @@ html.is-embed body {
 body[data-shell="figma"] {
   background: var(--color-canvas, #f2f2f2);
   color: var(--color-ink, #121212);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"] h1,
 body[data-shell="figma"] h2,
 body[data-shell="figma"] h3 {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, sans-serif;
 }
 
 body[data-shell="figma"]>nav.app-top-nav {
@@ -39,7 +39,7 @@ body[data-shell="figma"]>nav.app-top-nav {
   --tn-danger: #ed3237;
   --tn-surface: #f2f2f2;
   --tn-height: 4rem;
-  --tn-font: Inter, system-ui, sans-serif;
+  --tn-font: Inter, sans-serif;
   background: #fff;
   color: #121212;
   border-bottom: 1px solid #e8e8e8;
@@ -80,7 +80,7 @@ body[data-shell="figma"] .shell-search input {
   background: transparent;
   color: #121212;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
   box-shadow: none;
 }
@@ -107,7 +107,7 @@ body[data-shell="figma"] .shell-btn {
   background: #212e3e;
   color: #fff;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 24px;
   cursor: pointer;
@@ -213,7 +213,7 @@ body>nav.app-top-nav>div:first-child>div:first-child> :first-child {
   align-items: center;
   gap: 0.5rem;
   color: #fff;
-  font-size: 1.35rem;
+  font-size: 1.2813rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   text-decoration: none;
@@ -235,7 +235,7 @@ body>nav.app-top-nav>div:first-child>div:first-child> :first-child> :first-child
   border-radius: 1.5rem !important;
   background: #20e981 !important;
   color: #212e3e !important;
-  font-size: 1.5rem !important;
+  font-size: 1.4063rem !important;
   font-weight: 900;
   font-style: italic;
   line-height: 1;
@@ -292,7 +292,7 @@ html.is-embed body[data-shell="figma"].app-sidebar-layout > nav.app-top-nav {
   body>nav.app-top-nav>div:first-child>div:first-child> :first-child> :first-child {
     width: 3.5rem !important;
     height: 2.2rem !important;
-    font-size: 1.2rem !important;
+    font-size: 1.125rem !important;
     padding: 0 !important;
   }
 }

@@ -89,7 +89,7 @@ function showPersistentNotification(message, { type = "info", link = null, onClo
   el.className = `pointer-events-auto border-b ${styles.bar} flex items-start gap-3 px-4 py-3.5 sm:px-6 shadow-lg transform -translate-y-full opacity-0 transition-all duration-300 ease-out`;
 
   const icon = document.createElement("span");
-  icon.className = "material-symbols-outlined text-[22px] shrink-0 mt-0.5";
+  icon.className = "material-symbols-outlined text-[20.5px] shrink-0 mt-0.5";
   icon.textContent = styles.icon;
 
   const body = document.createElement("div");
@@ -118,7 +118,7 @@ function showPersistentNotification(message, { type = "info", link = null, onClo
   closeBtn.type = "button";
   closeBtn.setAttribute("aria-label", "Fechar notificação");
   closeBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${styles.closeBtn}`;
-  closeBtn.innerHTML = `<span class="material-symbols-outlined text-[20px]">close</span>`;
+  closeBtn.innerHTML = `<span class="material-symbols-outlined text-[19px]">close</span>`;
   closeBtn.addEventListener("click", () => dismissToastElement(el, root, onClose));
   actions.appendChild(closeBtn);
 
@@ -165,7 +165,7 @@ export function toast(message, { type = "info", timeoutMs = 3000, persist = fals
   el.dataset.dismissTransform = "translateY(-20px)";
   el.className = `pointer-events-auto border ${bg} flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg shadow-black/5 min-w-[320px] transform translate-y-[-20px] opacity-0 transition-all duration-300 ease-out`;
   el.innerHTML = `
-    <span class="material-symbols-outlined text-[20px] ${type === "error" ? "text-red-500" : type === "success" ? "text-emerald-500" : "text-blue-500"}">
+    <span class="material-symbols-outlined text-[19px] ${type === "error" ? "text-red-500" : type === "success" ? "text-emerald-500" : "text-blue-500"}">
       ${type === "error" ? "error" : type === "success" ? "check_circle" : "info"}
     </span>
     <span class="font-medium text-sm">${message}</span>

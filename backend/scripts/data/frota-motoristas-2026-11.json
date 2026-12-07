@@ -1,0 +1,12 @@
+[
+  { "code": "MOT-001", "name": "DOMINGOS FUCA PRAIA TCHIJUAIA", "licenseCategory": "C", "phone": "927522394", "status": "Ativo" },
+  { "code": "MOT-002", "name": "SIMÃO PEDRO SACHIPUIA", "licenseCategory": "C", "phone": "943431708", "status": "Ativo" },
+  { "code": "MOT-003", "name": "MANUEL VIDAL AMADO NGOMA", "licenseNumber": "HL-21926", "licenseCategory": "C", "phone": "931583602", "status": "Ativo", "plate": "LDA-22-82-AA" },
+  { "code": "MOT-004", "name": "ZEFERINO CAMBINDA", "licenseCategory": "B", "status": "Ativo" },
+  { "code": "MOT-005", "name": "DOMINGOS FUCA PRAIA TCHIJUAIA", "licenseNumber": "HLA-100209", "licenseCategory": "C", "licenseExpiry": "2041-08-18", "phone": "927522394", "status": "Ativo" },
+  { "code": "MOT-006", "name": "JACINTO DE OLIVEIRA", "licenseCategory": "B", "status": "Ativo", "plate": "LDA-22-81-AA" },
+  { "code": "MOT-007", "name": "BERNARDO NUNES", "licenseCategory": "B", "phone": "924761762", "status": "Ativo" },
+  { "code": "MOT-008", "name": "ERNESTO ANTÓNIO", "licenseNumber": "HL-36525", "licenseCategory": "C", "licenseExpiry": "2038-06-16", "phone": "926490920", "status": "Ativo" },
+  { "code": "MOT-009", "name": "WANDERLEY MOURA", "licenseNumber": "HL-18320", "licenseCategory": "C", "status": "Ativo" },
+  { "code": "MOT-010", "name": "FRANCISCO MIGUEL JOÃO", "licenseNumber": "HL-91048", "licenseCategory": "C", "phone": "922490556", "status": "Ativo" }
+]

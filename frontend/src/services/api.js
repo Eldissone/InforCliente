@@ -98,6 +98,12 @@ async function parseJsonSafe(res) {
 }
 
 const API_ERROR_MESSAGES = {
+  // Permissões (segurança do Painel Administrativo)
+  UNKNOWN_PERMISSION_KEYS: "Há permissões que não existem no catálogo. Recarregue a página e tente de novo.",
+  ONLY_ADMIN_CAN_EDIT_ADMIN_ROLE: "Só um administrador pode alterar as permissões do perfil Admin.",
+  ONLY_ADMIN_CAN_EDIT_ADMIN_USER: "Só um administrador pode alterar as permissões de um administrador.",
+  ONLY_ADMIN_CAN_GRANT_ADMIN: "Só um administrador pode dar o perfil Admin a outro utilizador.",
+  CANNOT_EDIT_OWN_PERMISSIONS: "Não pode alterar as suas próprias permissões. Peça a um administrador.",
   PRICE_EXCEEDS_PREVISTO: "O preço realizado excede o previsto. Indique uma justificação de excepção para continuar.",
   COMPROVATIVO_REQUIRED: "Comprovativo de pagamento é obrigatório para liquidar.",
   FINANCEIRO_ONLY: "Liquidação apenas no Perfil Financeiro.",
@@ -118,6 +124,17 @@ const API_ERROR_MESSAGES = {
 
 function resolveApiErrorMessage(data, status) {
   if (data?.message) return data.message;
+  /*
+   * A frase que o servidor escreveu para este caso.
+   *
+   * Quase todas as rotas respondem `{ error: "CODIGO", errors: ["frase"] }`, e
+   * a frase era deitada fora: o utilizador via «AI_FEATURE_DISABLED» em vez de
+   * «Esta funcionalidade de IA está desligada na Gestão do Sistema». Vem logo a
+   * seguir à `message` e antes do dicionário de códigos, porque é escrita para
+   * a situação concreta e o dicionário é genérico.
+   */
+  const doServidor = Array.isArray(data?.errors) ? data.errors.filter((x) => typeof x === "string" && x.trim()) : [];
+  if (doServidor.length) return doServidor.join(" ");
   if (data?.error && API_ERROR_MESSAGES[data.error]) return API_ERROR_MESSAGES[data.error];
   if (data?.code && API_ERROR_MESSAGES[data.code]) return API_ERROR_MESSAGES[data.code];
   if (status === 403 || String(data?.error || "").includes("FORBIDDEN")) {

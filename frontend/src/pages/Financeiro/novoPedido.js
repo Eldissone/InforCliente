@@ -15,7 +15,11 @@ import {
     fillPedidoForm,
     savePedido,
     uploadPedidoAttachment,
+    aplicarMovimento,
+    movimentoDoPedido,
+    marcarJaPago,
 } from "/shared/purchaseOrderForm.js";
+import { apiUpload } from "/services/api.js";
 
 const MAX_ATTACHMENT_MB = 20;
 
@@ -34,8 +38,7 @@ function returnToUrl() {
 }
 
 function wireBackLink() {
-    const link = document.querySelector(".pf-back");
-    if (link) link.href = returnToUrl();
+    for (const link of document.querySelectorAll(".pf-back, #btnCancelNovoPedido")) link.href = returnToUrl();
 }
 
 function showToast(msg, type = "info") {
@@ -192,6 +195,66 @@ function bindAttachments() {
     dropzone.addEventListener("drop", (e) => queueFiles(e.dataTransfer?.files));
 }
 
+// ─────────────── Protótipo v749: criado com o comprovativo de pagamento ───────────────
+// Com o comprovativo de pagamento anexado, o pedido fica logo pago (sem aprovação):
+// indica-se a conta de saída e a data. Só para quem regista pagamentos.
+
+let jaPago = false;
+const hojeIso = () => new Date().toISOString().slice(0, 10);
+
+function aplicarJaPago(on) {
+    jaPago = Boolean(on);
+    marcarJaPago(jaPago);
+    document.getElementById("rqJaPagoBox")?.classList.toggle("hidden", !jaPago);
+    const txt = document.getElementById("rqDocsTexto");
+    if (txt) {
+        txt.dataset.orig = txt.dataset.orig || txt.innerHTML;
+        txt.innerHTML = jaPago ? "Anexe o <b>comprovativo de pagamento</b> (obrigatório)." : txt.dataset.orig;
+    }
+    const data = document.getElementById("rqPgData");
+    if (jaPago && data && !data.value) data.value = document.getElementById("rqDataPedido")?.value || hojeIso();
+    if (jaPago) {
+        const cot = document.getElementById("rqCotSel");
+        if (cot) cot.value = "N";
+        applyQuoteRequirementVisibility();
+    }
+    setSubmitLabel(jaPago ? "Registar como pago" : "Submeter para aprovação");
+}
+
+async function prepararJaPago() {
+    const wrap = document.getElementById("rqDocTipoWrap");
+    const user = getSessionUser();
+    const pode = (user?.role || "").toLowerCase() === "admin" || can("pedidosExtras", "pay");
+    if (!wrap || !pode || movimentoDoPedido()) return;
+    wrap.classList.remove("hidden");
+    wrap.addEventListener("change", (e) => {
+        if (e.target.name === "rqDocTipo") aplicarJaPago(e.target.value === "comprovativo");
+    });
+    try {
+        const r = await apiRequest("/finance/options/cards");
+        const sel = document.getElementById("rqPgConta");
+        const cod = (c) => [c.bank, c.label].filter(Boolean).join(" ") + (c.lastDigits ? ` •${c.lastDigits}` : "");
+        (r.items || [])
+            .filter((c) => c.active !== false)
+            .sort((a, b) => cod(a).localeCompare(cod(b), "pt", { numeric: true }))
+            .forEach((c) => {
+                if (!sel) return;
+                const o = document.createElement("option");
+                o.value = c.id;
+                o.textContent = cod(c);
+                sel.appendChild(o);
+            });
+    } catch { /* sem contas: a validação ao gravar avisa */ }
+}
+
+function dadosJaPago() {
+    return {
+        conta: document.getElementById("rqPgConta")?.value || "",
+        data: document.getElementById("rqPgData")?.value || "",
+        ref: (document.getElementById("rqPgRef")?.value || "").trim(),
+    };
+}
+
 // ─────────────────────────── Formulário ───────────────────────────
 
 function setSubmitLabel(text, { busy = false } = {}) {
@@ -203,17 +266,75 @@ function setSubmitLabel(text, { busy = false } = {}) {
     else btn.innerHTML = `<span class="material-symbols-outlined">save</span><span class="pf-btn-label">${text}</span>`;
 }
 
+// Protótipo v724: gravar o pedido só uma vez (um duplo clique criava dois pedidos iguais).
+let aGravar = false;
+let concluido = false;
+
 async function onSubmit(e) {
     e.preventDefault();
+    if (aGravar || concluido) return;
     const isEdit = Boolean(
         document.getElementById("ccPedidoEditId")?.value ||
         document.getElementById("ccPedidoExtraId")?.value
     );
+    const mov = movimentoDoPedido();
+    if (mov && !pendingFiles.length) {
+        showToast("Anexe o comprovativo do pagamento.", "error");
+        return;
+    }
+    const pg = jaPago && !isEdit ? dadosJaPago() : null;
+    if (pg) {
+        if (!pendingFiles.length) return showToast("Anexe o comprovativo de pagamento.", "error");
+        if (!pg.conta || !pg.data) {
+            document.getElementById(pg.conta ? "rqPgData" : "rqPgConta")?.focus();
+            return showToast("Anexou um comprovativo de pagamento: indique a conta de saída e a data do pagamento.", "error");
+        }
+    }
     setSubmitLabel("A salvar...", { busy: true });
+    aGravar = true;
 
     try {
         const result = await savePedido();
         if (!result) return;
+        // O pedido já existe: daqui em diante o botão fica bloqueado até sair da página.
+        concluido = true;
+
+        // «Registar o Pagamento e Conciliar»: o pedido fica pago e ligado ao movimento.
+        if (mov && result.saved?.id) {
+            const fd = new FormData();
+            fd.append("movementId", mov.id);
+            fd.append("registarPagamento", "1");
+            pendingFiles.splice(0).forEach((f) => fd.append("comprovativo", f));
+            try {
+                await apiUpload(`/purchase-orders/${encodeURIComponent(result.saved.id)}/bank-link`, fd);
+                showToast(`Requisição ${result.saved.number} registada, paga e conciliada com o movimento.`, "success");
+            } catch (err) {
+                showToast(`A requisição ${result.saved.number} foi criada, mas não foi possível conciliar: ${apiError(err)}. Concilie-a na Conciliação Bancária.`, "error");
+                setTimeout(() => { window.location.href = returnToUrl(); }, 2500);
+                return;
+            }
+            window.location.href = returnToUrl();
+            return;
+        }
+
+        // v749: criado com o comprovativo de pagamento — fica aprovado (dispensado) e pago.
+        if (pg && result.saved?.id) {
+            const fd = new FormData();
+            fd.append("cardId", pg.conta);
+            fd.append("paidAt", pg.data);
+            if (pg.ref) fd.append("reference", pg.ref);
+            pendingFiles.splice(0).forEach((f) => fd.append("comprovativo", f));
+            try {
+                await apiUpload(`/purchase-orders/${encodeURIComponent(result.saved.id)}/ja-pago`, fd);
+                showToast(`Pedido ${result.saved.number} registado como pago.`, "success");
+            } catch (err) {
+                showToast(`O pedido ${result.saved.number} foi gravado, mas não foi possível registar o pagamento: ${apiError(err)}.`, "error");
+                setTimeout(() => { window.location.href = returnToUrl(); }, 3000);
+                return;
+            }
+            window.location.href = returnToUrl();
+            return;
+        }
 
         const { saved, requiresQuote } = result;
         const extraId = document.getElementById("ccPedidoExtraId")?.value;
@@ -228,16 +349,20 @@ async function onSubmit(e) {
                 ? (number ? `Pedido ${number} actualizado` : "Pedido actualizado")
                 : number
                     ? (requiresQuote
-                        ? `Pedido ${number} criado e enviado para Cotação`
-                        : `Pedido ${number} criado com sucesso`)
+                        ? `Requisição ${number} criada e enviada às Compras para cotação`
+                        : `Requisição ${number} submetida para aprovação`)
                     : "Pedido criado com sucesso",
             "success"
         );
         window.location.href = returnToUrl();
     } catch (err) {
         showToast(apiError(err), "error");
+        // O pedido já foi gravado: não se deixa gravar outra vez, volta-se à lista.
+        if (concluido) setTimeout(() => { window.location.href = returnToUrl(); }, 2500);
     } finally {
-        setSubmitLabel(isEdit ? "Guardar alterações" : "Salvar Pedido");
+        aGravar = false;
+        if (concluido) setSubmitLabel("A abrir…", { busy: true });
+        else setSubmitLabel(isEdit ? "Guardar alterações" : jaPago ? "Registar como pago" : "Submeter para aprovação");
     }
 }
 
@@ -260,6 +385,64 @@ async function startNewPedido() {
         await ensureReferenceDataLoaded();
     } catch { /* dados de referência são melhor-esforço */ }
     await applyPedidoPresets(readCreatePresets());
+    preencherLinhaDoEndereco();
+
+    // Vindo da Conciliação Bancária › «Registar o Pagamento e Conciliar».
+    const movId = new URLSearchParams(window.location.search).get("movimento");
+    if (movId) {
+        try {
+            const r = await apiRequest(`/finance/bank-movements?id=${encodeURIComponent(movId)}`);
+            const m = (r.items || [])[0];
+            if (!m) throw new Error("movimento não encontrado");
+            if (m.direction !== "SAIDA" || m.purchaseOrderId) throw new Error("este movimento não é uma saída por conciliar");
+            aplicarMovimento(m);
+        } catch (err) {
+            showToast(`Não foi possível abrir o movimento: ${apiError(err)}`, "error");
+        }
+    }
+}
+
+/**
+ * Pré-preenchimento opcional por endereço (ex.: RH › Seguros › «Pedir Renovação»):
+ * ?linhaDesc=…&linhaValor=…(com IVA)&linhaIva=14&linhaObs=…&venc=AAAA-MM-DD.
+ * Só se aplica quando os parâmetros existem; o resto do formulário fica igual.
+ */
+function preencherLinhaDoEndereco() {
+    const q = new URLSearchParams(window.location.search);
+    const desc = (q.get("linhaDesc") || "").trim();
+    const venc = q.get("venc") || "";
+    // Frota › viatura: «Requisição de Combustível», «Requisição de Fundos», «Solicitar pagamento»
+    const viat = (q.get("viatura") || "").trim();
+    const nat = (q.get("natureza") || "").trim();
+    const vEl = document.getElementById("ccPedidoViatura");
+    if (viat && vEl) vEl.value = viat;
+    const nEl = document.getElementById("rqFrotaNatureza");
+    if (nat && nEl) {
+        if (![...nEl.options].some((o) => o.value === nat)) nEl.add(new Option(nat, nat));
+        nEl.value = nat;
+        nEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(venc)) {
+        const d = document.getElementById("ccPedidoData");
+        if (d) d.value = venc;
+    }
+    if (!desc) return;
+    const tr = document.querySelector("#ccItemsBody .cc-item-row");
+    if (!tr) return;
+    const set = (sel, v) => {
+        const el = tr.querySelector(sel) || tr._det?.querySelector(sel);
+        if (!el || v === "" || v == null) return;
+        el.value = String(v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const iva = Number(q.get("linhaIva") || 14);
+    const total = Number(q.get("linhaValor") || 0);
+    set(".cc-item-desc", desc.toUpperCase());
+    set(".cc-item-vat", iva);
+    // O valor vem com IVA (o prémio do seguro); o preço da linha é sem IVA.
+    if (total > 0) set(".cc-item-price", Math.round((total / (1 + iva / 100)) * 100) / 100);
+    set(".cc-item-obs", q.get("linhaObs") || "");
 }
 
 function readCreatePresets() {
@@ -275,6 +458,17 @@ function readCreatePresets() {
         costCategoryId: q.get("costCategoryId") || q.get("generalCostCenterId") || "",
         lockType: flag("lockType"),
         lockProject: flag("lockProject"),
+        // G1 Impostos › «Criar pedido de pagamento».
+        imposto: q.get("obrigacao")
+            ? {
+                  obrigacaoId: q.get("obrigacao"),
+                  tipo: q.get("imp") || "",
+                  mes: q.get("mes") || "",
+                  limite: q.get("limite") || "",
+                  valor: q.get("valor") || "",
+                  rupe: q.get("rupe") || "",
+              }
+            : null,
     };
 }
 
@@ -284,8 +478,6 @@ async function startEditPedido(id) {
         resetPedidoForm();
         await fillPedidoForm(order);
 
-        const title = document.getElementById("pedidoPageTitle");
-        if (title) title.textContent = `Editar ${order.number || "pedido"}`;
         document.title = `Info Gestor — ${order.number || "Editar pedido"}`;
         setSubmitLabel("Guardar alterações");
 
@@ -336,8 +528,6 @@ async function startEditExtra(extraId) {
             costCategoryId: extra.costCategoryId,
         });
 
-        const title = document.getElementById("pedidoPageTitle");
-        if (title) title.textContent = `Editar ${order.number}`;
         document.title = `Info Gestor — ${order.number}`;
         setSubmitLabel("Guardar alterações");
     } catch (err) {
@@ -372,7 +562,10 @@ async function init() {
     const extraId = q.get("extraId");
     if (editId) await startEditPedido(editId);
     else if (extraId) await startEditExtra(extraId);
-    else await startNewPedido();
+    else {
+        await startNewPedido();
+        await prepararJaPago();
+    }
 }
 
 init();

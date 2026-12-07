@@ -5,13 +5,13 @@
 <head>
   <meta charset="utf-8" />
   <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-  <title>Info Gestor - Gestão de Obras</title>
+  <title>Info Gestor — Gestão de Obras</title>
   <link rel="icon" href="../../assets/icon/favicon.ico" type="image/x-icon">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <link
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
@@ -19,99 +19,121 @@
   <link href="/assets/styles/tailwind-app.css" rel="stylesheet" />
   <link href="/assets/styles/shared-ui.css" rel="stylesheet" />
   <link href="/assets/styles/top-nav.css" rel="stylesheet" />
-    <link href="/assets/styles/shell.css" rel="stylesheet" />
-    <link href="/assets/styles/pages/registry-form.css" rel="stylesheet" />
-    <link href="/assets/styles/pages/projects.css" rel="stylesheet" />
+  <link href="/assets/styles/shell.css" rel="stylesheet" />
+  <link href="/assets/styles/pages/registry-form.css" rel="stylesheet" />
+  <link href="/assets/styles/pages/projects.css" rel="stylesheet" />
+  <link href="/assets/styles/pages/financeiro.css" rel="stylesheet" />
+  <link href="/assets/styles/prototipo.css" rel="stylesheet" />
+  <style>
+    /* Gerenciamento de Obras no aspecto do protótipo. As cores dos botões ficam as de antes. */
+    .pg-page .finance-page-header { align-items: flex-end; margin-bottom: 12px; }
+    .pg-page .pg-flt { align-items: center; }
+    .pg-page .pg-flt .fcal-q { width: min(24rem, 100%); }
+    .pg-page .pg-view { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--pt-line); border-radius: 6px; background: #fff; margin-left: auto; }
+    .pg-page .pg-view button { width: 32px; height: 30px; border-radius: 5px !important; box-shadow: none !important; }
+    .pg-page .pg-view .material-symbols-outlined { font-size: 17px; }
+    .pg-page .pg-t td { vertical-align: middle; }
+    .pg-page .pg-t tr[data-view-project] { cursor: pointer; }
+    .pg-page .pg-t tr[data-view-project]:hover td { background: #f3faf6; }
+    /* Nomes de obra muito extensos: largura máxima e quebra de linha (o financeiro.css punha nowrap). */
+    .pg-page .pg-t [data-col="obra"] { min-width: 16rem; max-width: 26rem; width: 26rem; }
+    .pg-page .pg-t td[data-col="obra"] b { white-space: normal !important; overflow-wrap: anywhere; }
+    .pg-page .pg-obra { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+    .pg-page .pg-t tr[data-view-project]:hover .pg-obra > div:first-child { background: #2afc8d; }
+    .pg-page .pg-t tr[data-view-project]:hover .pg-obra > div:first-child > .material-symbols-outlined { color: #0f172a; }
+    .pg-page .pg-t [data-col="cliente"] { min-width: 9rem; max-width: 14rem; }
+    .pg-page .pg-t [data-col="morada"] { max-width: 12rem; }
+    .pg-page .pg-ref { font-size: 12px; color: var(--pt-muted); }
+    .pg-page .pg-bar { display: flex; align-items: center; gap: 8px; min-width: 8rem; }
+    .pg-page .pg-bar > div { flex: 1; height: 5px; border-radius: 3px; background: var(--pt-surface2); overflow: hidden; }
+    .pg-page .pg-bar > div > div { height: 100%; }
+    .pg-page .pg-bar span { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: right; }
+    .pg-page .pg-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .pg-page .pg-pill i { width: 6px; height: 6px; border-radius: 50%; }
+    /* Escolha de colunas */
+    .pg-page .pg-cols { position: relative; margin-left: auto; }
+    .pg-page .pg-cols + .pg-view { margin-left: 0; }
+    .pg-page .pg-cols-btn { display: inline-flex; align-items: center; gap: 5px; height: 2.25rem; padding: 0 11px; border: 1px solid var(--pt-line-in); border-radius: 6px; background: #fff; font: inherit; font-size: 12px; font-weight: 600; color: var(--pt-fg); cursor: pointer; }
+    .pg-page .pg-cols-btn:hover { border-color: var(--pt-accent); }
+    .pg-page .pg-cols-btn .material-symbols-outlined { font-size: 16px; }
+    .pg-page .pg-cols-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 13rem; padding: 6px; border: 1px solid var(--pt-line); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); }
+    .pg-page .pg-cols-menu label { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+    .pg-page .pg-cols-menu label:hover { background: var(--pt-surface2); }
+    .pg-page .pg-cols-menu label.is-fixed { color: var(--pt-muted); cursor: default; }
+    .pg-page .pg-cols-menu .pg-cols-f { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; padding: 6px 8px 2px; border-top: 1px solid var(--pt-line); }
+    .pg-page .pg-cols-menu .pg-cols-f button { font-size: 12px; font-weight: 600; color: var(--pt-accent); background: none; border: 0; cursor: pointer; }
+    .pg-page #projectsPagination { justify-content: flex-end; margin: 10px 0 2rem; }
+  </style>
 </head>
 
-<body data-shell="figma" class="bg-surface antialiased text-slate-900 min-h-screen">
+<body data-shell="figma" class="bg-surface font-body text-on-surface antialiased min-h-screen">
   <!-- Top Navigation Bar -->
   <div id="appHeader"></div>
-    <main class="max-w-[1500px] mx-auto px-4 md:px-8 pt-24 pb-20">
-    <!-- Header Section -->
-    <header class="flex flex-row items-center justify-between gap-4 mb-10">
+  <main class="finance-page pg-page">
+    <header class="finance-page-header">
       <div>
-        <nav class="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-          <span>Obras</span>
-          <span class="material-symbols-outlined text-xs">chevron_right</span>
-          <span class="text-[#0d3fd1]"></span>
-        </nav>
-        <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Gerenciamento de
-          Obras</h1>
-        <p class="text-slate-500 font-medium max-w-2xl">Monitoramento técnico e financeiro em tempo real.</p>
+        <h1 class="finance-title">Gerenciamento de Obras</h1>
+        <p class="finance-subtitle">Monitoramento técnico e financeiro em tempo real.</p>
       </div>
       <button id="addProjectBtn" data-role-visible="admin,operador"
-        class="h-10 bg-slate-900 text-white px-6 rounded-xl font-bold flex items-center gap-2 shadow-xl shadow-slate-900/10 hover:scale-105 active:scale-95 transition-all">
+        class="h-10 bg-slate-900 text-white px-5 rounded-xl font-bold flex items-center gap-2 shadow-xl shadow-slate-900/10 hover:scale-105 active:scale-95 transition-all">
         Nova Obra
         <span class="material-symbols-outlined text-xl">add_circle</span>
       </button>
     </header>
 
-    <!-- Filter Bar -->
-    <div class="mb-8 flex flex-col lg:flex-row gap-4">
-      <div class="flex-1 relative">
-        <input id="projectsSearch"
-          class="w-full h-10 bg-white border border-slate-100 rounded-2xl pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#2afc8d]/20 transition-all shadow-sm"
-          placeholder="Buscar obras por nome, referência ou cliente..." type="text" />
-        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+    <!-- Barra de filtros (uma linha, como no protótipo) -->
+    <div class="fcal-filtros pg-flt">
+      <input id="projectsSearch" class="fcal-q" type="search" placeholder="Procurar obra por nome, referência ou cliente…" />
+      <select id="projectsStatus" class="cs-sel" aria-label="Estado">
+        <option value="">Todos os estados</option>
+        <option value="NOT_STARTED">Por Iniciar</option>
+        <option value="ACTIVE">Em Execução</option>
+        <option value="ON_HOLD">Em Pausa</option>
+        <option value="COMPLETED">Concluído</option>
+      </select>
+      <select id="projectsRegion" class="cs-sel" aria-label="Região">
+        <option value="">Todas as regiões</option>
+      </select>
+      <span id="projectsCount" class="fx2-mut"></span>
+      <div class="pg-cols">
+        <button type="button" id="btnColumns" class="pg-cols-btn" aria-haspopup="true" aria-expanded="false">
+          <span class="material-symbols-outlined">view_column</span> Colunas
+        </button>
+        <div id="columnsMenu" class="pg-cols-menu" hidden></div>
       </div>
-
-      <div class="flex flex-row items-center gap-2 overflow-x-auto pb-2 lg:pb-0 no-scrollbar">
-        <div
-          class="h-10 min-w-[130px] border border-slate-100 bg-white rounded-2xl px-3 flex items-center shadow-sm shrink-0">
-          <select id="projectsStatus"
-            class="w-full border-none bg-transparent text-xs font-bold text-slate-600 focus:ring-0">
-            <option value="">Status</option>
-            <option value="NOT_STARTED">Por Iniciar</option>
-            <option value="ACTIVE">Em Execução</option>
-            <option value="ON_HOLD">Em Pausa</option>
-            <option value="COMPLETED">Concluído</option>
-          </select>
-        </div>
-
-        <div
-          class="h-10 min-w-[130px] border border-slate-100 bg-white rounded-2xl px-3 flex items-center shadow-sm shrink-0">
-          <select id="projectsRegion"
-            class="w-full border-none bg-transparent text-xs font-bold text-slate-600 focus:ring-0">
-            <option value="">Regiões</option>
-          </select>
-        </div>
-
-        <div class="flex h-11 bg-white border border-slate-100 rounded-2xl p-1 shadow-sm shrink-0 ml-auto">
-          <button id="btnViewGrid"
-            class="w-10 h-full rounded-xl text-slate-400 flex items-center justify-center hover:text-slate-900 transition-colors">
-            <span class="material-symbols-outlined text-xl">grid_view</span>
-          </button>
-          <button id="btnViewList"
-            class="w-10 h-full rounded-xl bg-slate-900 text-[#2afc8d] flex items-center justify-center shadow-lg">
-            <span class="material-symbols-outlined text-xl">list</span>
-          </button>
-        </div>
+      <div class="pg-view" role="group" aria-label="Vista">
+        <button id="btnViewGrid" type="button" title="Cartões"
+          class="w-10 h-full rounded-xl text-slate-400 flex items-center justify-center hover:text-slate-900 transition-colors">
+          <span class="material-symbols-outlined text-xl">grid_view</span>
+        </button>
+        <button id="btnViewList" type="button" title="Lista"
+          class="w-10 h-full rounded-xl bg-slate-900 text-[#2afc8d] flex items-center justify-center shadow-lg">
+          <span class="material-symbols-outlined text-xl">list</span>
+        </button>
       </div>
     </div>
 
     <!-- Grid Container -->
-    <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12 hidden"></div>
+    <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6 hidden"></div>
 
     <!-- Table Container -->
-    <section id="projectsTableContainer"
-      class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden mb-12">
-      <div class="overflow-auto">
-        <table class="w-full text-left">
-          <thead class="sticky top-0 z-10">
-            <tr
-              class="bg-slate-50 text-slate-500 text-[10px] font-black uppercase tracking-widest text-center md:text-left">
-              <th class="px-8 py-5 bg-slate-50">Obra</th>
-              <th class="px-8 py-5 bg-slate-50">Cliente</th>
-              <th class="px-8 py-5 bg-slate-50">Contacto</th>
-              <th class="px-8 py-5 bg-slate-50">Morada</th>
-              <th class="px-8 py-5 text-right bg-slate-50">Orçamento</th>
-              <th class="px-8 py-5 text-center bg-slate-50">Progresso</th>
-              <th class="px-8 py-5 text-center bg-slate-50">Status</th>
-              <th class="px-8 py-5 text-right bg-slate-50">Acção</th>
+    <section id="projectsTableContainer" class="fx2-blk pl-blk">
+      <div class="fx2-tw">
+        <table class="fx2-t pg-t">
+          <thead>
+            <tr>
+              <th data-col="obra">Obra</th>
+              <th data-col="cliente">Cliente</th>
+              <th data-col="contacto">Contacto</th>
+              <th data-col="morada">Morada</th>
+              <th data-col="orcamento" class="r">Orçamento</th>
+              <th data-col="progresso">Progresso</th>
+              <th data-col="estado">Estado</th>
+              <th></th>
             </tr>
           </thead>
-          <tbody id="projectsTbody" class="divide-y divide-slate-50"></tbody>
+          <tbody id="projectsTbody"></tbody>
         </table>
       </div>
     </section>
@@ -120,7 +142,5 @@
 
   <script type="module" src="./ProjectGeral.js"></script>
 </body>
-</body>
 
 </html>
-

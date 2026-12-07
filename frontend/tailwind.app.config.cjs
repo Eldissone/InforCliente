@@ -7,6 +7,7 @@ module.exports = {
     "./src/pages/auth/**/*.{html,js}",
     "./src/pages/Stock/**/*.{html,js}",
     "./src/pages/Financeiro/**/*.{html,js}",
+    "./src/pages/comercial/**/*.{html,js}",
     "./src/shared/**/*.{html,js}"
   ],
   theme: {
@@ -94,10 +95,22 @@ module.exports = {
         full: "9999px",
         control: "10px",
       },
+      // Letra ligeiramente mais pequena (×15/16) para melhor leitura; text-xs (12px) fica igual.
+      fontSize: {
+        sm: ["0.8125rem", { lineHeight: "1.25rem" }],
+        base: ["0.9375rem", { lineHeight: "1.5rem" }],
+        lg: ["1.0625rem", { lineHeight: "1.75rem" }],
+        xl: ["1.1875rem", { lineHeight: "1.75rem" }],
+        "2xl": ["1.40625rem", { lineHeight: "2rem" }],
+        "3xl": ["1.75rem", { lineHeight: "2.25rem" }],
+        "4xl": ["2.125rem", { lineHeight: "2.5rem" }],
+        "5xl": ["2.8125rem", { lineHeight: "1" }],
+        "6xl": ["3.5rem", { lineHeight: "1" }],
+      },
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ["Outfit", "Inter", "sans-serif"],
-        headline: ["Outfit", "sans-serif"],
+        sans: ["Inter", "sans-serif"],
+        display: ["Inter", "sans-serif"],
+        headline: ["Inter", "sans-serif"],
         body: ["Inter", "sans-serif"],
         label: ["Inter", "sans-serif"],
         inter: ["Inter", "sans-serif"],

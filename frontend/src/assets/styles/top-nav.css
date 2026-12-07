@@ -16,7 +16,7 @@
   --tn-height: 4.5rem;
   --tn-max: 1500px;
   --tn-radius: 0.5rem;
-  --tn-font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --tn-font: Inter, sans-serif;
 }
 
 body > nav.app-top-nav {
@@ -68,7 +68,7 @@ body > nav.app-top-nav > div:first-child > div:first-child > :first-child {
   gap: 0.5rem;
   flex-shrink: 0;
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   text-decoration: none;
@@ -106,7 +106,7 @@ body > nav.app-top-nav > div:first-child > div:first-child > div a {
   border-radius: var(--tn-radius);
   background: transparent;
   color: var(--tn-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25rem;
   text-decoration: none;
@@ -153,8 +153,9 @@ body > nav.app-top-nav [data-nav-users][class*="2afc8d"] {
 
 body > nav.app-top-nav [data-user-profile] {
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
+  padding: 0.375rem;
   border: 0;
   border-radius: var(--tn-radius);
   background: transparent;
@@ -232,7 +233,7 @@ body > nav.app-top-nav #navMenu [data-logout] {
   border-radius: 0.75rem;
   background: transparent;
   color: var(--tn-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-align: left;
   text-decoration: none;
@@ -279,7 +280,7 @@ body > nav.app-top-nav #navMenu .app-nav-mobile-group > summary::-webkit-details
 }
 
 body > nav.app-top-nav #navMenu .app-nav-mobile-group > summary .material-symbols-outlined {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   transition: transform 0.15s ease;
 }
 
@@ -331,11 +332,11 @@ body > nav.app-top-nav #navMenu [data-logout]:hover {
 }
 
 body > nav.app-top-nav .material-symbols-outlined {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 body > nav.app-top-nav [data-user-profile] .material-symbols-outlined {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 /* Ecrãs pequenos: compactar as ações para não colidirem com a marca. */

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
@@ -53,11 +53,9 @@
                     <span id="obraEstadoChip" class="inline-flex items-center h-8 px-3 rounded-full bg-slate-100 text-xs font-bold text-slate-700">—</span>
                     <button type="button" id="btnAtualizarEstado" class="h-8 px-3 rounded-full bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800">Atualizar estado</button>
                     <button type="button" id="btnAiAssistant" class="h-8 px-3 rounded-full bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800" style="display:inline-flex;align-items:center;gap:6px">
-                        <span class="material-symbols-outlined" style="font-size:16px;color:#2afc8d">auto_awesome</span>Assistente IA</button>
-                    <button type="button" id="btnAiProgress" class="h-8 px-3 rounded-full bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800" style="display:none;align-items:center;gap:6px" title="Registar o trabalho feito por texto ou voz">
-                        <span class="material-symbols-outlined" style="font-size:16px;color:#2afc8d">mic</span>Registar execução</button>
+                        <span class="material-symbols-outlined" style="font-size:15px;color:#2afc8d">auto_awesome</span>Assistente IA</button>
                     <button type="button" id="btnAiNeeds" class="h-8 px-3 rounded-full bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800" style="display:none;align-items:center;gap:6px" title="Criar necessidades a partir de texto ou foto da lista">
-                        <span class="material-symbols-outlined" style="font-size:16px;color:#2afc8d">add_shopping_cart</span>Necessidade com IA</button>
+                        <span class="material-symbols-outlined" style="font-size:15px;color:#2afc8d">add_shopping_cart</span>Necessidade com IA</button>
                 </div>
             </div>
             <!-- <div class="flex items-center gap-3 shrink-0">
@@ -570,7 +568,7 @@
                         (WBS).</p>
                     <button id="btnAiMonthlyReport" type="button" style="display:none"
                         class="mt-2 h-8 px-3 rounded-full bg-[#212e3e] text-white text-xs font-bold hover:bg-slate-800 items-center gap-1.5">
-                        <span class="material-symbols-outlined" style="font-size:16px;color:#2afc8d">auto_awesome</span>Relatório mensal ao cliente</button>
+                        <span class="material-symbols-outlined" style="font-size:15px;color:#2afc8d">auto_awesome</span>Relatório mensal ao cliente</button>
                 </div>
                 <div class="flex flex-nowrap items-end gap-2 ml-auto shrink-0">
                     <div class="flex items-end gap-1">
@@ -1613,28 +1611,6 @@
         </div>
     </main>
 
-
-    <!-- Side Preview -->
-    <div id="previewBackdrop" class="backdrop fixed inset-0 bg-slate-900/60 z-[60] backdrop-blur-sm"></div>
-    <aside id="previewPanel"
-        class="side-panel fixed top-0 right-0 h-screen w-full md:w-[600px] lg:w-[800px] bg-white z-[70] shadow-2xl flex flex-col">
-        <div class="px-8 py-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/30">
-            <div>
-                <h3 id="previewFileName" class="text-xl font-bold text-slate-900 truncate max-w-[400px]">Arquivo</h3>
-                <p id="previewFileMeta" class="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">---
-                </p>
-            </div>
-            <div class="flex items-center gap-4">
-                <a id="previewDownloadBtn" href="#" download
-                    class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center hover:bg-blue-600 hover:text-white transition-all"><span
-                        class="material-symbols-outlined text-xl">download</span></a>
-                <button id="closePreviewBtn"
-                    class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-600 hover:text-white transition-all"><span
-                        class="material-symbols-outlined text-xl">close</span></button>
-            </div>
-        </div>
-        <div id="previewBody" class="flex-1 overflow-auto bg-slate-50 flex items-center justify-center p-10"></div>
-    </aside>
 
     <!-- Lightbox -->
     <div id="imageLightbox">

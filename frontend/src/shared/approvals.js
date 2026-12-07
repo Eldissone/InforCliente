@@ -132,9 +132,9 @@ function injectStyles() {
   const style = document.createElement("style");
   style.textContent = `
     .ap-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
-    .ap-modal{background:#fff;border-radius:18px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;color:#0f172a;font-size:14px}
+    .ap-modal{background:#fff;border-radius:18px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;color:#0f172a;font-size:13px}
     .ap-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;background:#0f172a;color:#fff}
-    .ap-head h2{font-size:17px;font-weight:700;margin:0}
+    .ap-head h2{font-size:16px;font-weight:700;margin:0}
     .ap-head p{font-size:12px;color:#cbd5e1;margin:4px 0 0}
     .ap-x{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
     .ap-body{padding:12px 20px 16px;overflow:auto;flex:1;min-height:0}
@@ -157,14 +157,14 @@ function injectStyles() {
     .ap-link{font-size:12px;font-weight:600;color:#0d3fd1;text-decoration:none}
     .ap-foot{border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .ap-sum{flex:1;min-width:180px;font-size:12px;color:#475569}
-    .ap-btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:10px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
+    .ap-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:10px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
     .ap-btn.primary{background:#059669;border-color:#059669;color:#fff}
     .ap-btn.danger{color:#b91c1c;border-color:#fecaca}
     .ap-btn[disabled]{opacity:.45;cursor:default}
     .ap-empty{color:#64748b;text-align:center;padding:28px 8px}
     .ap-confirm{border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:12px;margin:8px 0 0;width:100%}
-    .ap-confirm p{margin:0 0 8px;font-size:13px;line-height:1.45}
-    .ap-confirm textarea{width:100%;min-height:60px;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font:inherit;font-size:13px;box-sizing:border-box}
+    .ap-confirm p{margin:0 0 8px;font-size:12px;line-height:1.45}
+    .ap-confirm textarea{width:100%;min-height:60px;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font:inherit;font-size:12px;box-sizing:border-box}
     @media (max-width:560px){.ap-item{flex-wrap:wrap}.ap-side{max-width:none;text-align:left;width:100%;padding-left:26px}}
   `;
   document.head.appendChild(style);

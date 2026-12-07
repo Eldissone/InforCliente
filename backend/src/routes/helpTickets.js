@@ -14,7 +14,7 @@ const {
   notifyAuthorHelpTicketUpdate,
 } = require("../services/helpTicketNotificationService");
 
-const STAFF_ROLES = ["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura"];
+const STAFF_ROLES = ["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura"];
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const AUTHOR_SELECT = { id: true, name: true, email: true, role: true, profilePic: true };
 

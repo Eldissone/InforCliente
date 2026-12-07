@@ -8,8 +8,10 @@ import { initBackupPanel, loadBackupPanel } from "./backups.js";
 import { loadAiPanel } from "./aiSettings.js";
 import { ROLE_DEFS, roleDef, roleOptionsHtml, isProjectScopedRole } from "./roles.js";
 import { openDrawer, clearFieldErrors, setFieldError } from "./drawer.js";
+import { guardPageAccess, initPermissionLayer } from "../../shared/permissions.js";
+import { criarEditorPermissoes } from "./permEditor.js";
 
-checkAuth({ allowedRoles: ["admin"] });
+checkAuth();
 
 function el(id) { return document.getElementById(id); }
 function esc(v) {
@@ -25,7 +27,7 @@ let activeSection = "overview";
 function roleBadge(role) {
   const d = roleDef(role);
   return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${d.cls}">
-    <span class="material-symbols-outlined text-[13px]">${d.icon}</span>${d.short}
+    <span class="material-symbols-outlined text-[12px]">${d.icon}</span>${d.short}
   </span>`;
 }
 // Avatar — inline styles evitam purge de classes dinâmicas pelo Tailwind
@@ -200,7 +202,7 @@ function renderTable(users) {
 
 // ─── Permissions — catálogo dinâmico (API) ──────────────────────
 
-const ROLES = ["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"];
+const ROLES = ["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"];
 
 /** Fallback se API do catálogo falhar */
 const PERM_DISPLAY_FALLBACK = [
@@ -527,7 +529,18 @@ function filterDisplayCatalog(catalog) {
     .filter((g) => g.rows.length > 0 || (g.tabs || []).length > 0);
 }
 
+let permEditorApi = null;
+
+/** O editor em dois painéis (perfis / utilizadores) — monta uma vez, recarrega nas visitas seguintes. */
+function montarEditorPermissoes() {
+  const host = el("permEditor");
+  if (!host) return;
+  if (permEditorApi) return permEditorApi.recarregar();
+  permEditorApi = criarEditorPermissoes(host, { modo: "perfis", preSelecionados: ["operador"], utilizadores: allUsers, aoGravar: () => loadPermAudit() });
+}
+
 async function loadPermissions() {
+  montarEditorPermissoes();
   const tbody = el("permTableBody");
   if (!tbody) return;
   tbody.innerHTML = `<tr><td colspan="8" class="px-7 py-10 text-center">
@@ -656,7 +669,7 @@ function renderPermissionsTable() {
         <td colspan="8">
           ${(group.pages || []).map((p) => `
             <span class="perm-page-chip" title="${esc(p.route || "")}">
-              <span class="material-symbols-outlined text-[14px]">web</span>${esc(p.label)}
+              <span class="material-symbols-outlined text-[13px]">web</span>${esc(p.label)}
             </span>`).join("")}
         </td>
       </tr>`;
@@ -1047,6 +1060,28 @@ function wireUserPermPanel(state) {
 }
 
 async function openUserPermissions(userId) {
+  // Editor em dois painéis, já com este utilizador escolhido (pode juntar outros à esquerda)
+  let api = null;
+  const u = allUsers.find((x) => x.id === userId);
+  openModal({
+    title: `Permissões individuais${u ? ` · ${esc(u.name || u.email)}` : ""}`,
+    primaryLabel: "",
+    secondaryLabel: "Fechar",
+    width: "min(1280px, 96vw)",
+    contentHtml: `<div id="permEditorModal"></div>`,
+    onSecondary: ({ close }) => {
+      if (api?.temPendentes() && !window.confirm("Tem alterações por guardar. Fechar e descartá-las?")) return;
+      close();
+    },
+    onRender: ({ panel }) => {
+      api = criarEditorPermissoes(panel.querySelector("#permEditorModal"), { modo: "utilizadores", fixo: true, preSelecionados: [userId], utilizadores: allUsers, aoGravar: () => loadPermAudit() });
+    },
+  });
+}
+
+/** O modal antigo (tabela por utilizador) — mantido no código, já não é aberto. */
+// eslint-disable-next-line no-unused-vars
+async function openUserPermissionsTabela(userId) {
   try {
     const data = await apiRequest(`/permissions/users/${encodeURIComponent(userId)}`);
     permActionLabels = { ...permActionLabels, ...(data.catalog?.actionLabels || {}) };
@@ -2443,6 +2478,9 @@ function applyHelpDeepLink() {
 
 // ─── Init ─────────────────────────────────────────────────────
 async function init() {
+  const ok = await guardPageAccess("sistema:view|permissoes:view|permissoes:manage_permissions|configuracoes:view");
+  if (!ok) return;
+  await initPermissionLayer();
   initMobileMenu();
   wireLogout();
   wireUsersNav();

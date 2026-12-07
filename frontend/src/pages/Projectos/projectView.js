@@ -1,4 +1,5 @@
 import { apiRequest, apiUpload, getApiBaseUrl, getAssetUrl, resolveProductImageUrl } from "../../services/api.js";
+import { openFileViewer } from "../../shared/fileViewer.js";
 import { checkAuth } from "../../services/auth.js";
 import {
   initPermissionLayer,
@@ -36,7 +37,7 @@ import {
 import { getSessionUser, getToken } from "../../services/auth.js";
 import { initProjectPlaneamento, loadPlaneamentoTab } from "./projectPlaneamento.js";
 
-checkAuth({ allowedRoles: ["admin", "operador", "supervisor", "leitura", "financeiro", "tecnico", "cliente"] });
+checkAuth({ allowedRoles: ["admin", "operador", "supervisor", "leitura", "financeiro", "rh", "tecnico", "cliente"] });
 
 function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return "0 Bytes";
@@ -1156,7 +1157,7 @@ function renderProgressTaskRow(t, index, isSub = false, parentGroup = null, hasC
   const indentPx = depth > 0 ? 12 + depth * 14 : 0;
   const indentStyle = depth > 0 ? `bg-slate-50/30` : "px-6";
   const indentAttr = depth > 0 ? `style="padding-left:${indentPx}px"` : "";
-  const iconSub = depth > 0 ? `<span class="material-symbols-outlined text-[16px] text-slate-300 mr-2">subdirectory_arrow_right</span>` : "";
+  const iconSub = depth > 0 ? `<span class="material-symbols-outlined text-[15px] text-slate-300 mr-2">subdirectory_arrow_right</span>` : "";
   const wbsLabel = resolveWbsCode(t, index);
   const parentClass = hasChildren ? "bg-blue-50/40 border-y border-blue-100/50 cursor-pointer select-none" : "";
   const descClass = hasChildren ? "font-black text-[#1e293b]" : "font-bold text-[#212e3e]";
@@ -1257,9 +1258,26 @@ function computeNextReportNumber(reports) {
   return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2, "0");
 }
 
-function prepareNewMeasurementReport() {
+/**
+ * O «anterior até» de um auto novo é a data do último auto gravado. Sem ela o
+ * auto mede desde o início da obra, e somado aos anteriores conta tudo outra
+ * vez (foi o que aconteceu na obra do Sumbe). O servidor faz o mesmo quando a
+ * data não vem; aqui mostra-se, para quem mede ver de onde parte.
+ */
+function fillPrevDateFromLastReport() {
+  const input = el("measurementPrevDate");
+  if (!input) return;
+  const datas = (measurementState.savedReports || [])
+    .map((r) => (r.reportDate ? String(r.reportDate).slice(0, 10) : ""))
+    .filter(Boolean)
+    .sort();
+  input.value = datas.length ? datas[datas.length - 1] : "";
+}
+
+function prepareNewMeasurementReport({ resetPrevDate = false } = {}) {
   measurementState.currentReportId = null;
   measurementState.viewingSavedReport = false;
+  if (resetPrevDate) fillPrevDateFromLastReport();
   syncMeasurementReportNumberInput();
   renderMeasurementTable();
 }
@@ -1606,6 +1624,7 @@ async function loadMeasurements() {
     measurementState.nextReportNumber = reportsRes.nextReportNumber || "01";
     measurementState.currentReportId = null;
     measurementState.viewingSavedReport = false;
+    if (!el("measurementPrevDate")?.value) fillPrevDateFromLastReport();
     syncMeasurementReportNumberInput();
 
     const groups = [...new Set(measurementState.tasks.map((t) => t.itemGroup).filter(Boolean))].sort((a, b) =>
@@ -1632,7 +1651,7 @@ function wireMeasurements() {
     if (measurementState.viewingSavedReport) prepareNewMeasurementReport();
     else renderMeasurementTable();
   });
-  el("newMeasurementReportBtn")?.addEventListener("click", () => prepareNewMeasurementReport());
+  el("newMeasurementReportBtn")?.addEventListener("click", () => prepareNewMeasurementReport({ resetPrevDate: true }));
 
   el("showMeasurementReportsBtn")?.addEventListener("click", () => {
     el("measurementReportsList")?.classList.remove("hidden");
@@ -3326,34 +3345,14 @@ function openPreview(fileId) {
   const file = fileState.items.find(f => f.id === fileId);
   if (!file) return;
 
-  const fileUrl = getAssetUrl(file.path);
-
-  el("previewFileName").textContent = file.originalName;
-  el("previewFileMeta").textContent = `${formatBytes(file.size)}à ${formatDateBR(file.createdAt)}à ${file.category}`;
-  el("previewDownloadBtn").href = fileUrl;
-  el("previewDownloadBtn").setAttribute("download", file.originalName);
-
-  const body = el("previewBody");
-  body.innerHTML = "";
-
-  if (file.mimeType.startsWith("image/")) {
-    body.innerHTML = `<img src="${fileUrl}" class="max-w-full max-h-full rounded-lg shadow-lg object-contain" />`;
-  } else if (file.mimeType === "application/pdf") {
-    body.innerHTML = `<iframe src="${fileUrl}" class="w-full h-full rounded-lg border-0 bg-white"></iframe>`;
-  } else {
-    body.innerHTML = `
-      <div class="text-center">
-        <span class="material-symbols-outlined text-7xl text-on-surface-variant/20 mb-6">description</span>
-        <p class="text-on-surface-variant font-bold mb-4 text-sm">Este arquivo não suporta pré-visualização direta.</p>
-        <a href="${fileUrl}" download="${file.originalName}" class="inline-flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-xl font-bold hover:brightness-110 transition-all">
-          <span class="material-symbols-outlined">download</span> Download do Arquivo
-        </a>
-      </div>
-    `;
-  }
-
-  el("previewPanel").classList.add("open");
-  el("previewBackdrop").classList.add("open");
+  openFileViewer({
+    url: file.path,
+    name: file.originalName,
+    size: file.size,
+    date: file.createdAt,
+    category: file.category,
+    mimeType: file.mimeType || "",
+  });
 }
 
 function openPhotoPreview(photoId) {
@@ -3376,16 +3375,6 @@ function openPhotoPreview(photoId) {
 }
 
 function wirePreview() {
-  el("closePreviewBtn")?.addEventListener("click", () => {
-    el("previewPanel").classList.remove("open");
-    el("previewBackdrop").classList.remove("open");
-  });
-
-  el("previewBackdrop")?.addEventListener("click", () => {
-    el("previewPanel").classList.remove("open");
-    el("previewBackdrop").classList.remove("open");
-  });
-
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-preview-file]");
     if (card && !e.target.closest("button") && !e.target.closest("a")) {
@@ -3403,31 +3392,6 @@ document.getElementById("btnAiAssistant")?.addEventListener("click", async () =>
   const title = document.getElementById("projectTitle")?.textContent?.trim() || "";
   openAssistant({ projectId: getProjectId(), projectLabel: title });
 });
-
-// Registo de execução por texto ou voz (IA) — a IA propõe, o técnico confirma.
-(async () => {
-  const btn = document.getElementById("btnAiProgress");
-  const projectId = getProjectId();
-  if (!btn || !projectId) return;
-  let status;
-  try {
-    status = await apiRequest(`/ai/progress/status?projectId=${encodeURIComponent(projectId)}`);
-  } catch {
-    return; // portal do cliente ou sem sessão
-  }
-  // Só aparece a quem o pode usar; o administrador vê-o sempre (para saber porque está desligado).
-  if (!status.enabled && !status.canConfigure) return;
-  btn.style.display = "inline-flex";
-  btn.addEventListener("click", async () => {
-    const { openProgressCapture } = await import("../../shared/progressCapture.js");
-    openProgressCapture({
-      projectId,
-      onSaved: () => {
-        try { loadProgressTasks(); } catch { /* separador ainda não carregado */ }
-      },
-    });
-  });
-})();
 
 // Fotos da obra com IA e histórico de segurança (só equipa interna).
 (async () => {
@@ -5411,17 +5375,17 @@ function wireGallery() {
           try {
             const plans = await apiRequest(`/daily-plans?projectId=${encodeURIComponent(id)}`);
             if (!plans || plans.length === 0) {
-              descSelect.innerHTML = `<option value="__outro__">✏️ Outro (texto livre)</option>`;
+              descSelect.innerHTML = `<option value="__outro__">Outro (texto livre)</option>`;
               descCustom.classList.remove("hidden");
             } else {
               descSelect.innerHTML = `
                 <option value="">Selecione um Plano Diário...</option>
                 ${plans.map(p => `<option value="${escapeHtml(p.description || '')}">${formatDateBR(p.date)} — ${escapeHtml(p.description || 'Sem descrição')} [${dpStatusLabel(p.status)}]</option>`).join("")}
-                <option value="__outro__">✏️ Outro (texto livre)</option>
+                <option value="__outro__">Outro (texto livre)</option>
               `;
             }
           } catch {
-            descSelect.innerHTML = `<option value="__outro__">✏️ Outro (texto livre)</option>`;
+            descSelect.innerHTML = `<option value="__outro__">Outro (texto livre)</option>`;
             descCustom.classList.remove("hidden");
           }
         })();
@@ -6632,7 +6596,7 @@ window.viewPlanDetails = async function (planId) {
             <div class="flex flex-wrap gap-1.5 mt-1">
               ${uniqueTechnicians.length > 0 ? uniqueTechnicians.map(t => `
                 <span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-xl font-bold text-[11px] flex items-center gap-1 border border-blue-100">
-                  <span class="material-symbols-outlined text-[14px]">person</span>
+                  <span class="material-symbols-outlined text-[13px]">person</span>
                   ${escapeHtml(t.name || t.email)}
                 </span>
               `).join('') : '<span class="text-xs text-slate-400 italic">Sem técnico atribuído</span>'}

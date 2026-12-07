@@ -73,6 +73,7 @@ async function listNotifications(userId, { unreadOnly = false, limit = 30, types
   return prisma.notification.findMany({
     where: {
       userId,
+      clearedAt: null,
       ...(unreadOnly ? { read: false } : {}),
       ...(typeList.length ? { type: { in: typeList } } : {}),
       ...(projectId ? { projectId } : {}),
@@ -108,6 +109,33 @@ async function markAllRead(userId) {
     data: { read: true },
   });
   return { marked: result.count };
+}
+
+/**
+ * "Limpar" o centro de notificações: esconde (clearedAt) as notificações já
+ * lidas. Com `includeUnread`, marca também as não lidas como lidas e limpa-as.
+ * As notificações não são apagadas (continuam a evitar avisos repetidos).
+ */
+async function clearNotifications(userId, { includeUnread = false } = {}) {
+  const result = await prisma.notification.updateMany({
+    where: { userId, clearedAt: null, ...(includeUnread ? {} : { read: true }) },
+    data: { read: true, clearedAt: new Date() },
+  });
+  return { cleared: result.count };
+}
+
+/** Limpa uma notificação (marca-a como lida e deixa de a listar). */
+async function clearNotification(notificationId, userId) {
+  const result = await prisma.notification.updateMany({
+    where: { id: notificationId, userId },
+    data: { read: true, clearedAt: new Date() },
+  });
+  if (!result.count) {
+    const err = new Error("NOTIFICATION_NOT_FOUND");
+    err.status = 404;
+    throw err;
+  }
+  return { cleared: result.count };
 }
 
 // ── Preferências de alertas ────────────────────────────────────────────────
@@ -158,6 +186,8 @@ module.exports = {
   countUnread,
   markRead,
   markAllRead,
+  clearNotifications,
+  clearNotification,
   getPreferences,
   updatePreferences,
   PREFERENCE_DEFAULTS,

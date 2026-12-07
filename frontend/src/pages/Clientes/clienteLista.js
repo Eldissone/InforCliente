@@ -1,6 +1,7 @@
-import { apiRequest, apiUpload, getAssetUrl } from "../../services/api.js";
+import { apiRequest, getAssetUrl } from "../../services/api.js";
+import { abrirEditarCliente } from "../../shared/terceiroModal.js";
 import { checkAuth } from "../../services/auth.js";
-import { openModal, toast, initMobileMenu, setButtonLoading, escapeHtml } from "../../shared/ui.js";
+import { toast, initMobileMenu, escapeHtml } from "../../shared/ui.js";
 import { guardPageAccess, initPermissionLayer } from "../../shared/permissions.js";
 
 checkAuth(); // apenas verifica sessão válida
@@ -211,126 +212,24 @@ function wireActions() {
   el("addClientBtn")?.addEventListener("click", () => openCreate());
 }
 
-async function openCreate() {
-  openModal({
-    title: "Adicionar novo cliente",
-    primaryLabel: "Criar",
-    contentHtml: `
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Código</label><input id="f_code" class="w-full rounded-lg border-slate-300" placeholder="NX-90210" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Nome</label><input id="f_name" class="w-full rounded-lg border-slate-300" placeholder="Empresa X" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Indústria</label><input id="f_industry" class="w-full rounded-lg border-slate-300" placeholder="Tecnologia (SaaS)" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Região</label><input id="f_region" class="w-full rounded-lg border-slate-300" placeholder="Sudeste" /></div>
-        <div class="md:col-span-2"><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Foto de Perfil</label><input id="f_profilePicFile" type="file" accept="image/*" class="w-full rounded-lg border-slate-300 bg-white" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Email de Acesso</label><input id="f_email" type="email" class="w-full rounded-lg border-slate-300" placeholder="gestor@empresa.com" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Senha Inicial</label><input id="f_password" type="password" class="w-full rounded-lg border-slate-300" placeholder="******" /></div>
-      </div>
-    `,
-    onPrimary: async ({ btn, close, panel }) => {
-      try {
-        setButtonLoading(btn, true);
-        const v = (id) => panel.querySelector(`#${id}`)?.value?.trim?.();
-        const created = await apiRequest("/clients", {
-          method: "POST",
-          body: {
-            code: v("f_code"),
-            name: v("f_name"),
-            industry: v("f_industry") || null,
-            region: v("f_region") || null,
-            email: v("f_email"),
-            password: v("f_password"),
-          },
-        });
-
-        const fileInput = panel.querySelector("#f_profilePicFile");
-        if (fileInput && fileInput.files.length > 0) {
-          await apiUpload(`/clients/${created.id}/avatar`, {
-            file: fileInput.files[0]
-          });
-        }
-
-        toast("Cliente criado", { type: "success" });
-        close();
-        state.page = 1;
-        await load();
-      } catch (err) {
-        toast(err.message, { type: "error" });
-      } finally {
-        setButtonLoading(btn, false);
-      }
-    },
-  });
+/**
+ * «Novo Cliente» abre a ficha única Novo Terceiro (protótipo `FXDRAW.terc`), já como cliente.
+ * O acesso ao portal (email e palavra-passe) cria-se em Utilizadores › perfil Cliente.
+ */
+function openCreate() {
+  window.location.href = "/registos/terceiros?tipo=cliente";
 }
 
+/** Editar cliente: a mesma ficha de terceiro (Registos › Terceiros), numa janela por cima. */
 async function openEdit(id) {
-  const data = await apiRequest(`/clients/${encodeURIComponent(id)}`);
-  const c = data.client;
-  openModal({
-    title: "Editar cliente",
-    primaryLabel: "Salvar",
-    contentHtml: `
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Nome</label><input id="e_name" class="w-full rounded-lg border-slate-300" value="${escapeHtml(c.name || "")}" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Status</label>
-          <select id="e_status" class="w-full rounded-lg border-slate-300">
-            <option value="ACTIVE" ${c.status === "ACTIVE" ? "selected" : ""}>Ativo</option>
-            <option value="AT_RISK" ${c.status === "AT_RISK" ? "selected" : ""}>Em Risco</option>
-            <option value="INACTIVE" ${c.status === "INACTIVE" ? "selected" : ""}>Inativo</option>
-          </select>
-        </div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Indústria</label><input id="e_industry" class="w-full rounded-lg border-slate-300" value="${escapeHtml(c.industry || "")}" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Região</label><input id="e_region" class="w-full rounded-lg border-slate-300" value="${escapeHtml(c.region || "")}" /></div>
-        <div class="md:col-span-2"><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Atualizar Foto de Perfil</label><input id="e_profilePicFile" type="file" accept="image/*" class="w-full rounded-lg border-slate-300 bg-white" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Email de Acesso</label><input id="e_email" type="email" class="w-full rounded-lg border-slate-300" value="${escapeHtml(c.accountEmail || "")}" /></div>
-        <div><label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Nova Senha (opcional)</label><input id="e_password" type="password" class="w-full rounded-lg border-slate-300" placeholder="Deixe em branco para manter" /></div>
-      </div>
-    `,
-    onPrimary: async ({ btn, close, panel }) => {
-      try {
-        setButtonLoading(btn, true);
-        const v = (id2) => panel.querySelector(`#${id2}`)?.value?.trim?.();
-        await apiRequest(`/clients/${encodeURIComponent(id)}`, {
-          method: "PATCH",
-          body: {
-            name: v("e_name"),
-            status: v("e_status"),
-            industry: v("e_industry") || null,
-            region: v("e_region") || null,
-            email: v("e_email"),
-            password: v("e_password") || undefined,
-          },
-        });
-
-        const fileInput = panel.querySelector("#e_profilePicFile");
-        if (fileInput && fileInput.files.length > 0) {
-          await apiUpload(`/clients/${id}/avatar`, {
-            file: fileInput.files[0]
-          });
-        }
-
-        toast("Cliente atualizado", { type: "success" });
-        close();
-        await load();
-      } catch (err) {
-        toast(err.message, { type: "error" });
-      } finally {
-        setButtonLoading(btn, false);
-      }
-    },
-    secondaryLabel: "Excluir",
-    onSecondary: async ({ close }) => {
-      if (!window.confirm("Excluir este cliente? Essa ação não pode ser desfeita.")) return;
-      await apiRequest(`/clients/${encodeURIComponent(id)}`, { method: "DELETE" });
-      toast("Cliente excluído", { type: "success" });
-      close();
-      state.page = 1;
-      await load();
-    },
-  });
+  const r = await abrirEditarCliente(id);
+  if (!r) return;
+  if (r.excluido) state.page = 1;
+  await load();
 }
 
 async function init() {
-  const ok = await guardPageAccess("navlinks", "nav_clientes");
+  const ok = await guardPageAccess("clientes", "view");
   if (!ok) return;
 
   initMobileMenu();

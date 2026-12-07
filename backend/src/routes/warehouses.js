@@ -53,6 +53,9 @@ warehouseRoutes.post(
         name: z.string().min(2),
         type: z.enum(["CENTRAL", "SITE", "CLIENT"]),
         projectId: z.string().optional().nullable(),
+        // S6: onde fica e quem responde pelo armazém
+        location: z.string().trim().max(160).optional().nullable(),
+        responsible: z.string().trim().max(120).optional().nullable(),
         visibleToClient: z
           .union([z.boolean(), z.string()])
           .optional()
@@ -65,6 +68,8 @@ warehouseRoutes.post(
         name: body.name,
         type: body.type,
         projectId: body.projectId || null,
+        location: body.location || null,
+        responsible: body.responsible || null,
         visibleToClient: body.visibleToClient ?? false,
       },
     });
@@ -88,6 +93,9 @@ warehouseRoutes.patch(
         type: z.enum(["CENTRAL", "SITE", "CLIENT"]).optional(),
         active: z.boolean().optional(),
         projectId: z.string().optional().nullable(),
+        // S6: onde fica e quem responde pelo armazém
+        location: z.string().trim().max(160).optional().nullable(),
+        responsible: z.string().trim().max(120).optional().nullable(),
         visibleToClient: z
           .union([z.boolean(), z.string()])
           .optional()

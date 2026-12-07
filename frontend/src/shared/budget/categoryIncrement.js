@@ -26,7 +26,7 @@ const MODAL_HTML = `    <div class="modal-overlay" id="modalCategoryIncrement">
                     </div>
                     <div>
                         <h2 class="text-lg font-bold text-slate-900 tracking-tight">Incrementar orçamento de custo</h2>
-                        <p class="text-[13px] text-slate-500 mt-0.5">Leia uma fatura ou cotação com IA, ou adicione os itens manualmente.</p>
+                        <p class="text-[12px] text-slate-500 mt-0.5">Leia uma fatura ou cotação com IA, ou adicione os itens manualmente.</p>
                     </div>
                 </div>
                 <button type="button" onclick="document.getElementById('modalCategoryIncrement').classList.remove('open')"

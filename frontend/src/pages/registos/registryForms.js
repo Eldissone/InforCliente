@@ -1,7 +1,7 @@
 import { apiRequest, apiUpload, getAssetUrl } from "/services/api.js";
 import { existingListHtml } from "/shared/existingRecords.js";
 import { checkAuth } from "/services/auth.js";
-import { can, initPermissionLayer } from "/shared/permissions.js";
+import { can, guardPageAccess, initPermissionLayer } from "/shared/permissions.js";
 import { wireLogout, wireUsersNav } from "/shared/session.js";
 import { bindNifLookup, normalizeNif, setNifLookupStatus } from "/shared/supplierNifLookup.js";
 import { initMobileMenu, openModal, toast } from "/shared/ui.js";
@@ -977,10 +977,9 @@ function renderPessoal() {
 
     root.innerHTML = `
       <header class="pessoal-head">
-        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
         <div>
-          <h1>Todo o Pessoal</h1>
-          <p>Pesquisar e registar novo funcionário</p>
+          <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Todo o Pessoal</h1>
+          <p class="text-slate-500 font-medium max-w-3xl text-sm">Pesquisar e registar novo funcionário</p>
         </div>
       </header>
       <section class="pessoal-toolbar">
@@ -1379,10 +1378,10 @@ function renderFolhaPonto() {
 
     root.innerHTML = `
       <header class="pessoal-head">
-        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+        
         <div>
-          <h1>Todos os Registos de Ponto</h1>
-          <p>Consultar e registar horas de pessoal</p>
+          <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-3">Todos os Registos de Ponto</h1>
+          <p class="text-slate-500 font-medium max-w-3xl text-sm">Consultar e registar horas de pessoal</p>
         </div>
       </header>
       <section class="pessoal-toolbar">
@@ -1777,225 +1776,10 @@ function bindSupplierBankList(form) {
   });
 }
 
-async function renderFornecedores() {
-  await initPermissionLayer();
-  const canManage = can("fornecedores", "manage") || can("fornecedores", "create");
-  const form = mount("fornecedores", `
-    <header class="forn-header">
-      <div>
-        <h1 class="forn-title">Criar Fornecedor</h1>
-        <p class="forn-lead">Consulte o NIF no Portal da AGT para preencher automaticamente os dados fiscais.</p>
-      </div>
-      <a href="/fornecedores" class="forn-top-btn">
-        <span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>
-        Lista de Fornecedores
-      </a>
-    </header>
-    <form class="forn-form" novalidate>
-      <section class="forn-card">
-        <h2>Identificação fiscal</h2>
-        <div class="forn-grid">
-          <div class="forn-field span-2">
-            <span>NIF *</span>
-            <div class="forn-nif-row">
-              <input name="nif" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Introduza o NIF e consulte a AGT">
-              <button type="button" class="forn-nif-btn" data-lookup-nif>Consultar NIF</button>
-            </div>
-            <p class="forn-nif-status hidden" data-nif-status></p>
-          </div>
-          ${fornField("Nome *", `<input name="name" type="text" required placeholder="Preenchido após consulta do NIF">`, "span-2")}
-          ${fornField("Estado AGT", `<input name="agtStatusDisplay" type="text" readonly placeholder="Disponível após consulta">`)}
-          ${fornField("Tipo", `<select name="type">
-            <option value="MATERIAL">Material</option>
-            <option value="SERVICO">Serviço</option>
-            <option value="TRANSPORTADOR">Transportador</option>
-          </select>`)}
-          ${fornField("Categoria", `<input name="category" type="text" placeholder="Materiais, transporte...">`)}
-          ${fornField("Modalidade de pagamento", `<select name="paymentTerm">
-            <option value="">Seleccionar...</option>
-            <option value="PRONTO_PAGAMENTO">PP — Pronto pagamento</option>
-            <option value="CREDITO">C — Crédito</option>
-          </select>`)}
-        </div>
-      </section>
-      <section class="forn-card">
-        <h2>Contacto</h2>
-        <div class="forn-grid">
-          ${fornField("Pessoa de contacto", `<input name="contact" type="text" placeholder="Nome do contacto">`)}
-          ${fornField("Telefone", `<input name="phone" type="text" placeholder="9XX XXX XXX">`)}
-          ${fornField("Email", `<input name="email" type="email" placeholder="email@fornecedor.ao">`)}
-          ${fornField("Morada", `<input name="address" type="text" placeholder="Morada completa">`)}
-        </div>
-      </section>
-      <section class="forn-card">
-        <div class="forn-bank-head">
-          <h2>Contas bancárias (IBAN)</h2>
-          <button type="button" class="forn-add-bank" data-add-bank>+ Adicionar</button>
-        </div>
-        <div class="forn-bank-list" data-bank-list>${supplierBankRowHtml()}</div>
-        <p class="forn-hint">Opcional. Registe um ou mais IBANs identificados pelo banco.</p>
-      </section>
-      <div class="forn-actions">
-        ${canManage
-          ? `<button class="forn-submit" type="submit">Guardar fornecedor</button>`
-          : `<p class="forn-denied">Sem permissão para guardar fornecedores.</p>`}
-      </div>
-    </form>
-  `, async (formEl) => {
-    if (!can("fornecedores", "manage") && !can("fornecedores", "create")) {
-      invalid("Sem permissão para guardar fornecedores.");
-    }
-    const data = new FormData(formEl);
-    const nifEl = formEl.querySelector("[name=nif]");
-    const nif = normalizeNif(data.get("nif"));
-    const validated = nifEl?.dataset?.validatedNif || "";
-    const name = String(data.get("name") || "").trim();
-    if (!nif || nif.length < 9) invalid("Indique um NIF válido e consulte o Portal da AGT.");
-    if (validated !== nif) invalid("Consulte o NIF no Portal da AGT antes de guardar.");
-    if (formEl.dataset.existingId) invalid("Já existe um fornecedor cadastrado com este NIF.");
-    if (!name) invalid("O nome do fornecedor é obrigatório. Consulte o NIF para o preencher.");
-    const vatRaw = nifEl?.dataset?.vatPercent;
-    const vatPercent = vatRaw === "" || vatRaw == null ? null : Number(vatRaw);
-    await apiRequest("/suppliers", {
-      method: "POST",
-      body: {
-        name,
-        nif,
-        type: String(data.get("type") || "MATERIAL"),
-        category: String(data.get("category") || "").trim() || null,
-        contact: String(data.get("contact") || "").trim() || null,
-        phone: String(data.get("phone") || "").trim() || null,
-        email: String(data.get("email") || "").trim() || null,
-        address: String(data.get("address") || "").trim() || null,
-        paymentTerm: String(data.get("paymentTerm") || "").trim() || null,
-        vatRegime: nifEl?.dataset?.vatRegime || null,
-        agtStatus: nifEl?.dataset?.agtStatus || null,
-        agtType: nifEl?.dataset?.agtType || null,
-        vatPercent: Number.isFinite(vatPercent) ? vatPercent : null,
-        bankAccounts: collectSupplierBanks(formEl),
-      },
-    });
-  });
-
-  if (!form) return;
-  bindSupplierBankList(form);
-  bindNifLookup({
-    nifInput: form.querySelector("[name=nif]"),
-    button: form.querySelector("[data-lookup-nif]"),
-    statusEl: form.querySelector("[data-nif-status]"),
-    register: false,
-    onResult: ({ ok, agt, result }) => {
-      if (!ok) {
-        delete form.dataset.existingId;
-        return;
-      }
-      const existing = result?.existingSupplier || null;
-      applyAgtToSupplierForm(form, agt, existing);
-      if (existing) {
-        toast("Este NIF já está cadastrado. Não será criado um fornecedor duplicado.", { type: "error" });
-      }
-    },
-  });
-  form.querySelector("[name=nif]")?.addEventListener("input", (event) => {
-    const el = event.currentTarget;
-    if (el.dataset.validatedNif && el.dataset.validatedNif !== normalizeNif(el.value)) {
-      delete el.dataset.validatedNif;
-      delete form.dataset.existingId;
-      const agtEl = form.querySelector("[name=agtStatusDisplay]");
-      if (agtEl) agtEl.value = "";
-      setNifLookupStatus(form.querySelector("[data-nif-status]"), "");
-    }
-  });
-}
-
-async function renderClientes() {
-  await initPermissionLayer();
-  const canCreate = can("clientes", "create");
-
-  let sectors = [];
-  try {
-    const res = await apiRequest("/sectors?pageSize=200");
-    sectors = res.items || [];
-  } catch {
-    sectors = readStore(SETORES_KEY);
-  }
-
-  const sectorOptions = sectors
-    .map((sector) => ({
-      value: sector.name || sector.nome,
-      label: sector.name || sector.nome,
-    }))
-    .filter((sector) => sector.value);
-
-  const industryControl = sectorOptions.length
-    ? `<select name="industry">
-        <option value="">Seleccione o setor</option>
-        ${sectorOptions.map((sector) => `<option value="${esc(sector.value)}">${esc(sector.label)}</option>`).join("")}
-      </select>`
-    : `<input name="industry" type="text" placeholder="Registe um setor primeiro...">
-       <span class="cli-hint">Ainda não há setores. Pode escrever o nome ou criar um setor em Registos.</span>`;
-
-  mount("clientes", `
-    <header class="cli-header">
-      <div>
-        <h1 class="cli-title">Criar Cliente</h1>
-        <p class="cli-lead">Preencha a identificação e defina o email e a palavra-passe de acesso ao portal.</p>
-      </div>
-      <a href="/Clientes/clienteLista" class="cli-top-btn">
-        <span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>
-        Lista de Clientes
-      </a>
-    </header>
-    <form class="cli-form" novalidate>
-      <section class="cli-card">
-        <h2>Identificação</h2>
-        <div class="cli-grid">
-          ${cliField("Código *", `<input name="code" type="text" required placeholder="CLI-001">`)}
-          ${cliField("Nome *", `<input name="name" type="text" required placeholder="Nome da empresa">`)}
-          ${cliField("Setor / actividade", industryControl)}
-          ${cliField("Região", `<input name="region" type="text" placeholder="Kwanza Sul">`)}
-        </div>
-      </section>
-      <section class="cli-card">
-        <h2>Acesso</h2>
-        <div class="cli-grid">
-          ${cliField("Email de acesso *", `<input name="email" type="email" required autocomplete="off" placeholder="cliente@empresa.ao">`)}
-          ${cliField("Palavra-passe *", `<input name="password" type="password" required autocomplete="new-password" placeholder="Mínimo 6 caracteres">
-            <span class="cli-hint">Cria o login do cliente. A palavra-passe deve ter pelo menos 6 caracteres.</span>`)}
-        </div>
-      </section>
-      <div class="cli-actions">
-        ${canCreate
-          ? `<button class="cli-submit" type="submit">Guardar cliente</button>`
-          : `<p class="cli-denied">Sem permissão para guardar clientes.</p>`}
-      </div>
-    </form>
-  `, async (formEl) => {
-    if (!can("clientes", "create")) {
-      invalid("Sem permissão para guardar clientes.");
-    }
-    const data = new FormData(formEl);
-    const code = String(data.get("code") || "").trim();
-    const name = String(data.get("name") || "").trim();
-    const email = String(data.get("email") || "").trim();
-    const password = String(data.get("password") || "");
-    if (code.length < 2) invalid("Indique um código com pelo menos 2 caracteres.");
-    if (name.length < 2) invalid("Indique o nome do cliente.");
-    if (!email) invalid("Indique o email de acesso.");
-    if (password.length < 6) invalid("A palavra-passe deve ter pelo menos 6 caracteres.");
-    await apiRequest("/clients", {
-      method: "POST",
-      body: {
-        code,
-        name,
-        industry: String(data.get("industry") || "").trim() || null,
-        region: String(data.get("region") || "").trim() || null,
-        email,
-        password,
-      },
-    });
-  });
-}
+// «Criar Fornecedor» e «Criar Cliente» saíram: o registo de clientes e fornecedores faz-se
+// só na ficha única Novo Terceiro (/registos/terceiros), como no protótipo (FXDRAW.terc).
+// O login do portal do cliente cria-se em Utilizadores (perfil Cliente → cliente vinculado).
+const paraNovoTerceiro = (tipo) => () => window.location.replace(`/registos/terceiros?tipo=${tipo}`);
 
 async function renderObras() {
   let clients = [];
@@ -2164,55 +1948,116 @@ async function renderSubcategorias() {
 
 async function renderCartoes() {
   await initPermissionLayer();
-  mount("cartoes", rfFicha({
-    title: "Criar Cartão Bancário",
-    lead: "O cartão fica disponível para várias obras. Não fica preso a uma obra só.",
-    submitLabel: "Guardar cartão",
+  const { BANCOS_REG, IBAN_BANK_MAP, bancoSig } = await import("../../shared/finance/contasCartoes.js");
+  let todasContas = [];
+  try {
+    const res = await apiRequest("/finance/cards");
+    todasContas = res.items || [];
+  } catch {
+    try {
+      const res = await apiRequest("/petty-cash/cards");
+      todasContas = res.items || [];
+    } catch {
+      todasContas = [];
+    }
+  }
+  const cPs = todasContas.filter((c) => c.active !== false && c.type === "DEBITO");
+  const canSave = can("financeiro", "edit") || can("fundoManeio", "create") || can("fundoManeio", "edit");
+
+  const form = mount("cartoes", rfFicha({
+    title: "Nova conta ou cartão",
+    lead: "Com data do saldo inicial, só os movimentos posteriores a essa data contam para o saldo. Os cartões de Fundo de Maneio aparecem nos pedidos pagos por fundo de maneio e na alocação de cartões; os da Conta Principal não.",
+    submitLabel: "Gravar",
+    canSave,
+    denied: "Sem permissão para criar contas ou cartões.",
     topLink: {
-      href: "/Financeiro/tesouraria/atm",
-      label: "Tesouraria & Cartões",
+      href: "/Financeiro/contas-cartoes",
+      label: "Contas Bancárias / Cartões",
       icon: "credit_card",
     },
-    cards: `${rfCard("Cartão", `<div class="rf-grid">
-      ${rfField("Designação *", textInput("label", { required: true, placeholder: "Cartão operacional" }), "span-2")}
-      ${rfField("Banco", textInput("bank", { placeholder: "Nome do banco" }))}
-      ${rfField("Titular", textInput("holderName", { placeholder: "Nome no cartão" }))}
-      ${rfField("Últimos 4 dígitos", textInput("lastDigits", { placeholder: "1234" }))}
-      ${rfField("Tipo", selectInput("type", [
-        { value: "PREPAGO", label: "Pré-pago" },
-        { value: "DEBITO", label: "Débito" },
-        { value: "CREDITO", label: "Crédito" },
-      ]))}
-      ${rfField("Moeda", selectInput("currency", ["AOA", "USD", "EUR"]))}
-      ${rfField("Responsável", textInput("responsibleName", { placeholder: "Quem usa o cartão" }))}
+    cards: `${rfCard("Nova conta ou cartão", `<div class="rf-grid">
+      ${rfField("Tipo *", selectInput("type", [
+        { value: "DEBITO", label: "Conta Principal" },
+        { value: "PREPAGO", label: "Fundo de Maneio" },
+        { value: "CREDITO", label: "Cartão de Crédito" },
+      ], "— escolher —"))}
+      ${rfField("Código / designação *", textInput("label", { required: true, placeholder: "ex.: BCGA C3 - MBT" }))}
+      ${rfField("Banco *", selectInput("bank", BANCOS_REG.map((b) => ({ value: b.s, label: `${b.s} — ${b.n}` })), "— escolher banco —"))}
+      ${rfField("N.º de conta", textInput("accountNumber", { placeholder: "os espaços são retirados ao gravar" }))}
+      ${rfField("IBAN", textInput("iban", { placeholder: "AO06 0000 0000 0000 0000 0000 0" }), "span-2")}
+      ${rfField("Validade do cartão", `${textInput("validade", { type: "month" })}<span class="rf-hint">se tiver cartão associado</span>`)}
+      ${rfField("Últimos 4 dígitos do cartão", textInput("lastDigits", { placeholder: "ex.: 4821", max: 4 }))}
+      ${rfField("Moeda", `<select name="currency"><option value="AOA" selected>AOA</option><option value="USD">USD</option><option value="EUR">EUR</option></select>`)}
+      ${rfField("Saldo inicial", textInput("initialBalance", { type: "number", step: "any", value: "0" }))}
+      ${rfField("Data do saldo inicial", `${textInput("initialBalanceDate", { type: "date" })}<span class="rf-hint">Deixe em branco se vai importar os movimentos desde o início (com a linha de saldo inicial).</span>`)}
+      ${rfField("Estado", `<select name="active"><option value="1" selected>Ativa</option><option value="0">Inativa</option></select>`)}
     </div>`)}
-    ${rfCard("Saldo e notas", `<div class="rf-grid">
-      ${rfField("Saldo inicial", textInput("initialBalance", { placeholder: "0" }))}
-      ${rfField("Notas", `<textarea name="notes" placeholder="Observações opcionais"></textarea>`, "span-2")}
-    </div>`)}`,
-  }), async (form) => {
-    const data = new FormData(form);
-    const label = String(data.get("label") || "").trim();
-    if (!label) invalid("Indique a designação do cartão.");
-    const digits = String(data.get("lastDigits") || "").replace(/\D/g, "").slice(-4);
-    if (String(data.get("lastDigits") || "").trim() && digits.length !== 4) invalid("Indique os últimos 4 dígitos.");
-    const saldo = parseMoney(data.get("initialBalance") || "0");
-    if (saldo == null || saldo < 0) invalid("Indique um saldo inicial válido.");
-    await apiRequest("/petty-cash/cards", {
-      method: "POST",
-      body: {
-        label,
-        bank: String(data.get("bank") || "").trim() || null,
-        holderName: String(data.get("holderName") || "").trim() || null,
-        lastDigits: digits || null,
-        type: String(data.get("type") || "PREPAGO"),
-        currency: String(data.get("currency") || "AOA"),
-        responsibleName: String(data.get("responsibleName") || "").trim() || null,
-        initialBalance: saldo,
-        notes: String(data.get("notes") || "").trim() || null,
-      },
-    });
+    <div data-cc-card style="display:none">
+      ${rfCard("Cartão de Crédito", `<div class="rf-grid">
+        ${rfField("Limite de crédito (se houver)", textInput("limitAmount", { type: "number", step: "any", placeholder: "0 = sem limite fixo" }))}
+        ${rfField("Conta de onde se paga / carrega", `<select name="paymentCardId"><option value="">— escolher —</option>${cPs.map((x) => `<option value="${esc(x.id)}">${esc(x.label)} (${esc(bancoSig(x.bank))})</option>`).join("")}</select>`)}
+        ${rfField("Dia de fecho do extrato (se houver)", textInput("closingDay", { type: "number", min: 1, max: 31, placeholder: "ex.: 25" }))}
+        ${rfField("Dia de pagamento (se houver)", textInput("paymentDay", { type: "number", min: 1, max: 31, placeholder: "ex.: 10" }))}
+      </div>
+      <p class="rf-hint" style="margin-top:8px">As compras entram pelo extrato do cartão e concilia-se cada uma com o seu pedido. Os carregamentos e os pagamentos são transferências da conta indicada para o cartão. Saldo positivo = dinheiro disponível no cartão; saldo negativo = dívida ao banco.</p>`)}
+    </div>`,
+  }), async (formEl) => {
+    const data = new FormData(formEl);
+    const type = String(data.get("type") || "").trim();
+    const bank = bancoSig(String(data.get("bank") || "").trim());
+    const label = String(data.get("label") || "").trim().toUpperCase();
+    if (!type) invalid("Indique o tipo: Conta Principal, Fundo de Maneio ou Cartão de Crédito.");
+    if (!bank) invalid("Escolha o banco.");
+    if (!label) invalid("Indique o código / designação (ex.: BCGA C3 - MBT).");
+    if (todasContas.some((x) => String(x.label || "").toLowerCase() === label.toLowerCase())) {
+      invalid(`Já existe uma conta com o código ${label}.`);
+    }
+    const isCC = type === "CREDITO";
+    const payload = {
+      type,
+      label,
+      bank,
+      accountNumber: String(data.get("accountNumber") || "").replace(/\s+/g, ""),
+      iban: String(data.get("iban") || "").replace(/\s+/g, "").toUpperCase(),
+      validade: String(data.get("validade") || "").trim(),
+      lastDigits: String(data.get("lastDigits") || "").replace(/\s+/g, "").slice(-4),
+      currency: String(data.get("currency") || "AOA"),
+      initialBalance: Number(data.get("initialBalance")) || 0,
+      initialBalanceDate: String(data.get("initialBalanceDate") || ""),
+      active: String(data.get("active") || "1") !== "0",
+      limitAmount: isCC ? Number(data.get("limitAmount")) || 0 : 0,
+      paymentCardId: isCC ? String(data.get("paymentCardId") || "") : "",
+      closingDay: isCC ? Number(data.get("closingDay")) || null : null,
+      paymentDay: isCC ? Number(data.get("paymentDay")) || null : null,
+    };
+    try {
+      await apiRequest("/finance/cards", { method: "POST", body: payload });
+    } catch (err) {
+      if (err?.status === 403) {
+        await apiRequest("/petty-cash/cards", { method: "POST", body: payload });
+      } else {
+        throw err;
+      }
+    }
+    todasContas.push({ label, bank, type, active: payload.active });
   });
+
+  if (form) {
+    const typeSelect = form.querySelector('[name="type"]');
+    const ccBox = form.querySelector("[data-cc-card]");
+    const ibanInput = form.querySelector('[name="iban"]');
+    const bankSelect = form.querySelector('[name="bank"]');
+    typeSelect?.addEventListener("change", () => {
+      if (ccBox) ccBox.style.display = typeSelect.value === "CREDITO" ? "block" : "none";
+    });
+    ibanInput?.addEventListener("input", () => {
+      const clean = String(ibanInput.value || "").replace(/\s+/g, "").toUpperCase();
+      const m = clean.match(/^AO\d{2}(\d{4})/);
+      if (m && IBAN_BANK_MAP[m[1]] && bankSelect && !bankSelect.value) {
+        bankSelect.value = IBAN_BANK_MAP[m[1]];
+      }
+    });
+  }
 }
 
 async function renderMovimentos() {
@@ -2270,8 +2115,8 @@ const RENDERERS = {
   contactos: renderContactos,
   obras: renderObras,
   setores: renderSetores,
-  fornecedores: renderFornecedores,
-  clientes: renderClientes,
+  fornecedores: paraNovoTerceiro("fornecedor"),
+  clientes: paraNovoTerceiro("cliente"),
   produtos: renderProdutos,
   equipamentos: renderEquipamentos,
   pessoal: renderPessoal,
@@ -2334,12 +2179,34 @@ export function openObraEstadoDialog(project, onSaved) {
   });
 }
 
+const REGISTRY_GUARD_SPECS = {
+  contactos: "cadastros:view",
+  obras: "obras:create",
+  setores: "cadastros:view",
+  fornecedores: "fornecedores:view|stock:view|financeiro:view",
+  clientes: "clientes:view",
+  produtos: "materiais:view",
+  equipamentos: "ferramentas:view",
+  pessoal: "cadastros:view",
+  "folha-ponto": "cadastros:view",
+  "tipo-custo": "pedidosExtras:view|financeiro:view",
+  categorias: "pedidosExtras:view|financeiro:view",
+  subcategorias: "pedidosExtras:view|financeiro:view",
+  cartoes: "fundoManeio:view|financeiro:view",
+  movimentos: "fundoManeio:view|financeiro:view",
+};
+
 const kind = document.body?.dataset.registry;
 if (kind && RENDERERS[kind]) {
-  checkAuth();
-  initPermissionLayer();
-  wireUsersNav();
-  wireLogout();
-  initMobileMenu();
-  renderKind(kind);
+  (async () => {
+    checkAuth();
+    const guardSpec = REGISTRY_GUARD_SPECS[kind] || "cadastros:view";
+    const ok = await guardPageAccess(guardSpec);
+    if (!ok) return;
+    await initPermissionLayer();
+    wireUsersNav();
+    wireLogout();
+    initMobileMenu();
+    renderKind(kind);
+  })();
 }

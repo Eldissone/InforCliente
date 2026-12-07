@@ -27,20 +27,20 @@ function injectStyles() {
     .na-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
     .na-modal{background:#fff;border-radius:18px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
     .na-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;background:#212e3e;color:#fff}
-    .na-head h2{font-size:17px;font-weight:700;margin:0}
+    .na-head h2{font-size:16px;font-weight:700;margin:0}
     .na-head p{font-size:12px;color:#cbd5e1;margin:4px 0 0}
     .na-close{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
-    .na-body{padding:16px 20px;overflow:auto;font-size:14px;color:#0f172a}
+    .na-body{padding:16px 20px;overflow:auto;font-size:13px;color:#0f172a}
     .na-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;padding:12px 20px;border-top:1px solid #e2e8f0}
-    .na-text{width:100%;min-height:110px;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:14px;resize:vertical;box-sizing:border-box}
+    .na-text{width:100%;min-height:110px;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:13px;resize:vertical;box-sizing:border-box}
     .na-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-    .na-btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:12px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
+    .na-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:12px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
     .na-btn.primary{background:#212e3e;border-color:#212e3e;color:#fff}
     .na-btn[disabled]{opacity:.5;cursor:default}
     .na-hint{font-size:12px;color:#64748b;margin:6px 0 0}
-    .na-note{font-size:13px;background:#fff7ed;color:#9a3412;border-radius:10px;padding:8px 10px;margin:0 0 10px}
+    .na-note{font-size:12px;background:#fff7ed;color:#9a3412;border-radius:10px;padding:8px 10px;margin:0 0 10px}
     .na-label{display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:3px}
-    .na-input,.na-select{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:13px;box-sizing:border-box;background:#fff}
+    .na-input,.na-select{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:12px;box-sizing:border-box;background:#fff}
     .na-item{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin:10px 0}
     .na-item.off{opacity:.5}
     .na-grid{display:grid;grid-template-columns:2fr 90px 90px 110px;gap:8px;align-items:end}
@@ -48,7 +48,7 @@ function injectStyles() {
     .na-meta{font-size:12px;color:#475569;margin-top:8px;line-height:1.5}
     .na-chip{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;background:#ecfdf5;color:#047857;margin-right:4px}
     .na-chip.none{background:#f1f5f9;color:#64748b}
-    .na-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+    .na-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px}
     .na-preview{max-width:100%;max-height:220px;border-radius:10px;border:1px solid #e2e8f0;margin-top:10px}
   `;
   document.head.appendChild(style);
@@ -93,10 +93,10 @@ function renderInput(state) {
     <label class="na-label" for="naText">O que é preciso?</label>
     <textarea id="naText" class="na-text" maxlength="4000" placeholder="Ex.: 20 sacos de cimento, 5 m3 de areia fina, 50 varões de 12 mm — urgente">${esc(state.text || "")}</textarea>
     <div class="na-row">
-      <button type="button" class="na-btn primary" data-na-interpret><span class="material-symbols-outlined" style="font-size:18px">auto_awesome</span>Interpretar texto</button>
+      <button type="button" class="na-btn primary" data-na-interpret><span class="material-symbols-outlined" style="font-size:17px">auto_awesome</span>Interpretar texto</button>
       ${
         status.photo
-          ? `<label class="na-btn" style="cursor:pointer"><span class="material-symbols-outlined" style="font-size:18px">photo_camera</span>Ler foto da lista
+          ? `<label class="na-btn" style="cursor:pointer"><span class="material-symbols-outlined" style="font-size:17px">photo_camera</span>Ler foto da lista
               <input type="file" accept="image/*" capture="environment" data-na-photo style="display:none" /></label>`
           : ""
       }
@@ -147,7 +147,7 @@ function renderProposal(state) {
         : '<p class="na-hint">A IA não encontrou materiais no pedido.</p>'
     }`;
   state.foot.innerHTML = `<button type="button" class="na-btn" data-na-back>Voltar</button>${
-    r.items.length ? '<button type="button" class="na-btn primary" data-na-confirm><span class="material-symbols-outlined" style="font-size:18px">add_task</span>Criar necessidades</button>' : ""
+    r.items.length ? '<button type="button" class="na-btn primary" data-na-confirm><span class="material-symbols-outlined" style="font-size:17px">add_task</span>Criar necessidades</button>' : ""
   }`;
 }
 
@@ -205,7 +205,7 @@ async function confirmItems(state, button) {
 }
 
 /** Abre a criação assistida de necessidades da obra. */
-export async function openNeedsAssist({ projectId, onSaved, needsLink = null, text = "" } = {}) {
+export async function openNeedsAssist({ projectId, onSaved, needsLink = null } = {}) {
   injectStyles();
   const overlay = document.createElement("div");
   overlay.className = "na-overlay";
@@ -213,7 +213,7 @@ export async function openNeedsAssist({ projectId, onSaved, needsLink = null, te
     <div class="na-head"><div><h2 id="naTitle">Nova necessidade com IA</h2><p>Escreva o pedido ou fotografe a lista. Reveja antes de criar.</p></div>
     <button type="button" class="na-close" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button></div>
     <div class="na-body"><p class="na-hint">A carregar…</p></div><div class="na-foot"></div></div>`;
-  const state = { overlay, projectId, onSaved, needsLink, text, body: overlay.querySelector(".na-body"), foot: overlay.querySelector(".na-foot") };
+  const state = { overlay, projectId, onSaved, needsLink, body: overlay.querySelector(".na-body"), foot: overlay.querySelector(".na-foot") };
   state.onKey = (e) => e.key === "Escape" && close(state);
   document.addEventListener("keydown", state.onKey);
   document.body.appendChild(overlay);

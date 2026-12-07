@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
@@ -42,9 +42,9 @@
             </div>
             <div class="flex items-center gap-3 shrink-0">
                 <button data-user-profile
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold text-[#2afc8d] hover:bg-[#2afc8d]/10 transition-all" type="button">
+                    class="flex items-center justify-center p-1.5 rounded-lg text-xs font-bold text-[#2afc8d] hover:bg-[#2afc8d]/10 transition-all" type="button" aria-label="Perfil do utilizador">
                     <span class="material-symbols-outlined text-sm">person</span>
-                    <span data-user-role></span>
+                    <span data-user-role class="hidden"></span>
                 </button>
                 <button data-logout type="button" title="Sair" aria-label="Sair"
                     class="w-9 h-9 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all">
@@ -63,10 +63,10 @@
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center flex-shrink-0">
                     <span class="material-symbols-outlined"
-                        style="color:#2afc8d;font-size:1.25rem">admin_panel_settings</span>
+                        style="color:#2afc8d;font-size:1.1875rem">admin_panel_settings</span>
                 </div>
                 <div>
-                    <div style="font-size:.875rem;font-weight:700;color:#212e3e">Administração</div>
+                    <div style="font-size:0.8125rem;font-weight:700;color:#212e3e">Administração</div>
                     <div
                         style="font-size:.6rem;font-weight:900;color:#94a3b8;text-transform:uppercase;letter-spacing:.08em">
                         Painel do Sistema</div>
@@ -178,20 +178,20 @@
         <!-- Main -->
         <main class="admin-main">
             <!-- Breadcrumb -->
-            <div
+            <!-- <div
                 class="border-b mt-4 border-slate-100 bg-white px-6 py-3.5 flex flex-row items-center justify-between gap-4">
                 <div class="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
                     <a data-nav-dashboard href="../Dashboard/index.html" class="hover:text-slate-600 transition-colors">Dashboard</a>
                     <span class="material-symbols-outlined text-xs">chevron_right</span>
                     <span class="text-[#0d3fd1]" id="breadcrumb-label">Visão Geral</span>
                 </div>
-                <!-- Mobile sidebar toggle -->
-                <button id="sidebarToggleBtn"
-                    class="lg:hidden flex flex-row items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-[10px] font-black uppercase tracking-widest text-[#2afc8d] shadow-lg shadow-slate-900/20 active:scale-95 transition-all">
-                    <span>Menu</span>
-                    <span class="material-symbols-outlined text-sm">menu_open</span>
-                </button>
-            </div>
+            </div> -->
+            <!-- Mobile sidebar toggle -->
+            <button id="sidebarToggleBtn"
+                class="lg:hidden flex flex-row items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-[10px] font-black uppercase tracking-widest text-[#2afc8d] shadow-lg shadow-slate-900/20 active:scale-95 transition-all">
+                <span>Menu</span>
+                <span class="material-symbols-outlined text-sm">menu_open</span>
+            </button>
 
             <div class="p-6 lg:p-10 flex-1">
 
@@ -330,6 +330,7 @@
                                 <option value="supervisor">Supervisor</option>
                                 <option value="operador">Operador</option>
                                 <option value="financeiro">Financeiro</option>
+                                <option value="rh">Recursos Humanos</option>
                                 <option value="tecnico">Técnico</option>
                                 <option value="leitura">Leitura</option>
                                 <option value="cliente">Cliente</option>
@@ -380,7 +381,7 @@
                                     executar no sistema.</p>
                                 <p class="text-[11px] font-semibold text-[#0d3fd1] mt-2 flex items-center gap-1.5">
                                     <span class="material-symbols-outlined text-sm">touch_app</span>
-                                    Clique numa célula para alterar, ou marque várias (caixas, linha, coluna ou módulo; Shift para intervalo) e defina o valor de uma só vez. Nada é gravado até clicar em «Guardar alterações».
+                                    Escolha perfis ou utilizadores à esquerda e marque Permitir ou Negar na árvore à direita (marcar uma área aplica a todas as ações). Nada é gravado até clicar em «Guardar alterações».
                                 </p>
 
                             </div>
@@ -399,6 +400,11 @@
                         </div>
                     </div>
 
+                    <!-- Editor de permissões em dois painéis (perfis / utilizadores × árvore Permitir / Negar) -->
+                    <div id="permEditor" class="mb-8"></div>
+
+                    <!-- Matriz antiga: fica escondida (o editor acima substitui-a) -->
+                    <div id="permLegacy" class="hidden">
                     <!-- Role badges -->
                     <div class="flex flex-wrap gap-3 mb-8">
                         <div
@@ -572,6 +578,8 @@
                                 total</span>
                         </div>
                         <p class="text-[10px] text-slate-400 font-medium">Clique numa célula para alternar: negado → só ver (V) → só os meus (P) → permitido. Células com anel âmbar têm alterações pendentes.</p>
+                    </div>
+
                     </div>
 
                     <!-- Auditoria de permissões -->

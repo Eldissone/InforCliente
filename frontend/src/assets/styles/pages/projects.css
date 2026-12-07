@@ -60,7 +60,7 @@
   display: block;
   margin-bottom: .55rem;
   color: #292929;
-  font-size: .875rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -74,7 +74,7 @@
   background-color: #fff;
   padding: .7rem .85rem;
   color: #333;
-  font-size: .875rem;
+  font-size: 0.8125rem;
   box-shadow: none;
 }
 
@@ -90,7 +90,7 @@
   padding: 0 0 .65rem;
   border-bottom: 0;
   color: #303030;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -102,7 +102,7 @@
 
 .project-create-modal>div:first-child h3 {
   color: #111827;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 600;
 }
 

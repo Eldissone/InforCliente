@@ -4,11 +4,13 @@ import { toast } from "./ui.js";
 import {
   initAppNavDropdowns,
   markTopNavActive,
+  refreshNavigationForPermissions,
   syncNavDropdownGroups,
   transformDesktopNavToDropdowns,
 } from "./appNav.js";
 import { applyEmbedMode, isEmbeddedView } from "./embedMode.js";
 import { mountAppHeader } from "./appHeader.js";
+import { ligarReferenciasObra } from "./obraRef.js";
 
 applyEmbedMode();
 
@@ -143,17 +145,16 @@ export function wireUsersNav() {
   if (!isEmbeddedView()) {
     transformDesktopNavToDropdowns();
     initAppNavDropdowns();
-  }
-
-  import("./permissions.js")
-    .then(({ initPermissionLayer }) => initPermissionLayer())
-    .catch(() => { });
-
-  if (!isEmbeddedView()) {
-    wireNavLinks(role);
     wireUserProfile();
   }
+
+  wireNavLinks(role);
   processUrlMessages();
+
+  // Protótipo v700: cada estado com a sua cor (só visual).
+  import("./statusPills.js")
+    .then(({ initStatusPills }) => initStatusPills())
+    .catch(() => { });
 
   if (isEmbeddedView()) return;
 
@@ -163,10 +164,6 @@ export function wireUsersNav() {
 
   import("./notificationCenter.js")
     .then(({ initNotificationCenter }) => initNotificationCenter())
-    .catch(() => { });
-
-  import("./commandPalette.js")
-    .then(({ initCommandPalette }) => initCommandPalette())
     .catch(() => { });
 
   if (role !== "cliente") {
@@ -181,12 +178,11 @@ export function wireUsersNav() {
 }
 
 /**
- * Controla a visibilidade dos links de navegação do header com base em permissões.
- * Por padrão, links data-nav-cotacao, data-nav-financeiro, data-nav-centros ficam
- * ocultos até confirmação da permissão no servidor.
+ * Controla a visibilidade e montagem dos links de navegação do header, sidebar e menu mobile
+ * com base no mapa de permissões efetivas do utilizador/perfil.
  */
 async function wireNavLinks(role) {
-  const allNavSelectors = "[data-nav-dashboard], [data-nav-clientes], [data-nav-obras], [data-nav-logistica], [data-nav-logistics], [data-nav-planeamento], [data-nav-cotacao], [data-nav-financeiro], [data-nav-centros], [data-nav-users]";
+  const allNavSelectors = "[data-nav-dashboard], [data-nav-clientes], [data-nav-obras], [data-nav-logistica], [data-nav-logistics], [data-nav-planeamento], [data-nav-cotacao], [data-nav-comercial], [data-nav-financeiro], [data-nav-centros], [data-nav-users]";
 
   if (document.body.dataset.appNav === "off") {
     document.querySelectorAll(allNavSelectors).forEach((el) => {
@@ -198,55 +194,19 @@ async function wireNavLinks(role) {
     return;
   }
 
-  // Admin sempre vê tudo
-  if (role === "admin") {
-    document.querySelectorAll(allNavSelectors).forEach(el => {
-      el.classList.remove("hidden");
-    });
-    syncNavDropdownGroups();
-    return;
-  }
-
-  // Cliente não vê links de gestão no header normal
-  if (role === "cliente") {
-    document.querySelectorAll(allNavSelectors).forEach(el => {
-      el.classList.add("hidden");
-    });
-    syncNavDropdownGroups();
-    return;
-  }
-
   try {
-    const { apiRequest } = await import("../services/api.js");
-    const data = await apiRequest("/permissions/me");
-    const map = data?.map || {};
+    const { initPermissionLayer } = await import("./permissions.js");
+    const map = await initPermissionLayer();
 
-    const toggles = [
-      { sel: "[data-nav-dashboard]", key: "navlinks:nav_dashboard" },
-      { sel: "[data-nav-clientes]", key: "navlinks:nav_clientes" },
-      { sel: "[data-nav-obras]", key: "navlinks:nav_obras" },
-      { sel: "[data-nav-logistica], [data-nav-logistics]", key: "navlinks:nav_logistica" },
-      { sel: "[data-nav-planeamento]", key: "navlinks:nav_planeamento" },
-      { sel: "[data-nav-cotacao]", key: "navlinks:nav_cotacao" },
-      { sel: "[data-nav-financeiro]", key: "navlinks:nav_financeiro" },
-      { sel: "[data-nav-centros]", key: "navlinks:nav_centros_gerais" },
-      { sel: "[data-nav-users]", key: "navlinks:nav_users" }
-    ];
-
-    toggles.forEach(({ sel, key }) => {
-      const val = map[key];
-      const show = val === "true" || val === true;
-      document.querySelectorAll(sel).forEach(el => {
-        el.classList.toggle("hidden", !show);
-      });
-    });
-
-    syncNavDropdownGroups();
+    if (!isEmbeddedView()) {
+      refreshNavigationForPermissions(map);
+    }
   } catch {
-    // Em caso de erro, ocultar os links por segurança
-    document.querySelectorAll(allNavSelectors).forEach(el => {
-      el.classList.add("hidden");
-    });
+    if (role !== "admin") {
+      document.querySelectorAll(allNavSelectors).forEach((el) => {
+        el.classList.add("hidden");
+      });
+    }
     syncNavDropdownGroups();
   }
 }
@@ -442,3 +402,5 @@ async function openProfileModal() {
 }
 
 mountAppHeader();
+// A referência da obra no lugar do código interno (OBR-…), em todas as páginas.
+if (getSessionUser()) ligarReferenciasObra();

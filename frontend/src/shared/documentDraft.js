@@ -25,20 +25,20 @@ function injectStyles() {
     .dd-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
     .dd-modal{background:#fff;border-radius:18px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
     .dd-head{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;background:#212e3e;color:#fff}
-    .dd-head h2{font-size:17px;font-weight:700;margin:0}
+    .dd-head h2{font-size:16px;font-weight:700;margin:0}
     .dd-head p{font-size:12px;color:#cbd5e1;margin:4px 0 0}
     .dd-close{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
-    .dd-body{padding:16px 20px;overflow:auto;font-size:14px;color:#0f172a;display:flex;flex-direction:column;gap:10px}
+    .dd-body{padding:16px 20px;overflow:auto;font-size:13px;color:#0f172a;display:flex;flex-direction:column;gap:10px}
     .dd-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid #e2e8f0}
-    .dd-text{width:100%;min-height:360px;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.55;resize:vertical;box-sizing:border-box;font-family:inherit}
-    .dd-btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:12px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
+    .dd-text{width:100%;min-height:360px;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.55;resize:vertical;box-sizing:border-box;font-family:inherit}
+    .dd-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:12px;padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;cursor:pointer}
     .dd-btn.primary{background:#212e3e;border-color:#212e3e;color:#fff}
     .dd-btn[disabled]{opacity:.5;cursor:default}
     .dd-hint{font-size:12px;color:#64748b;margin:0}
     .dd-note{font-size:12px;background:#fff7ed;color:#9a3412;border-radius:10px;padding:8px 10px;margin:0}
     .dd-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
     .dd-label{display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:3px}
-    .dd-input{border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:13px}
+    .dd-input{border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;font-size:12px}
   `;
   document.head.appendChild(style);
 }
@@ -97,8 +97,8 @@ function printText(title, text) {
     })
     .join("");
   w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(title)}</title>
-    <style>body{font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#0f172a;font-size:13px;line-height:1.55}
-    h1{font-size:20px;margin:0 0 4px}h2{font-size:13px;letter-spacing:.04em;margin:22px 0 6px;color:#212e3e;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
+    <style>body{font-family: Inter, sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#0f172a;font-size:12px;line-height:1.55}
+    h1{font-size:19px;margin:0 0 4px}h2{font-size:12px;letter-spacing:.04em;margin:22px 0 6px;color:#212e3e;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
     .meta{color:#64748b;font-size:12px;margin-bottom:18px}</style></head>
     <body><h1>${esc(title)}</h1><div class="meta">Emitido a ${new Date().toLocaleDateString("pt-PT")}</div>${body}</body></html>`);
   w.document.close();
@@ -130,7 +130,7 @@ export async function openMeasurementText({ projectId, report, onSaved } = {}) {
         <p class="dd-hint">Gerado por ${esc(res.model || "IA")}. Confirme os números com o mapa do auto antes de usar.</p>`;
       ui.foot.innerHTML = `<button type="button" class="dd-btn" data-dd="again">Gerar de novo</button>
         <button type="button" class="dd-btn" data-dd="copy">Copiar</button>
-        <button type="button" class="dd-btn primary" data-dd="save"><span class="material-symbols-outlined" style="font-size:18px">save</span>Guardar nas observações do auto</button>`;
+        <button type="button" class="dd-btn primary" data-dd="save"><span class="material-symbols-outlined" style="font-size:17px">save</span>Guardar nas observações do auto</button>`;
     } catch (error) {
       ui.body.innerHTML = `<p class="dd-hint">${esc(error.message || "Não foi possível gerar o texto.")}</p>`;
       ui.foot.innerHTML = '<button type="button" class="dd-btn" data-dd="again">Tentar de novo</button>';
@@ -182,7 +182,7 @@ export async function openMonthlyReport({ projectId, projectLabel = "" } = {}) {
 
   const renderPicker = (extra = "") => {
     ui.body.innerHTML = `<div class="dd-row"><div><label class="dd-label" for="ddMonth">Mês</label><input type="month" id="ddMonth" class="dd-input" value="${esc(month)}" /></div>
-      <button type="button" class="dd-btn primary" data-dd="gen"><span class="material-symbols-outlined" style="font-size:18px">auto_awesome</span>Gerar relatório</button></div>
+      <button type="button" class="dd-btn primary" data-dd="gen"><span class="material-symbols-outlined" style="font-size:17px">auto_awesome</span>Gerar relatório</button></div>
       ${status.withValues ? "" : '<p class="dd-note">Sem valores monetários: "Valores de orçamento e custos" não está autorizado para a IA (ou não tem acesso ao financeiro).</p>'}
       ${extra}`;
   };
@@ -197,7 +197,7 @@ export async function openMonthlyReport({ projectId, projectLabel = "" } = {}) {
         <textarea class="dd-text" id="ddText">${esc(res.text)}</textarea>
         <p class="dd-hint">Gerado por ${esc(res.model || "IA")}. Reveja antes de enviar ao cliente.</p>`);
       ui.foot.innerHTML = `<button type="button" class="dd-btn" data-dd="copy">Copiar</button>
-        <button type="button" class="dd-btn primary" data-dd="print"><span class="material-symbols-outlined" style="font-size:18px">print</span>Imprimir / PDF</button>`;
+        <button type="button" class="dd-btn primary" data-dd="print"><span class="material-symbols-outlined" style="font-size:17px">print</span>Imprimir / PDF</button>`;
     } catch (error) {
       renderPicker(`<p class="dd-hint">${esc(error.message || "Não foi possível gerar o relatório.")}</p>`);
     }

@@ -1,0 +1,24 @@
+{
+  "_nota": "Contas e cartões da MBT (T5 Contas e Cartões). C1 de cada banco = conta à ordem (DEBITO, Conta Principal); C2… = cartões pré-pagos (PREPAGO, Fundo de Maneio). Validade em AAAA-MM. Saldo inicial 0 (o saldo vem dos extratos).",
+  "contas": [
+    { "codigo": "BFA C1 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C1", "tipo": "DEBITO", "numeroConta": "14436273130001", "iban": "AO06000600004436273130153", "validade": null },
+    { "codigo": "BFA C2 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C2", "tipo": "PREPAGO", "numeroConta": "14436273130002", "iban": "AO06000600004436273130250", "validade": null },
+    { "codigo": "BFA C3 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C3", "tipo": "PREPAGO", "numeroConta": "14436273130003", "iban": "AO06000600004436273130347", "validade": null },
+    { "codigo": "BFA C4 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C4", "tipo": "PREPAGO", "numeroConta": "14436273130004", "iban": "AO06000600004436273130444", "validade": null },
+    { "codigo": "BFA C5 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C5", "tipo": "PREPAGO", "numeroConta": "14436273130005", "iban": "AO06000600004436273130541", "validade": "2026-11" },
+    { "codigo": "BFA C6 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C6", "tipo": "PREPAGO", "numeroConta": "14436273130006", "iban": "AO06000600004436273130638", "validade": null },
+    { "codigo": "BFA C7 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C7", "tipo": "PREPAGO", "numeroConta": "14436273130007", "iban": "AO06000600004436273130735", "validade": null },
+    { "codigo": "BFA C8 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C8", "tipo": "PREPAGO", "numeroConta": "14436273130008", "iban": "AO06000600004436273130832", "validade": null },
+    { "codigo": "BFA C9 - MBT", "empresa": "MBT", "banco": "BFA", "conta": "C9", "tipo": "PREPAGO", "numeroConta": "14436273130009", "iban": "AO06000600004436273130929", "validade": null },
+    { "codigo": "BCGA C1 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C1", "tipo": "DEBITO", "numeroConta": "808474810001", "iban": "AO06000400000808474810172", "validade": null },
+    { "codigo": "BCGA C2 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C2", "tipo": "PREPAGO", "numeroConta": "808474810002", "iban": "AO06000400000808474810269", "validade": "2027-04" },
+    { "codigo": "BCGA C3 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C3", "tipo": "PREPAGO", "numeroConta": "808474810003", "iban": "AO06000400000808474810366", "validade": "2027-04" },
+    { "codigo": "BCGA C4 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C4", "tipo": "PREPAGO", "numeroConta": "808474810004", "iban": "AO06000400000808474810463", "validade": "2027-04" },
+    { "codigo": "BCGA C5 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C5", "tipo": "PREPAGO", "numeroConta": "808474810005", "iban": "AO06000400000808474810560", "validade": "2027-04" },
+    { "codigo": "BCGA C6 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C6", "tipo": "PREPAGO", "numeroConta": "808474810006", "iban": "AO06000400000808474810657", "validade": "2027-04" },
+    { "codigo": "BCGA C7 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C7", "tipo": "PREPAGO", "numeroConta": "808474810007", "iban": "AO06000400000808474810754", "validade": "2027-04" },
+    { "codigo": "BCGA C8 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C8", "tipo": "PREPAGO", "numeroConta": "808474810008", "iban": "AO06000400000808474810851", "validade": "2027-04" },
+    { "codigo": "BCGA C9 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C9", "tipo": "PREPAGO", "numeroConta": "808474810009", "iban": "AO06000400000808474810948", "validade": "2027-04" },
+    { "codigo": "BCGA C10 - MBT", "empresa": "MBT", "banco": "BCGA", "conta": "C10", "tipo": "PREPAGO", "numeroConta": "808474810010", "iban": "AO06000400000808474810075", "validade": "2027-04" }
+  ]
+}

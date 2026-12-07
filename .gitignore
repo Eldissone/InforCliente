@@ -43,3 +43,5 @@ backend/var/
 docs
 
 .cursor
+# Testes dos fluxos do Financeiro (scratch/baseTeste.js): ligação à base de teste
+backend/scratch/.teste-db-url

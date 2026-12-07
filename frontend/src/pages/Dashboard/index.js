@@ -57,7 +57,7 @@ function renderObraRow(p) {
             ${initials(p.name)}
           </div>
           <div>
-            <div class="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">${escapeHtml(p.name)}</div>
+            <div class="text-sm font-bold uppercase text-slate-900 group-hover:text-emerald-700 transition-colors">${escapeHtml(p.name)}</div>
             <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">${escapeHtml(String(p.referencia || "").trim() || "—")} &bull; ${escapeHtml(clientName)}</div>
           </div>
         </div>
@@ -140,7 +140,7 @@ function renderClientsStatusChart(statusData) {
             value: {
               show: true,
               fontSize: '18px',
-              fontFamily: 'Outfit, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               fontWeight: 800,
               color: '#212e3e',
               offsetY: 6,
@@ -150,7 +150,7 @@ function renderClientsStatusChart(statusData) {
               show: true,
               showAlways: true,
               fontSize: '18px',
-              fontFamily: 'Outfit, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               fontWeight: 800,
               color: '#212e3e',
               formatter: function (w) {
@@ -279,7 +279,7 @@ function renderObrasProgressChart(avancoMedio) {
             show: true,
             offsetY: -6,
             fontSize: "10px",
-            fontFamily: "Outfit, sans-serif",
+            fontFamily: "Inter, sans-serif",
             fontWeight: 700,
             color: "#64748b",
             formatter: () => "Avanço",
@@ -288,7 +288,7 @@ function renderObrasProgressChart(avancoMedio) {
             show: true,
             offsetY: 8,
             fontSize: "26px",
-            fontFamily: "Outfit, sans-serif",
+            fontFamily: "Inter, sans-serif",
             fontWeight: 800,
             color: "#212e3e",
             formatter: (val) => `${Math.round(val)}%`,
@@ -367,7 +367,7 @@ function renderProjectsBarChart(obras) {
       offsetY: -20,
       style: {
         fontSize: '11px',
-        fontFamily: 'Outfit, sans-serif',
+        fontFamily: 'Inter, sans-serif',
         fontWeight: 700,
         colors: ["#212e3e"]
       }
@@ -573,7 +573,7 @@ function loadSessionGreeting() {
 
 async function init() {
   // Verificar permissão dinâmica — qualquer perfil com acesso ao dashboard pode entrar
-  const ok = await guardPageAccess("navlinks", "nav_dashboard");
+  const ok = await guardPageAccess("dashboard:view|navlinks:nav_dashboard");
   if (!ok) return;
 
   initMobileMenu();

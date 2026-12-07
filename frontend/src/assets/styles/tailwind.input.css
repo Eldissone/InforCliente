@@ -14,12 +14,12 @@
     --sidebar-width: 260px;
     --sidebar-collapsed: 92px;
     --header-height: 100px;
-    --font-sans: "Inter", system-ui, sans-serif;
+    --font-sans: Inter, sans-serif;
   }
 
   html,
   body {
-    font-family: 'Inter', sans-serif;
+    font-family: Inter, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -28,7 +28,7 @@
   h2,
   h3,
   .brand-display {
-    font-family: 'Outfit', sans-serif;
+    font-family: Inter, sans-serif;
   }
 }
 

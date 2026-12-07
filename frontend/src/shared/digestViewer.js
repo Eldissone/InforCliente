@@ -28,26 +28,26 @@ function injectStyles() {
     .dg-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
     .dg-modal{background:#fff;border-radius:18px;max-width:760px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
     .dg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;background:#0f172a;color:#fff}
-    .dg-head h2{font-size:17px;font-weight:700;margin:0}
+    .dg-head h2{font-size:16px;font-weight:700;margin:0}
     .dg-head p{font-size:12px;color:#cbd5e1;margin:4px 0 0}
     .dg-close{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
-    .dg-body{padding:18px 20px;overflow:auto;font-size:14px;color:#0f172a}
+    .dg-body{padding:18px 20px;overflow:auto;font-size:13px;color:#0f172a}
     .dg-headline{font-weight:600;margin:0 0 12px}
     .dg-hl{list-style:disc;padding-left:20px;margin:0 0 18px}
     .dg-hl li{margin:4px 0;line-height:1.45}
     .dg-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:#ede9fe;color:#6d28d9}
     .dg-badge.rules{background:#e2e8f0;color:#475569}
     .dg-proj{border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin:10px 0}
-    .dg-proj h3{font-size:14px;font-weight:700;margin:0 0 8px}
+    .dg-proj h3{font-size:13px;font-weight:700;margin:0 0 8px}
     .dg-proj h3 a{color:inherit;text-decoration:none}
     .dg-proj h3 a:hover{text-decoration:underline}
     .dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
     .dg-kpi{background:#f8fafc;border-radius:10px;padding:8px 10px}
     .dg-kpi span{display:block;font-size:11px;color:#64748b}
-    .dg-kpi b{font-size:14px}
+    .dg-kpi b{font-size:13px}
     .dg-kpi.bad b{color:#dc2626}
-    .dg-list{margin:8px 0 0;padding-left:18px;list-style:disc;font-size:13px;color:#334155}
-    .dg-empty{color:#64748b;font-size:13px}
+    .dg-list{margin:8px 0 0;padding-left:18px;list-style:disc;font-size:12px;color:#334155}
+    .dg-empty{color:#64748b;font-size:12px}
   `;
   document.head.appendChild(style);
 }
@@ -100,7 +100,7 @@ export function renderDigestHtml(content, { aiUsed = false } = {}) {
   injectStyles();
   if (!content) return '<p class="dg-empty">Sem conteúdo.</p>';
   const badge = aiUsed
-    ? '<span class="dg-badge">✨ Pontos de atenção escritos pela IA a partir dos números do sistema</span>'
+    ? '<span class="dg-badge"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:text-bottom">auto_awesome</span> Pontos de atenção escritos pela IA a partir dos números do sistema</span>'
     : '<span class="dg-badge rules">Pontos de atenção calculados pelo sistema</span>';
   const hl = content.highlights?.length
     ? `<ul class="dg-hl">${content.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>`
@@ -109,7 +109,7 @@ export function renderDigestHtml(content, { aiUsed = false } = {}) {
   return `<p class="dg-headline">${esc(content.headline || "")}</p>
     <div style="margin-bottom:8px">${badge}</div>
     ${hl}
-    <h3 style="font-size:13px;font-weight:700;color:#475569;margin:6px 0">Obras</h3>
+    <h3 style="font-size:12px;font-weight:700;color:#475569;margin:6px 0">Obras</h3>
     ${projects}`;
 }
 
