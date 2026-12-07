@@ -1195,6 +1195,187 @@ body:has(.cd-page) {
   }
 }
 
+/* ---------- Secções internas (Obra, Documentação, Galeria) ---------- */
+.cd-card--padded {
+  padding: clamp(1.15rem, 2.4vw, 1.75rem);
+}
+
+.cd-card__heading {
+  min-width: 0;
+}
+
+.cd-card__title--lg {
+  font-size: 1.35rem;
+}
+
+.cd-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.cd-detail-actions .cd-select {
+  flex: 1 1 13rem;
+}
+
+.cd-select {
+  height: 2.5rem;
+  max-width: 100%;
+  padding: 0 2rem 0 0.8rem;
+  border: 1px solid var(--cd-line);
+  border-radius: 12px;
+  background-color: #f7f9fd;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+}
+
+.cd-select:focus {
+  outline: none;
+  border-color: rgba(13, 63, 209, 0.45);
+  box-shadow: 0 0 0 3px rgba(13, 63, 209, 0.14);
+}
+
+.cd-date {
+  height: 2.5rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--cd-line);
+  border-radius: 12px;
+  background-color: #f7f9fd;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.cd-date:focus {
+  outline: none;
+  border-color: rgba(13, 63, 209, 0.45);
+  box-shadow: 0 0 0 3px rgba(13, 63, 209, 0.14);
+}
+
+.cd-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 11rem;
+  height: 2.5rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--cd-line);
+  border-radius: 12px;
+  background: #f7f9fd;
+}
+
+.cd-search .material-symbols-outlined {
+  font-size: 1rem;
+  color: #94a3b8;
+}
+
+.cd-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.cd-search input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.cd-search:focus-within {
+  border-color: rgba(13, 63, 209, 0.45);
+  box-shadow: 0 0 0 3px rgba(13, 63, 209, 0.14);
+}
+
+.cd-btn--pdf {
+  background: #b42318;
+  color: #fff;
+}
+
+.cd-btn--pdf:hover {
+  background: #971d12;
+}
+
+.cd-btn--excel {
+  background: #0f9d58;
+  color: #fff;
+}
+
+.cd-btn--excel:hover {
+  background: #0b7c45;
+}
+
+.cd-btn--icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+  background: #f1f5fb;
+  color: #64748b;
+}
+
+.cd-btn--icon:hover {
+  background: #e4ecff;
+  color: #0f172a;
+}
+
+.cd-gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.cd-gallery-filters .cd-date {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+}
+
+.cd-gallery-filters .cd-select {
+  flex: 1 1 10rem;
+}
+
+.cd-gallery-filters__sep {
+  color: #cbd5e1;
+  font-weight: 800;
+}
+
+@media (min-width: 768px) {
+  .cd-detail-actions {
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .cd-detail-actions .cd-select {
+    flex: 0 1 13rem;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cd-gallery-filters {
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .cd-gallery-filters .cd-date {
+    flex: 0 1 8.5rem;
+  }
+
+  .cd-gallery-filters .cd-select {
+    flex: 0 1 11rem;
+  }
+}
+
 @media (max-width: 400px) {
   .cd-tab__label {
     font-size: 0.6875rem;

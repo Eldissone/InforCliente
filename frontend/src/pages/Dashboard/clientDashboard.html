@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
@@ -31,14 +31,14 @@
     <!-- Top Navigation Bar -->
     <div id="appHeader"></div>
 
-    <main class="max-w-[1500px] mx-auto px-4 md:px-8 pt-24 pb-20">
+    <main class="cd-page max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
         <!-- Header Section -->
         <header class="cd-page-head">
             <div class="cd-page-head__main">
                 <nav class="cd-breadcrumb" aria-label="Localização">
                     <span>Portal do Cliente</span>
                     <span class="material-symbols-outlined">chevron_right</span>
-                    <span class="cd-breadcrumb__current">Resumo Executivo</span>
+                    <span id="currentSectionLabel" class="cd-breadcrumb__current">Resumo Executivo</span>
                 </nav>
                 <h1 class="cd-page-title">Olá, <span id="userName">...</span></h1>
                 <p class="cd-page-subtitle">
@@ -48,12 +48,16 @@
             </div>
 
             <div class="cd-picker">
-                <span class="cd-picker__icon material-symbols-outlined">apartment</span>
-                <div class="cd-picker__body">
-                    <label for="projectFilter" class="cd-picker__label">Obra em análise</label>
-                    <select id="projectFilter" class="cd-picker__select" aria-label="Selecionar Obra"></select>
-                </div>
-                <span class="cd-picker__chevron material-symbols-outlined">expand_more</span>
+                <button type="button" id="projectPickerBtn" class="cd-picker__button" aria-haspopup="dialog"
+                    aria-expanded="false" aria-controls="projectPickerModal">
+                    <span class="cd-picker__icon material-symbols-outlined">apartment</span>
+                    <span class="cd-picker__body">
+                        <span class="cd-picker__label">Obra em análise</span>
+                        <span id="projectPickerValue" class="cd-picker__value">A carregar…</span>
+                    </span>
+                    <span class="cd-picker__chevron material-symbols-outlined">expand_more</span>
+                </button>
+                <select id="projectFilter" class="cd-picker__native" aria-label="Selecionar obra" tabindex="-1"></select>
             </div>
         </header>
 
@@ -109,20 +113,20 @@
                         </span>
                     </div>
 
-                    <h2 id="currentProjectName" class="cd-hero__title">—</h2>
+                    <h2 id="currentProjectName" class="cd-hero__title"><span class="cd-skeleton cd-skeleton--light cd-skeleton--title"></span></h2>
 
                     <div class="cd-hero__chips">
                         <span class="cd-chip">
                             <span class="material-symbols-outlined">location_on</span>
-                            <span id="heroLocation">Localização por definir</span>
+                            <span id="heroLocation"><span class="cd-skeleton cd-skeleton--light"></span></span>
                         </span>
                         <span class="cd-chip">
                             <span class="material-symbols-outlined">sell</span>
-                            <span id="heroReference">Sem referência</span>
+                            <span id="heroReference"><span class="cd-skeleton cd-skeleton--light"></span></span>
                         </span>
                         <span class="cd-chip">
                             <span class="material-symbols-outlined">construction</span>
-                            <span id="heroContractor">Empreiteiro por definir</span>
+                            <span id="heroContractor"><span class="cd-skeleton cd-skeleton--light"></span></span>
                         </span>
                     </div>
                 </div>
@@ -135,32 +139,21 @@
                             <span>Avanço físico</span>
                         </div>
                     </div>
-<<<<<<< HEAD
-                    <div class="absolute z-10 right-2 -bottom-4 opacity-8 group-hover:opacity-30 transition-opacity">
-                        <span class="material-symbols-outlined text-[100px] text-emerald-600">verified</span>
-                    </div>
-=======
                     <p class="cd-hero__ring-note" id="heroProgressNote">Progresso registado da obra</p>
->>>>>>> 9135fab (feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal)
                 </div>
 
                 <div class="cd-hero__footer">
                     <div class="cd-hero__meta">
                         <span class="cd-hero__meta-label">Início da obra</span>
-                        <span class="cd-hero__meta-value" id="heroStartDate">—</span>
+                        <span class="cd-hero__meta-value" id="heroStartDate"><span class="cd-skeleton cd-skeleton--light"></span></span>
                     </div>
-<<<<<<< HEAD
-                    <div class="absolute right-2 -bottom-2 opacity-8 group-hover:opacity-30 transition-opacity">
-                        <span class="material-symbols-outlined text-[100px] text-slate-200">groups</span>
-=======
                     <div class="cd-hero__meta">
                         <span class="cd-hero__meta-label">Conclusão prevista</span>
-                        <span class="cd-hero__meta-value" id="heroDueDate">—</span>
+                        <span class="cd-hero__meta-value" id="heroDueDate"><span class="cd-skeleton cd-skeleton--light"></span></span>
                     </div>
                     <div class="cd-hero__meta">
                         <span class="cd-hero__meta-label">Prazo</span>
-                        <span class="cd-hero__meta-value cd-hero__deadline" id="heroDeadline">—</span>
->>>>>>> 9135fab (feat(portal-cliente): redesenha o Resumo Executivo e a navegação do portal)
+                        <span class="cd-hero__meta-value cd-hero__deadline" id="heroDeadline"><span class="cd-skeleton cd-skeleton--light"></span></span>
                     </div>
                 </div>
             </article>
@@ -172,8 +165,8 @@
                         <span class="cd-kpi__icon material-symbols-outlined">request_quote</span>
                         <span class="cd-kpi__label">Valor contratual</span>
                     </header>
-                    <p class="cd-kpi__value" id="metricTotalContract">—</p>
-                    <p class="cd-kpi__secondary" id="metricTotalContractSecondary">—</p>
+                    <p class="cd-kpi__value" id="metricTotalContract"><span class="cd-skeleton"></span></p>
+                    <p class="cd-kpi__secondary" id="metricTotalContractSecondary"><span class="cd-skeleton"></span></p>
                     <p class="cd-kpi__foot">Valor total do contrato</p>
                 </article>
 
@@ -182,8 +175,8 @@
                         <span class="cd-kpi__icon material-symbols-outlined">payments</span>
                         <span class="cd-kpi__label">Total de pagamentos</span>
                     </header>
-                    <p class="cd-kpi__value" id="metricTotalPaid">—</p>
-                    <p class="cd-kpi__secondary" id="metricTotalPaidSecondary">—</p>
+                    <p class="cd-kpi__value" id="metricTotalPaid"><span class="cd-skeleton"></span></p>
+                    <p class="cd-kpi__secondary" id="metricTotalPaidSecondary"><span class="cd-skeleton"></span></p>
                     <p class="cd-kpi__foot">Valor já liquidado</p>
                 </article>
 
@@ -192,8 +185,8 @@
                         <span class="cd-kpi__icon material-symbols-outlined">account_balance_wallet</span>
                         <span class="cd-kpi__label">Saldo em aberto</span>
                     </header>
-                    <p class="cd-kpi__value" id="metricDebt">—</p>
-                    <p class="cd-kpi__secondary" id="metricDebtSecondary">—</p>
+                    <p class="cd-kpi__value" id="metricDebt"><span class="cd-skeleton"></span></p>
+                    <p class="cd-kpi__secondary" id="metricDebtSecondary"><span class="cd-skeleton"></span></p>
                     <p class="cd-kpi__foot">Pendente de pagamento</p>
                 </article>
 
@@ -202,7 +195,7 @@
                         <span class="cd-kpi__icon material-symbols-outlined">trending_up</span>
                         <span class="cd-kpi__label">Progresso do pagamento</span>
                     </header>
-                    <p class="cd-kpi__value" id="metricPaymentProgress">0%</p>
+                    <p class="cd-kpi__value" id="metricPaymentProgress"><span class="cd-skeleton cd-skeleton--light"></span></p>
                     <div class="cd-kpi__bar">
                         <div id="paymentProgressLine" style="width: 0%"></div>
                     </div>
@@ -236,9 +229,10 @@
                                 </tr>
                             </thead>
                             <tbody id="progressBreakdownSummaryTbody">
-                                <tr class="cd-row cd-row--placeholder">
-                                    <td colspan="4">A carregar resumo contratual…</td>
-                                </tr>
+                                <tr class="cd-row cd-row--skeleton"><td colspan="4"><div class="cd-skeleton cd-skeleton--row"></div></td></tr>
+                                <tr class="cd-row cd-row--skeleton"><td colspan="4"><div class="cd-skeleton cd-skeleton--row"></div></td></tr>
+                                <tr class="cd-row cd-row--skeleton"><td colspan="4"><div class="cd-skeleton cd-skeleton--row"></div></td></tr>
+                                <tr class="cd-row cd-row--skeleton"><td colspan="4"><div class="cd-skeleton cd-skeleton--row"></div></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -284,182 +278,246 @@
         </section> <!-- end tab-dashboard -->
 
         <!-- Stock Tab -->
-        <div id="tab-stock" class="tab-content hidden space-y-10">
-            <!-- Header Operacional -->
-            <div class="flex flex-row justify-between items-center gap-4">
-                <div>
-                    <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Logística da Obra</h2>
-                    <p class="text-slate-500 text-sm font-medium">Controlo do armazém / estaleiro do projeto.
-                    </p>
+        <div id="tab-stock" class="tab-content hidden">
+            <section class="cd-card cd-card--padded cd-stock-head">
+                <div class="cd-card__heading">
+                    <span class="cd-card__eyebrow">Logística da obra</span>
+                    <h3 class="cd-card__title cd-card__title--lg">Armazém e materiais</h3>
+                    <p class="cd-card__subtitle">Inventário disponível no estaleiro e entradas de material
+                        registadas pela equipa.</p>
                 </div>
-                <div class="flex flex-row items-center justify-end gap-2 shrink-0">
-                    <button id="manageMaterialsBtn" data-role-visible="admin"
-                        class="hidden h-11 bg-slate-100 text-slate-600 px-3 rounded-xl font-bold items-center justify-center hover:bg-slate-200 transition-all">
-                        <span class="material-symbols-outlined text-xl">category</span>
-                    </button>
-                    <button id="newStockMovementBtn" data-role-visible="admin,operador"
-                        class="h-11 bg-slate-900 text-[#2afc8d] px-3 md:px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-xl shadow-slate-900/10 hover:scale-105 active:scale-95 transition-all whitespace-nowrap">
-                        <span class="material-symbols-outlined text-xl">add_shopping_cart</span>
-                        <span class="hidden md:inline">Nova Operação</span>
-                    </button>
+                <div class="cd-stock-head__meta">
+                    <span id="stockHeadline" class="cd-stock-headline" aria-live="polite">A carregar armazém…</span>
                 </div>
+            </section>
+
+            <div id="stockSummary" class="cd-metrics" aria-live="polite">
+                <article class="cd-metric cd-metric--skeleton">
+                    <div class="cd-skeleton cd-skeleton--icon"></div>
+                    <div class="cd-metric__skeleton">
+                        <div class="cd-skeleton" style="width: 55%"></div>
+                        <div class="cd-skeleton cd-skeleton--value"></div>
+                    </div>
+                </article>
+                <article class="cd-metric cd-metric--skeleton">
+                    <div class="cd-skeleton cd-skeleton--icon"></div>
+                    <div class="cd-metric__skeleton">
+                        <div class="cd-skeleton" style="width: 55%"></div>
+                        <div class="cd-skeleton cd-skeleton--value"></div>
+                    </div>
+                </article>
+                <article class="cd-metric cd-metric--skeleton">
+                    <div class="cd-skeleton cd-skeleton--icon"></div>
+                    <div class="cd-metric__skeleton">
+                        <div class="cd-skeleton" style="width: 55%"></div>
+                        <div class="cd-skeleton cd-skeleton--value"></div>
+                    </div>
+                </article>
             </div>
 
-            <!-- Dashboard de Stock -->
-            <div id="stockSummary" class="grid mt-10 grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                <!-- Rendered JS -->
-            </div>
-
-            <!-- Filtros de Stock -->
-            <div
-                class="bg-white p-4 sm:p-6 mt-10 rounded-3xl border border-slate-100 shadow-sm flex flex-col lg:flex-row items-center gap-4">
-                <!-- Busca -->
-                <div class="w-full lg:flex-1 relative">
-                    <span
-                        class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">search</span>
-                    <input id="stockFilterSearch" type="text" placeholder="Buscar material, viatura, motorista..."
-                        class="w-full pl-12 pr-6 h-12 bg-slate-50 border-none rounded-2xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 transition-all">
-                </div>
-
-            </div>
-
-            <!-- Tabs Internas de Stock (Movimentações vs Galeria) -->
-            <div class="bg-white mt-8 rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <div
-                    class="flex flex-row justify-between items-center border-b border-slate-50 px-4 md:px-10 overflow-hidden">
-                    <div class="flex flex-row flex-nowrap overflow-x-auto no-scrollbar">
-
-                        <button data-stock-subtab="inventory" data-perm="portal:tab_portal_stock_inventory"
-                            class="px-6 py-6 text-xs font-black uppercase tracking-widest text-slate-400 border-b-2 border-transparent transition-all">
-                            <span class="md:hidden">Armazém</span>
-                            <span class="hidden md:inline">Stock/Armazém</span>
+            <section class="cd-card cd-stock-panel">
+                <div class="cd-stock-toolbar">
+                    <div class="cd-segment" role="tablist" aria-label="Vista do armazém">
+                        <button type="button" class="cd-segment__btn" data-stock-subtab="inventory"
+                            data-perm="portal:tab_portal_stock_inventory">
+                            Inventário
                         </button>
-                        <!-- <button data-stock-subtab="requests"
-                            class="px-6 py-6 text-xs font-black uppercase tracking-widest text-slate-400 border-b-2 border-transparent transition-all relative">
-                            <span class="md:hidden">Pedidos</span>
-                            <span class="hidden md:inline">Pedidos de Obra</span>
-                            <span id="stock_requests_badge"
-                                class="hidden absolute top-4 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
-                        </button> -->
-                        <!-- <button data-stock-subtab="gallery"
-                            class="px-6 py-6 text-xs font-black uppercase tracking-widest text-slate-400 border-b-2 border-transparent transition-all">
-                            <span class="md:hidden">Galeria</span>
-                            <span class="hidden md:inline">Galeria de Armazém</span>
-                        </button> -->
-                        <button data-stock-subtab="history" data-perm="portal:tab_portal_stock_history"
-                            class="px-6 py-6 text-xs font-black uppercase tracking-widest text-slate-900 border-b-2 border-slate-900 transition-all">
-                            <span class="md:hidden">Diário de Armazém</span>
-                            <span class="hidden md:inline">Diário de Armazém</span>
+                        <button type="button" class="cd-segment__btn is-active" data-stock-subtab="history"
+                            data-perm="portal:tab_portal_stock_history">
+                            Diário de armazém
                         </button>
                     </div>
-                    <button data-toggle-table="stock"
-                        class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center hover:bg-slate-100 transition-all text-slate-400 hover:text-slate-900">
-                        <span class="material-symbols-outlined transition-transform">expand_more</span>
-                    </button>
+                    <div class="cd-stock-search">
+                        <span class="material-symbols-outlined">search</span>
+                        <input id="stockFilterSearch" type="search" autocomplete="off"
+                            placeholder="Buscar material, motorista ou viatura"
+                            aria-label="Pesquisar no diário de armazém">
+                    </div>
                 </div>
-                <div data-table-body="stock">
 
-                    <div id="stock_history_content" data-table-body="stock_history" class="p-0">
+                <div data-table-body="stock">
+                    <div id="stock_history_content" data-table-body="stock_history">
                         <div class="table-responsive">
-                            <table id="stockMovementsTable" class="w-full text-left">
-                                <thead class="bg-slate-50/50">
-                                    <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                        <th class="px-6 md:px-10 py-5 hidden md:table-cell">Data/Técnico</th>
-                                        <th class="px-6 md:px-10 py-5">Material</th>
-                                        <th class="px-6 md:px-10 py-5">Quantidade</th>
-                                        <th class="px-10 py-5 hidden md:table-cell">Logística</th>
-                                        <th class="px-6 md:px-10 py-5 text-right font-black uppercase tracking-widest">
-                                            Status</th>
+                            <table id="stockMovementsTable" class="w-full text-left cd-stock-table">
+                                <thead>
+                                    <tr>
+                                        <th class="cd-stock-table__date">Data / técnico</th>
+                                        <th>Material</th>
+                                        <th>Quantidade</th>
+                                        <th class="cd-stock-table__logistics">Logística</th>
+                                        <th class="cd-stock-table__status">Estado</th>
                                     </tr>
                                 </thead>
-                                <tbody id="stockMovementsTbody" class="divide-y divide-slate-50 text-slate-600">
-                                    <!-- Rendered JS -->
+                                <tbody id="stockMovementsTbody">
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                    <div id="stock_inventory_content" class="hidden p-0">
+                    <div id="stock_inventory_content" class="hidden">
                         <div class="table-responsive">
-                            <table class="w-full text-left">
-                                <thead class="bg-slate-50/50">
-                                    <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                        <th class="px-4 py-5 text-center w-16">Img</th>
-                                        <th class="px-6 md:px-10 py-5">Material</th>
-                                        <th class="px-6 md:px-10 py-5 text-center">Armazém/Lote</th>
-                                        <th class="px-10 py-5 text-center hidden sm:table-cell">Unidade</th>
-                                        <th class="px-10 py-5 text-center text-blue-500 hidden md:table-cell">
-                                            Previsto
-                                        </th>
-                                        <th class="px-10 py-5 text-center text-emerald-600 hidden md:table-cell">
-                                            Entradas</th>
-                                        <th class="px-6 md:px-10 py-5 text-right font-black">Saldo</th>
+                            <table class="w-full text-left cd-stock-table cd-stock-table--inventory">
+                                <thead>
+                                    <tr>
+                                        <th class="cd-stock-table__img">Material</th>
+                                        <th class="cd-stock-table__wh">Armazém</th>
+                                        <th class="cd-stock-table__unit">Unidade</th>
+                                        <th class="cd-stock-table__planned">Previsto</th>
+                                        <th class="cd-stock-table__in">Entradas</th>
+                                        <th class="cd-stock-table__balance">Saldo</th>
                                     </tr>
                                 </thead>
-                                <tbody id="stockInventoryTbody" class="divide-y divide-slate-50 text-slate-600">
-                                    <!-- Rendered JS -->
+                                <tbody id="stockInventoryTbody">
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
+                                    <tr class="cd-stock-skeleton-row">
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                        <td><div class="cd-skeleton cd-skeleton--row"></div></td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
                     <div id="stock_requests_content" class="hidden p-6 md:p-10">
-                        <div id="stockRequestsContainer" class="space-y-4">
-                            <!-- Rendered JS: List of pending requests for this project -->
-                        </div>
+                        <div id="stockRequestsContainer" class="space-y-4"></div>
                     </div>
 
                     <div id="stock_gallery_content" class="hidden p-10">
-                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-                            <div>
-                                <h3 class="font-bold text-slate-900">Galeria do Armazém</h3>
-                                <p class="text-xs text-slate-500 mt-1">Registos visuais do recebimento de material.</p>
-                            </div>
-                        </div>
-                        <div id="stockGalleryContainer" class="flex flex-col gap-4">
-                            <!-- Rendered JS -->
-                        </div>
+                        <div id="stockGalleryContainer" class="flex flex-col gap-4"></div>
                     </div>
-                </div> <!-- End card wrapper -->
-            </div> <!-- End tab-stock -->
+                </div>
+            </section>
+        </div> <!-- end tab-stock -->
 
             <div id="tab-obra" class="tab-content hidden">
-                <!-- Avanço Físico Breakdown Table (Moved from Dashboard) -->
-                <div
-                    class="glass-card bt bg-white mt-10 b rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col mb-10 overflow-hidden">
-                    <div
-                        class="p-6 border-b border-slate-100 flex-shrink-0 flex flex-col md:flex-row md:items-center items-start justify-between gap-4">
-                        <div>
-                            <h3 class="font-bold text-3xl text-slate-900">Resumo Contratual Detalhado</h3>
-                            <p class="text-[11px] font-medium text-slate-400 mt-1">Visão detalhada do avanço
-                                da obra
-                            </p>
+                <!-- Identificação da obra -->
+                <section class="cd-card cd-card--padded mb-6">
+                    <div class="cd-card__heading">
+                        <span class="cd-card__eyebrow">Informação da obra</span>
+                        <h3 class="cd-card__title cd-card__title--lg">Dados da obra</h3>
+                        <p class="cd-card__subtitle">Identificação, localização e responsáveis do projeto.</p>
+                    </div>
+                    <dl class="cd-facts" id="obraFacts">
+                        <div class="cd-fact">
+                            <dt>Localização</dt>
+                            <dd id="factLocation"><span class="cd-skeleton"></span></dd>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto md:justify-end">
-                            <select id="progressGroupFilter"
-                                class="rounded-xl border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50 shadow-sm focus:ring-0 w-full md:w-auto md:max-w-[200px]">
+                        <div class="cd-fact">
+                            <dt>Referência</dt>
+                            <dd id="factReference"><span class="cd-skeleton"></span></dd>
+                        </div>
+                        <div class="cd-fact">
+                            <dt>Empreiteiro</dt>
+                            <dd id="factContractor"><span class="cd-skeleton"></span></dd>
+                        </div>
+                        <div class="cd-fact">
+                            <dt>Início da obra</dt>
+                            <dd id="factStart"><span class="cd-skeleton"></span></dd>
+                        </div>
+                        <div class="cd-fact">
+                            <dt>Conclusão prevista</dt>
+                            <dd id="factDue"><span class="cd-skeleton"></span></dd>
+                        </div>
+                        <div class="cd-fact">
+                            <dt>Direção de obra</dt>
+                            <dd id="factDirector"><span class="cd-skeleton"></span></dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <!-- Avanço Físico Breakdown Table (Moved from Dashboard) -->
+                <section class="cd-card mb-6">
+                    <header class="cd-card__head">
+                        <div class="cd-card__heading">
+                            <span class="cd-card__eyebrow">Avanço físico</span>
+                            <h3 class="cd-card__title">Resumo Contratual Detalhado</h3>
+                            <p class="cd-card__subtitle">Visão detalhada do avanço da obra.</p>
+                        </div>
+                        <div class="cd-detail-actions">
+                            <select id="progressGroupFilter" class="cd-select">
                                 <option value="all">Todos os Separadores</option>
                             </select>
-                            <button type="button" id="exportContractualPdfBtn"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-[#960606] hover:bg-slate-800 text-white text-[11px] font-bold px-3 py-2 transition-colors"
+                            <button type="button" id="exportContractualPdfBtn" class="cd-btn cd-btn--pdf"
                                 title="Exportar relatório em PDF">
-                                <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                                <span class="material-symbols-outlined">picture_as_pdf</span>
                                 PDF
                             </button>
-                            <button type="button" id="exportContractualExcelBtn"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-2 transition-colors"
+                            <button type="button" id="exportContractualExcelBtn" class="cd-btn cd-btn--excel"
                                 title="Exportar relatório em Excel">
-                                <span class="material-symbols-outlined text-[16px]">table</span>
+                                <span class="material-symbols-outlined">table</span>
                                 Excel
                             </button>
-                            <button type="button" data-toggle-table="contractual_summary"
-                                class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center hover:bg-slate-100 transition-all text-slate-400 hover:text-slate-900">
+                            <button type="button" data-toggle-table="contractual_summary" class="cd-btn cd-btn--icon"
+                                title="Expandir tabela">
                                 <span class="material-symbols-outlined transition-transform">expand_more</span>
                             </button>
                         </div>
-                    </div>
+                    </header>
                     <div data-table-body="contractual_summary" class="table-responsive">
-                        <table class="w-full text-left">
+                        <table class="w-full text-left cd-detail-table">
                             <thead class="bg-slate-50/90 backdrop-blur-sm shadow-sm">
                                 <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400">
                                     <th class="px-6 py-4">Item</th>
@@ -472,38 +530,30 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </section>
 
                 <!-- Diário de Execução -->
-                <div
-                    class="glass-card bg-white rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col overflow-hidden mb-10">
-                    <div class="p-6 border-b border-slate-100">
-                        <div class="flex flex-col md:flex-row md:items-center items-start justify-between gap-4">
-                            <div>
-                                <h3 class="font-bold text-lg text-slate-900">Diário de Execução</h3>
-                                <p class="text-[11px] font-medium text-slate-400">Histórico diário de
-                                    execução das tarefas
-                                </p>
-                            </div>
-                            <div
-                                class="flex flex-row flex-nowrap items-center gap-2 overflow-x-auto pb-2 lg:pb-0 no-scrollbar w-full md:w-auto">
-                                <div
-                                    class="relative flex items-center bg-slate-50 border border-slate-100 rounded-xl px-3 py-1">
-                                    <span class="material-symbols-outlined text-slate-400 text-sm">search</span>
-                                    <input type="text" id="progressDailyFilterTask" placeholder="Pesquisar tarefa..."
-                                        class="pl-2 bg-transparent border-none text-[11px] font-bold text-slate-600 focus:ring-0 w-32" />
-                                </div>
-                                <input type="date" id="progressDailyFilterDate"
-                                    class="rounded-xl border-slate-100 text-[11px] font-bold text-slate-600 bg-slate-50 focus:ring-0 shadow-sm" />
-                                <button data-toggle-table="execution_daily"
-                                    class="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center hover:bg-slate-100 transition-all text-slate-400 hover:text-slate-900">
-                                    <span class="material-symbols-outlined transition-transform">expand_more</span>
-                                </button>
-                            </div>
+                <section class="cd-card mb-6">
+                    <header class="cd-card__head">
+                        <div class="cd-card__heading">
+                            <span class="cd-card__eyebrow">Execução diária</span>
+                            <h3 class="cd-card__title">Diário de Execução</h3>
+                            <p class="cd-card__subtitle">Histórico diário de execução das tarefas.</p>
                         </div>
-                    </div>
+                        <div class="cd-detail-actions">
+                            <div class="cd-search">
+                                <span class="material-symbols-outlined">search</span>
+                                <input type="text" id="progressDailyFilterTask" placeholder="Pesquisar tarefa..."
+                                    aria-label="Pesquisar tarefa" />
+                            </div>
+                            <input type="date" id="progressDailyFilterDate" class="cd-date" aria-label="Filtrar por data" />
+                            <button data-toggle-table="execution_daily" class="cd-btn cd-btn--icon" title="Expandir tabela">
+                                <span class="material-symbols-outlined transition-transform">expand_more</span>
+                            </button>
+                        </div>
+                    </header>
                     <div data-table-body="execution_daily" class="table-responsive">
-                        <table class="w-full text-left">
+                        <table class="w-full text-left cd-diary-table">
                             <thead class="bg-slate-50/90 whitespace-nowrap">
                                 <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400">
                                     <th class="px-6 py-4">Data</th>
@@ -523,177 +573,193 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </section>
 
             </div> <!-- end tab-obra -->
 
             <div id="tab-equipa" class="tab-content hidden">
-                <!-- Director Section -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
-                    <div class="lg:col-span-4 h-full">
-                        <div
-                            class="glass-card p-8 rounded-[2.5rem] bg-white h-full flex flex-col items-center text-center">
-                            <div
-                                class="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 mb-6 w-full text-left">
-                                Direcção Técnica</div>
-                            <div
-                                class="w-24 h-24 rounded-full bg-slate-100 mb-4 overflow-hidden border-4 border-white shadow-lg">
-                                <img id="directorPhoto" src="/assets/images/placeholder-user.png" alt="Director"
-                                    class="w-full h-full object-cover" />
-                            </div>
-                            <h3 id="directorName" class="text-xl font-bold text-slate-900">Eng. —</h3>
-                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6">
-                                Director de Obra</p>
-
-                            <div class="w-full space-y-3 pt-6 border-t border-slate-50 mt-auto">
-                                <div
-                                    class="flex items-center gap-3 text-left p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                                    <span class="material-symbols-outlined text-blue-600 text-lg">call</span>
-                                    <div>
-                                        <div class="text-[9px] font-black text-slate-400 uppercase">Contacto
-                                        </div>
-                                        <div id="directorPhone" class="text-xs font-bold text-slate-700">—
-                                        </div>
-                                    </div>
-                                </div>
-                                <div
-                                    class="flex items-center gap-3 text-left p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                                    <span class="material-symbols-outlined text-emerald-600 text-lg">mail</span>
-                                    <div>
-                                        <div class="text-[9px] font-black text-slate-400 uppercase">Email
-                                        </div>
-                                        <div id="directorEmail" class="text-xs font-bold text-slate-700 truncate">—
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Equipa Técnica Adicional -->
-                    <div id="techTeamSection" class="lg:col-span-8">
-                        <div class="h-full">
-                            <h3 class="font-bold text-slate-900 mb-6 text-xl">Equipa Técnica Auxiliar</h3>
-                            <div id="techTeamContainer"
-                                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                                <!-- Cards inseridos via JS com o mesmo estilo do card do director -->
-                                <div
-                                    class="glass-card p-2 rounded-2xl bg-white flex flex-col items-center text-center border border-slate-100">
-                                    <div
-                                        class="w-20 h-20 rounded-full bg-slate-100 mb-4 overflow-hidden border-4 border-white shadow-lg">
-                                        <img src="/assets/images/placeholder-user.png" alt="Team Member"
-                                            class="w-full h-full object-cover" />
-                                    </div>
-                                    <h4 class="text-lg font-bold text-slate-900">Nome do Membro</h4>
-                                    <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">
-                                        Cargo</p>
-                                    <div class="w-full space-y-2 pt-4 border-t border-slate-50">
-                                        <div class="flex items-center gap-2 text-left p-2 rounded-xl bg-slate-50">
-                                            <span class="material-symbols-outlined text-blue-600 text-base">call</span>
-                                            <div class="text-xs font-medium text-slate-700">+244 900 000 000
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-2 text-left p-2 rounded-xl bg-slate-50">
-                                            <span
-                                                class="material-symbols-outlined text-emerald-600 text-base">mail</span>
-                                            <div class="text-xs font-medium text-slate-700 truncate">
-                                                email@exemplo.com</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <section class="cd-card cd-card--padded cd-stock-head">
+                <div class="cd-card__heading">
+                    <span class="cd-card__eyebrow">Equipa da obra</span>
+                    <h3 class="cd-card__title cd-card__title--lg">Contactos</h3>
+                    <p class="cd-card__subtitle">Direção técnica e equipa de acompanhamento da obra, com contactos
+                        diretos.</p>
                 </div>
+                <div class="cd-stock-head__meta">
+                    <span id="contactsHeadline" class="cd-stock-headline" aria-live="polite">A carregar equipa…</span>
+                </div>
+            </section>
+
+            <div class="cd-contacts">
+                <article class="cd-contact cd-contact--lead">
+                    <div class="cd-contact__top">
+                        <div class="cd-contact__avatar cd-contact__avatar--lg">
+                            <span id="directorInitials" class="cd-contact__initials">—</span>
+                            <img id="directorPhoto" src="/assets/images/placeholder-user.png" alt="Diretor de obra"
+                                class="hidden" loading="lazy" />
+                        </div>
+                        <div class="cd-contact__id">
+                            <span class="cd-contact__badge">Direção de obra</span>
+                            <h4 id="directorName" class="cd-contact__name">—</h4>
+                            <p class="cd-contact__role">Diretor de obra</p>
+                        </div>
+                    </div>
+                    <div class="cd-contact__actions">
+                        <a id="directorPhoneLink" class="cd-contact__action" href="#">
+                            <span class="material-symbols-outlined">call</span>
+                            <span id="directorPhone"><span class="cd-skeleton cd-skeleton--light" style="width:7rem"></span></span>
+                        </a>
+                        <a id="directorEmailLink" class="cd-contact__action" href="#">
+                            <span class="material-symbols-outlined">mail</span>
+                            <span id="directorEmail"><span class="cd-skeleton cd-skeleton--light" style="width:9rem"></span></span>
+                        </a>
+                    </div>
+                </article>
+
+                <section id="techTeamSection" class="cd-contact-team">
+                    <div class="cd-contact-team__head">
+                        <h4>Equipa de acompanhamento</h4>
+                        <span id="techTeamCount" class="cd-contact-team__count">A carregar…</span>
+                    </div>
+                    <div id="techTeamContainer" class="cd-contact-grid">
+                        <article class="cd-contact cd-contact--skeleton">
+                            <div class="cd-contact__top">
+                                <div class="cd-skeleton cd-skeleton--avatar"></div>
+                                <div class="cd-contact__id">
+                                    <div class="cd-skeleton" style="width: 70%"></div>
+                                    <div class="cd-skeleton" style="width: 45%; margin-top: 0.4rem"></div>
+                                </div>
+                            </div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 1rem"></div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 0.5rem"></div>
+                        </article>
+                        <article class="cd-contact cd-contact--skeleton">
+                            <div class="cd-contact__top">
+                                <div class="cd-skeleton cd-skeleton--avatar"></div>
+                                <div class="cd-contact__id">
+                                    <div class="cd-skeleton" style="width: 70%"></div>
+                                    <div class="cd-skeleton" style="width: 45%; margin-top: 0.4rem"></div>
+                                </div>
+                            </div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 1rem"></div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 0.5rem"></div>
+                        </article>
+                        <article class="cd-contact cd-contact--skeleton">
+                            <div class="cd-contact__top">
+                                <div class="cd-skeleton cd-skeleton--avatar"></div>
+                                <div class="cd-contact__id">
+                                    <div class="cd-skeleton" style="width: 70%"></div>
+                                    <div class="cd-skeleton" style="width: 45%; margin-top: 0.4rem"></div>
+                                </div>
+                            </div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 1rem"></div>
+                            <div class="cd-skeleton cd-skeleton--row" style="margin-top: 0.5rem"></div>
+                        </article>
+                    </div>
+                </section>
             </div>
         </div> <!-- end tab-equipa -->
 
         <div id="tab-arquivos" class="tab-content hidden">
-            <div
-                class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-white p-10 rounded-3xl border border-slate-100 shadow-sm mb-6">
-                <div>
-                    <h3 class="font-bold text-3xl text-slate-900">Documentação</h3>
-                    <p class="text-xs text-slate-500">Acesso completo aos arquivos relacionados ao
-                        projecto atual.</p>
+            <section class="cd-card cd-card--padded mb-6 cd-files-head">
+                <div class="cd-card__heading">
+                    <span class="cd-card__eyebrow">Documentação do projecto</span>
+                    <h3 class="cd-card__title cd-card__title--lg">Documentação</h3>
+                    <p class="cd-card__subtitle">Contratos, plantas e relatórios do projeto, organizados por pasta.</p>
                 </div>
+                <div class="cd-files-stats" id="filesSummary" aria-live="polite">
+                    <div class="cd-files-stat"><strong>—</strong><span>pastas</span></div>
+                    <div class="cd-files-stat"><strong>—</strong><span>ficheiros</span></div>
+                </div>
+            </section>
 
+            <div class="cd-files-toolbar">
+                <div id="fileBreadcrumbs" class="cd-breadcrumbs"></div>
+                <span class="cd-files-hint">
+                    <span class="material-symbols-outlined">ads_click</span>
+                    Clique num ficheiro para pré-visualizar
+                </span>
             </div>
 
-            <div id="fileBreadcrumbs"
-                class="flex items-center gap-2 mb-4 text-xs font-black uppercase tracking-widest text-slate-400">
-                <button data-go-folder="root"
-                    class="hover:text-slate-900 transition-colors flex items-center gap-1"><span
-                        class="material-symbols-outlined text-sm">home</span>Geral</button>
-            </div>
-
-            <div class="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden mb-10">
-                <table class="w-full text-left">
-                    <thead>
-                        <tr class="text-[10px] font-black uppercase tracking-widest text-slate-400 bg-slate-50/50">
-                            <th class="px-8 py-5">Nome</th>
-                            <th class="px-8 py-5 hidden md:table-cell text-left">Categoria</th>
-                            <th class="px-8 py-5 hidden md:table-cell">__</th>
-                            <th class="px-8 py-5 text-right">Data</th>
-                        </tr>
-                    </thead>
-                    <tbody id="filesTbody" class="divide-y divide-slate-50 text-slate-600">
-                    </tbody>
-                </table>
-            </div>
+            <section class="cd-card mb-10">
+                <div id="filesList" class="cd-files" aria-live="polite">
+                    <div class="cd-file-row cd-file-row--skeleton">
+                        <div class="cd-skeleton cd-skeleton--icon"></div>
+                        <div class="cd-skeleton cd-skeleton--row"></div>
+                    </div>
+                    <div class="cd-file-row cd-file-row--skeleton">
+                        <div class="cd-skeleton cd-skeleton--icon"></div>
+                        <div class="cd-skeleton cd-skeleton--row"></div>
+                    </div>
+                    <div class="cd-file-row cd-file-row--skeleton">
+                        <div class="cd-skeleton cd-skeleton--icon"></div>
+                        <div class="cd-skeleton cd-skeleton--row"></div>
+                    </div>
+                    <div class="cd-file-row cd-file-row--skeleton">
+                        <div class="cd-skeleton cd-skeleton--icon"></div>
+                        <div class="cd-skeleton cd-skeleton--row"></div>
+                    </div>
+                    <div class="cd-file-row cd-file-row--skeleton">
+                        <div class="cd-skeleton cd-skeleton--icon"></div>
+                        <div class="cd-skeleton cd-skeleton--row"></div>
+                    </div>
+                </div>
+            </section>
         </div> <!-- end tab-arquivos -->
 
         <div id="tab-galeria-obra" class="tab-content hidden">
-            <div
-                class="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-6 rounded-3xl border border-slate-100 shadow-sm mb-6 gap-4">
-                <div>
-                    <h3 class="font-bold text-2xl text-slate-900">Galeria da Obra</h3>
-                    <p class="text-xs mt-4 text-slate-500">Imagens gerais do progresso e evolução física
-                        da obra.</p>
+            <section class="cd-card cd-card--padded mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="cd-card__heading">
+                    <span class="cd-card__eyebrow">Registo visual</span>
+                    <h3 class="cd-card__title cd-card__title--lg">Galeria da Obra</h3>
+                    <p class="cd-card__subtitle">Imagens gerais do progresso e evolução física da obra.</p>
+                    <span id="galleryObraCount" class="cd-gallery-count" aria-live="polite">A carregar…</span>
                 </div>
-                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 shadow-sm h-11">
-                    <input type="date" id="galleryObraFilterStart"
-                        class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 w-[120px]" />
-                    <span class="text-slate-300 font-black px-1">-</span>
-                    <input type="date" id="galleryObraFilterEnd"
-                        class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 w-[120px]" />
-
-                    <div class="flex items-center bg-transparent  rounded-xl px-2 h-11">
-                        <select id="galleryObraFilterMaterial"
-                            class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 min-w-[150px]">
-                            <option value="all">Todos os Materiais</option>
-                        </select>
+                <div class="cd-gallery-filters">
+                    <input type="date" id="galleryObraFilterStart" class="cd-date" aria-label="Data inicial" />
+                    <span class="cd-gallery-filters__sep">–</span>
+                    <input type="date" id="galleryObraFilterEnd" class="cd-date" aria-label="Data final" />
+                    <select id="galleryObraFilterMaterial" class="cd-select" aria-label="Filtrar por material">
+                        <option value="all">Todos os materiais</option>
+                    </select>
+                </div>
+            </section>
+            <div id="galleryObraContainer" class="cd-gallery" aria-live="polite">
+                <section class="cd-gallery-group">
+                    <div class="cd-gallery-group__head">
+                        <div class="cd-skeleton" style="width: 7rem"></div>
+                        <div class="cd-skeleton" style="width: 3rem"></div>
                     </div>
-                </div>
-            </div>
-            <!-- Container de Grupos da Galeria da Obra -->
-            <div id="galleryObraContainer" class="flex flex-col gap-4 mb-10">
-                <!-- Grupos inseridos dinamicamente -->
+                    <div class="cd-gallery-grid">
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                        <div class="cd-photo cd-photo--skeleton"></div>
+                    </div>
+                </section>
             </div>
         </div> <!-- end tab-galeria-obra -->
 
         <div id="tab-galeria-campo" class="tab-content hidden">
-            <div
-                class="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-6 rounded-3xl border border-slate-100 shadow-sm mb-6 gap-4">
-                <div>
-                    <h3 class="font-bold text-slate-900">Galeria do Armazém</h3>
-                    <p class="text-xs mt-4 text-slate-500">Registos visuais das intervenções técnicas e
-                        recebimento de
-                        material.</p>
+            <section class="cd-card cd-card--padded mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="cd-card__heading">
+                    <span class="cd-card__eyebrow">Registo visual</span>
+                    <h3 class="cd-card__title cd-card__title--lg">Galeria do Armazém</h3>
+                    <p class="cd-card__subtitle">Registos visuais das intervenções técnicas e recebimento de material.</p>
                 </div>
-                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 shadow-sm h-11">
-                    <input type="date" id="galleryCampoFilterStart"
-                        class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 w-[120px]" />
-                    <span class="text-slate-300 font-black px-1">-</span>
-                    <input type="date" id="galleryCampoFilterEnd"
-                        class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 w-[120px]" />
-                </div>
-                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 shadow-sm h-11">
-                    <select id="galleryCampoFilterMaterial"
-                        class="bg-transparent border-none text-xs font-semibold text-slate-500 focus:ring-0 min-w-[150px]">
+                <div class="cd-gallery-filters">
+                    <input type="date" id="galleryCampoFilterStart" class="cd-date" aria-label="Data inicial" />
+                    <span class="cd-gallery-filters__sep">–</span>
+                    <input type="date" id="galleryCampoFilterEnd" class="cd-date" aria-label="Data final" />
+                    <select id="galleryCampoFilterMaterial" class="cd-select" aria-label="Filtrar por material">
                         <option value="all">Todos os Materiais</option>
                     </select>
                 </div>
-            </div>
+            </section>
             <!-- Container de Grupos da Galeria do armazem -->
             <div id="galleryCampoContainer" class="flex flex-col gap-4 mb-10">
                 <!-- Grupos inseridos dinamicamente -->
@@ -702,7 +768,7 @@
     </main>
 
     <footer class="mt-4 px-8 py-10 text-center">
-        <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">InfoCliente Dashboard Visual v1.0</p>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Portal do Cliente · InfoCliente</p>
     </footer>
 
     <!-- Side Preview -->
