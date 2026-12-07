@@ -6,6 +6,7 @@
  */
 
 import { openDrawer } from "/Users/drawer.js";
+import { legendaCampos } from "../finance/janelaLateral.js";
 
 /**
  * Mesma assinatura do `openModal` usado antes, para os formulários não mudarem:
@@ -17,7 +18,8 @@ export function abrirPainel({ title, subtitle = "", contentHtml, primaryLabel = 
     title,
     subtitle,
     width,
-    sections: [{ id: "f", label: "", html: `<div class="fr-painel">${contentHtml}</div>` }],
+    // Plano v746 (secção 5): as cores dos campos e a legenda, como nas outras janelas laterais
+    sections: [{ id: "f", label: "", html: `<div class="fr-painel campos-cor">${primaryLabel ? legendaCampos() : ""}${contentHtml}</div>` }],
     primaryLabel: primaryLabel || "Fechar",
     cancelLabel: primaryLabel ? secondaryLabel : "Cancelar",
     dangerLabel,

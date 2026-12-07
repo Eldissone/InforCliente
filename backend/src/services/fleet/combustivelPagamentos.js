@@ -60,6 +60,7 @@ function resumoPedido(o) {
     validado: pago > 0 && Boolean(o.temFatura),
     viaturas: viaturasDoPedido(o),
     fornecedor: o.supplierName || "",
+    otId: (o.typeData || {}).otId || null,
   };
 }
 

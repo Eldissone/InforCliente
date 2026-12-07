@@ -2357,6 +2357,16 @@ model Personnel {
   /// v622: empresa intermediária (outsourcing)
   intermediaryCompany String?
 
+  // ─── Plano v746 RH: Condição Salarial (protótipo `tipoF`, `mFer`, `mNat`, `d13`) ───
+  /// Nacional | Estrangeiro (vazio = Nacional)
+  workerOrigin        String?
+  /// Estrangeiro: mês (1–12) em que recebe o subsídio de férias (vazio = 8, agosto)
+  holidayPayMonth     Int?
+  /// Estrangeiro: mês (1–12) em que recebe o subsídio de Natal (vazio = 12, dezembro)
+  christmasPayMonth   Int?
+  /// Nacional: 13.º mês repartido de julho a dezembro (+1/6 em cada mês); vazio = sim
+  split13th           Boolean?
+
   legacyId      String?  @unique
   importBatchId String?
   createdById   String?
@@ -2605,6 +2615,9 @@ model BankMovement {
   /// Protótipo v734: numa entrada de devolução, as saídas que ela devolve —
   /// { saidas: [{ id, valor }], excesso, nota, por, em } (a saída lê-se ao contrário: quem a devolveu)
   refundLink        Json?
+  /// Plano v746 RH: numa saída conciliada com um pedido de salários, a componente paga —
+  /// Salário · Subsídio de Férias · Subsídio de Natal · Salários em Atraso
+  salaryComponent   String?
 
   statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
   card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)

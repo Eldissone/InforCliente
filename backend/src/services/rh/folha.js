@@ -111,6 +111,25 @@ function cambioDe(p, rates = {}) {
 /** Salário de ficha em AOA (sem câmbio conhecido, fica 0 — e a ficha é marcada «sem câmbio»). */
 const fichaAOA = (p, rates) => (p ? r2(N(p.salaryLevel) * cambioDe(p, rates)) : 0);
 
+/** Plano v746 RH — Condição Salarial: Nacional (por omissão) ou Estrangeiro. */
+const origemDe = (p) => (norm(p?.workerOrigin) === "estrangeiro" ? "Estrangeiro" : "Nacional");
+
+/**
+ * Fator do salário esperado no mês (protótipo `salEsperado`):
+ *  - Estrangeiro: +1 salário no mês do subsídio de férias (por omissão agosto) e +1 no do
+ *    subsídio de Natal (por omissão dezembro);
+ *  - Nacional: 13.º mês repartido de julho a dezembro (7/6 em cada um), salvo se desligado.
+ */
+function fatorEsperado(p, mes) {
+  const mo = Number(String(mes || "").slice(5, 7));
+  if (!mo) return 1;
+  if (origemDe(p) === "Estrangeiro") return 1 + (mo === (Number(p.holidayPayMonth) || 8) ? 1 : 0) + (mo === (Number(p.christmasPayMonth) || 12) ? 1 : 0);
+  return p?.split13th === false || mo < 7 ? 1 : 7 / 6;
+}
+
+/** O salário esperado do mês, em AOA. */
+const esperadoAOA = (p, mes, rates) => (p ? r2(fichaAOA(p, rates) * fatorEsperado(p, mes)) : 0);
+
 /** R3 Folha de Salários de um mês. */
 function folhaMes(linhas, pessoas, mes, rates = {}) {
   const G = new Map();
@@ -123,6 +142,8 @@ function folhaMes(linhas, pessoas, mes, rates = {}) {
         cargo: p?.role || "",
         departamento: p?.department || "",
         ficha: fichaAOA(p, rates),
+        esperado: esperadoAOA(p, mes, rates),
+        origem: p ? origemDe(p) : "",
         moedaFicha: p?.salaryCurrency || "AOA",
         fichaOriginal: p ? N(p.salaryLevel) : 0,
         semCambio: Boolean(p && N(p.salaryLevel) > 0 && !cambioDe(p, rates)),
@@ -168,8 +189,9 @@ function folhaMes(linhas, pessoas, mes, rates = {}) {
         semPedido: !g.pedidos.length,
         adPendente: r2(pend.get(g.chave) || 0),
         adiantamentos: adsDe(g.chave),
-        // Diferença entre o que o pedido diz (bruto) e o salário da ficha.
-        diferenca: g.ficha && bruto ? r2(bruto - g.ficha) : null,
+        // Diferença entre o que o pedido diz (bruto) e o salário esperado do mês pela
+        // Condição Salarial (o nível da ficha, mais o 13.º ou os subsídios).
+        diferenca: g.esperado && bruto ? r2(bruto - g.esperado) : null,
       };
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
@@ -184,6 +206,7 @@ function folhaMes(linhas, pessoas, mes, rates = {}) {
       pago: soma("pago"),
       falta: soma("falta"),
       ficha: soma("ficha"),
+      esperado: soma("esperado"),
       porPagar: itens.filter((x) => x.falta > 0.5).length,
       semPedido: itens.filter((x) => x.semPedido).length,
       comDiferenca: itens.filter((x) => x.diferenca != null && Math.abs(x.diferenca) > 0.5).length,
@@ -313,6 +336,9 @@ const HORAS_MES = 176;
 const valorHora = (p, rates = {}) => (N(p?.hourlyCost) > 0 ? r2(p.hourlyCost) : fichaAOA(p, rates) > 0 ? r2(fichaAOA(p, rates) / HORAS_MES) : 0);
 
 module.exports = {
+  origemDe,
+  fatorEsperado,
+  esperadoAOA,
   cambioDe,
   fichaAOA,
   HORAS_MES,

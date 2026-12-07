@@ -32,6 +32,10 @@ const { registarPagamentoPedido } = require("../services/purchase/registarPagame
 const AD = require("../services/purchase/aprovacaoDispensada");
 const CPM = require("../services/finance/comprovativosMovimento");
 const DC = require("../services/finance/desconciliar");
+const CSAL = require("../services/finance/componenteSalarial");
+
+/** Plano v746 RH: a componente salarial da saída, quando algum pedido ligado é de salários (senão null). */
+const componenteDaSaida = (orders, mov, escolhida) => (orders.some(CSAL.ePedidoSalario) ? CSAL.componenteFinal(escolhida, mov.description) : null);
 
 /** v732: o comprovativo da conciliação fica também no movimento bancário (cada saída com o seu). */
 async function juntarAoMovimento(movementId, anexos, user, pedidoId) {
@@ -425,6 +429,7 @@ purchaseRouter.get(
           requestType: o.requestType,
           paymentMode: o.paymentMode,
           status: o.status,
+          salario: CSAL.ePedidoSalario(o),
           porAprovar: AD.porAprovar(o.status),
           total,
           pago,
@@ -476,7 +481,7 @@ purchaseRouter.get(
       x.nomeNoBanco = benefDe(x).split(/[\s,.-]+/).filter((w) => w.length >= 3).some((w) => soAlnumDesc.includes(w));
     });
     emprestimos.sort((p, q2) => Number(q2.igual) * 10 + Number(q2.nomeNoBanco) * 3 - (Number(p.igual) * 10 + Number(p.nomeNoBanco) * 3));
-    return res.json({ items, movementRemaining: valor, emprestimos: emprestimos.slice(0, 20) });
+    return res.json({ items, movementRemaining: valor, emprestimos: emprestimos.slice(0, 20), componentes: CSAL.COMPONENTES, componenteProposto: CSAL.proporComponente(mov.description) });
   })
 );
 
@@ -560,12 +565,13 @@ purchaseRouter.post(
     const partial = movTotal - newSum > 0.5;
     const primaryOrderId = mov.purchaseOrderId || allocations[0].orderId;
 
+    const compSal = componenteDaSaida(orders, mov, String(req.body?.componente || ""));
     await prisma.$transaction(async (tx) => {
-      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: primaryOrderId } });
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: primaryOrderId, ...(compSal ? { salaryComponent: compSal } : {}) } });
       // v740: histórico de conciliação do movimento
       await HC.registar(tx, mov.id, {
         a: mov.purchaseOrderId ? "Conciliação alterada" : "Conciliado",
-        t: `Pedido${allocations.length > 1 ? "s" : ""} ${allocations.map((a) => orderById.get(a.orderId)?.number || a.orderId).join(", ")}${partial ? " (em parte)" : ""}`,
+        t: `${compSal ? `${compSal} · ` : ""}Pedido${allocations.length > 1 ? "s" : ""} ${allocations.map((a) => orderById.get(a.orderId)?.number || a.orderId).join(", ")}${partial ? " (em parte)" : ""}`,
         v: allocations.reduce((s2, a) => s2 + (Number(a.amount) || 0), 0),
         por: HC.quem(req),
       });
@@ -739,14 +745,15 @@ purchaseRouter.post(
     const now = new Date();
     const dataPag = mov.effectiveDate || mov.movementDate || now;
 
+    const compSal = componenteDaSaida([order], mov, String(req.body?.componente || ""));
     await prisma.$transaction(async (tx) => {
-      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id } });
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: order.id, ...(compSal ? { salaryComponent: compSal } : {}) } });
       // v749: o banco confirma o pagamento — o pedido por aprovar passa a aprovado
       // (o pedido criado a partir do extrato já tinha esta exceção; agora fica escrita)
       await AD.dispensarAprovacao(tx, order, { motivo: "banco", detalhe: `movimento de ${new Date(mov.movementDate).toISOString().slice(0, 10)} (${valor})`, user: req.user });
       await HC.registar(tx, mov.id, {
         a: mov.purchaseOrderId && mov.purchaseOrderId !== order.id ? "Conciliação alterada" : "Conciliado",
-        t: `Pedido ${order.number}${order.supplierName ? ` · ${order.supplierName}` : ""}`,
+        t: `${compSal ? `${compSal} · ` : ""}Pedido ${order.number}${order.supplierName ? ` · ${order.supplierName}` : ""}`,
         v: valor,
         por: HC.quem(req),
       });
@@ -909,7 +916,7 @@ purchaseRouter.delete(
       }
       const ids = new Set(planos.map((x) => x.o.id));
       const anexos = CPM.anexosDe(mov).filter((a) => !a.pedidoId || !ids.has(a.pedidoId));
-      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: null, attachments: anexos } });
+      await tx.bankMovement.update({ where: { id: mov.id }, data: { purchaseOrderId: null, attachments: anexos, salaryComponent: null } });
       await HC.registar(tx, mov.id, { a: "Desconciliado", t: `Pedido${planos.length > 1 ? "s" : ""} ${planos.map((x) => x.o.number).join(", ")} — desfeito o que a conciliação fez`, por: HC.quem(req) });
       if (repMap[mov.id]) {
         delete repMap[mov.id];
@@ -2809,20 +2816,14 @@ purchaseRouter.patch(
 
 // ─── DELETE /purchase-orders/:id/with-reason — eliminar com motivo ───────────
 /**
- * Só o administrador elimina, e sempre com motivo. Não apaga o registo: marca-o
- * como eliminado, para o histórico não desaparecer.
+ * Elimina quem tem a permissão «Eliminar» dos Pedidos de Pagamento (o administrador
+ * também), e sempre com motivo. Não apaga o registo: marca-o como eliminado, para o
+ * histórico não desaparecer — aparece em Financeiro › Registos Apagados.
  */
 purchaseRouter.post(
   "/:id/delete-with-reason",
   requirePurchaseDelete,
   asyncHandler(async (req, res) => {
-    const role = String(req.user?.role || "").toLowerCase();
-    if (role !== "admin") {
-      return res.status(403).json({
-        error: "SO_ADMIN_ELIMINA",
-        message: "Só a administração elimina pedidos de pagamento.",
-      });
-    }
     const schema = z.object({ reason: z.string().trim().min(3).max(500) });
     const parsed = schema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -2834,6 +2835,7 @@ purchaseRouter.post(
       include: { paymentPlan: { include: { installments: true } } },
     });
     if (!order) return res.status(404).json({ error: "NOT_FOUND" });
+    assertOwnPurchaseOrder(req, order);
     if (order.deletedAt) return res.status(409).json({ error: "JA_ELIMINADO" });
     if (PT.paidAmount(order) > 0) {
       return res.status(409).json({

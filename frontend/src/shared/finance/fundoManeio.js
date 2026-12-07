@@ -71,7 +71,7 @@ function vistaCartoes() {
     ])}
     ${
       L.length
-        ? `<div class="fx2-tw"><table class="fx2-t">
+        ? `<div class="fx2-tw"><table class="fx2-t t746">
       <thead><tr><th>Cartão</th><th>Obra / Local</th><th>Responsável</th><th>Último Movimento</th><th class="r">Transferido</th><th class="r">Gasto</th><th class="r">Por Gastar</th><th class="r">Saldo no Cartão</th><th class="r">Sobra Livre</th></tr></thead>
       <tbody>${L.map(
         (x) => `<tr>
@@ -98,7 +98,7 @@ function vistaObras() {
   return `
     ${
       R.length
-        ? `<div class="fx2-tw"><table class="fx2-t">
+        ? `<div class="fx2-tw"><table class="fx2-t t746">
       <thead><tr><th>Obra</th><th>Cartões</th><th class="c">Alocações</th><th class="r">Carregado</th><th class="r">Gasto</th><th class="r">Saldo nos Cartões</th></tr></thead>
       <tbody>${R.map(
         (r) => `<tr data-ffm="ob|${esc(r.id)}" style="cursor:pointer" title="Ver as alocações desta obra">
@@ -116,7 +116,7 @@ function detalheObra(id) {
   const A = S.aloc.filter((a) => a.project?.id === id);
   const nome = nomeObra(A[0]?.project) || "Obra";
   return `<div style="margin:0 0 8px"><button type="button" class="finance-btn finance-btn--sm" data-ffm="ob|">‹ Todas as Obras</button> <b>${esc(nome)}</b></div>
-    <div class="fx2-tw"><table class="fx2-t">
+    <div class="fx2-tw"><table class="fx2-t t746">
       <thead><tr><th>Cartão</th><th>Responsável</th><th class="c">Entrega</th><th class="c">Devolução</th><th class="c">Dias</th><th class="r">Carregado</th><th class="r">Gasto</th><th class="c">Estado</th></tr></thead>
       <tbody>${A.map(
         (a) => `<tr><td><b>${esc(cartaoDe(a.card))}</b></td><td>${esc(a.responsible || "—")}</td><td class="c">${fmtData(a.startDate)}</td>

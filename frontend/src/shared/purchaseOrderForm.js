@@ -73,7 +73,14 @@ const ST = {
   jaPago: false,
   /** Protótipo v701: várias viaturas / equipamentos num pedido de Frota — { modo: "pct"|"val", L: [{ v, x }] } */
   vt: null,
+  /** Protótipo v663: o pedido gerado a partir de uma Ordem de Trabalho da oficina — { id, code } */
+  ot: null,
 };
+
+/** Liga o pedido a uma Ordem de Trabalho (fica em `typeData.otId`). */
+export function ligarOrdemTrabalho(id, code = "") {
+  ST.ot = id ? { id: String(id), code: String(code || "") } : null;
+}
 
 // ── v701: várias viaturas / equipamentos (repartir em % ou valor) ──
 function renderViaturas() {
@@ -1330,7 +1337,7 @@ async function buildPedidoPayload() {
     return null;
   }
 
-  const typeData = { ...collectTypeData(type), dataPedido: dataPedido(), ...(ST.movimento ? { movimentoId: ST.movimento.id } : {}), ...(ST.jaPago ? { jaPago: true } : {}) };
+  const typeData = { ...collectTypeData(type), dataPedido: dataPedido(), ...(ST.movimento ? { movimentoId: ST.movimento.id } : {}), ...(ST.jaPago ? { jaPago: true } : {}), ...(ST.ot && type === "FROTA" ? { otId: ST.ot.id, otCode: ST.ot.code } : {}) };
   const falta = missingTypeData(type, typeData);
   if (falta) {
     notify(falta, "error");
@@ -1521,6 +1528,7 @@ export function resetPedidoForm() {
   ST.distM = "pct";
   ST.parcelas = [];
   ST.vt = null;
+  ST.ot = null;
   renderViaturas();
   ST.lockProject = false;
   setMais(false);
@@ -1532,6 +1540,7 @@ export function resetPedidoForm() {
 
 /** Preenche o formulário com um pedido existente. */
 export async function fillPedidoForm(order, { extra = false } = {}) {
+  ST.ot = order.typeData?.otId ? { id: order.typeData.otId, code: order.typeData.otCode || "" } : null;
   $("ccPedidoExtraId").value = extra ? order.id || "" : "";
   $("ccPedidoEditId").value = extra ? "" : order.id || "";
   $("ccPedidoPriority").value = order.priority || "NORMAL";

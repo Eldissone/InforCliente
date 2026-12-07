@@ -10,6 +10,13 @@
 
 import { escapeFinanceHtml as esc } from "../financePage.js";
 
+/**
+ * Plano v746 (secção 5): legenda das cores dos campos, como no protótipo (`legend()`):
+ * amarelo = introdução manual · azul = lista suspensa · cinzento = automático.
+ */
+export const legendaCampos = () =>
+  `<div class="campo-legenda" aria-label="Legenda dos campos"><span><i class="cl-m"></i>Introdução manual</span><span><i class="cl-l"></i>Lista suspensa</span><span><i class="cl-a"></i>Automático</span></div>`;
+
 let aberta = null;
 
 export function abrirLateral({ kicker = "", titulo = "", subtitulo = "", corpo = "", onRender, onClose, largura = "min(1180px, 72vw)" } = {}) {
@@ -25,6 +32,7 @@ export function abrirLateral({ kicker = "", titulo = "", subtitulo = "", corpo =
           ${kicker ? `<div class="jl-kick">${esc(kicker)}</div>` : ""}
           <h2 class="jl-tit" data-jltit>${esc(titulo)}</h2>
           ${subtitulo ? `<p class="jl-sub">${esc(subtitulo)}</p>` : ""}
+          ${legendaCampos()}
         </div>
         <button type="button" class="finance-btn jl-x" data-jlx>Fechar</button>
       </header>
@@ -58,5 +66,7 @@ export function abrirLateral({ kicker = "", titulo = "", subtitulo = "", corpo =
     if (h) h.textContent = t;
   };
   onRender?.({ panel, close, setTitulo });
+  // só de consulta (sem campos para preencher): sem legenda
+  if (!panel.querySelector("input:not([type=hidden]):not([type=file]):not([disabled]), select:not([disabled]), textarea:not([disabled])")) pan.querySelector(".campo-legenda")?.remove();
   return close;
 }

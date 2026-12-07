@@ -17,6 +17,24 @@ const { asyncHandler } = require("../utils/http");
 const { authRequired, requirePermission, requireAnyPermission } = require("../middlewares/auth");
 const F = require("../services/fleet/fleetCore");
 const W = require("../services/fleet/workshopCore");
+const KM = require("../services/fleet/kpiMotorista");
+const IMF = require("../services/fleet/imobilizadoFrota");
+const IM = require("../services/finance/imobilizado");
+
+/** Cria o bem do Imobilizado da viatura, se ainda não houver (devolve o bem ou null). */
+async function registarNoImobilizado(tx, v, por = "") {
+  if (!tx.fixedAsset) return null;
+  const ja = await tx.fixedAsset.findFirst({ where: { vehicleId: v.id, deletedAt: null } });
+  if (ja) return ja;
+  const s = await tx.companySetting.findUnique({ where: { key: IM.CFG_KEY } });
+  const cfg = s?.value ? IM.limparCfg({ ...IM.CFG_DEF, ...s.value }) : IM.CFG_DEF;
+  const dados = IMF.bemDaViatura(v, cfg, hojeIso());
+  if (!dados) return null;
+  const codes = (await tx.fixedAsset.findMany({ select: { code: true } })).map((x) => x.code);
+  return tx.fixedAsset.create({
+    data: { ...dados, code: IM.proximoCodigo(codes), createdByName: por || null, history: [{ d: new Date().toISOString(), por, t: `Registado pela Frota (${v.plate}) — ${Number(dados.value).toFixed(2)} · ${dados.assetClass}` }] },
+  });
+}
 const PN = require("../services/fleet/pneusFrota");
 const PF = require("../services/fleet/pecasFrota");
 const OPS = require("../services/stock/operacoes");
@@ -358,6 +376,8 @@ async function sincronizarPecas(tx, interv, userId, { apagar = false } = {}) {
 }
 
 async function depois(tx, colecao, row, { atual = null, por = "", userId = null } = {}) {
+  // Plano v746 Frota fase 2: viatura própria com valor de aquisição → bem do Imobilizado (como no protótipo)
+  if (colecao === "vehicles" && Number(row.acquisitionValue) > 0) await registarNoImobilizado(tx, row, por);
   if (colecao === "interventions" && userId) await sincronizarPecas(tx, row, userId);
   if (colecao === "fuel" || colecao === "interventions") await atualizarConta(tx, row.vehicleId, row.odometer, row.date);
   if (colecao === "tyres") {
@@ -394,12 +414,21 @@ fleetRoutes.get(
     // Plano v746 Frota fase 2: o desgaste e as posições de cada pneu
     const odo = new Map(dados.viaturas.map((v) => [v.id, v.odometer]));
     dados.pneus = dados.pneus.map((p) => ({ ...p, _calc: PN.calcular(p, odo.get(p.vehicleId)) }));
-    dados.viaturas = dados.viaturas.map((v) => ({ ...v, _eixos: PN.eixosDe(v), _posicoes: PN.posicoes(v) }));
+    // Plano v746 Frota fase 2: o bem do Imobilizado de cada viatura
+    const bens = prisma.fixedAsset ? await prisma.fixedAsset.findMany({ where: { vehicleId: { not: null }, deletedAt: null } }) : [];
+    const bemDe = new Map(bens.map((b) => [b.vehicleId, b]));
+    dados.viaturas = dados.viaturas.map((v) => {
+      const b = bemDe.get(v.id);
+      const x = b ? { ...b, value: Number(b.value), usefulLifeYears: Number(b.usefulLifeYears) } : null;
+      return { ...v, _eixos: PN.eixosDe(v), _posicoes: PN.posicoes(v), _imob: x ? IMF.resumoBem(x, IM.amortizacao(x)) : null, _imobClasse: IMF.classeDaViatura(v), _imobFora: IMF.deTerceiros(v) };
+    });
     dados.pneusCfg = { pisoNovo: PN.PISO_NOVO, pisoMin: PN.PISO_MIN, vidaKm: PN.VIDA_KM, motivosMontagem: PN.MOTIVOS_MONTAGEM, motivosRemocao: PN.MOTIVOS_REMOCAO };
     dados.seguros = dados.seguros.map((s) => ({ ...s, _estado: F.estadoSeguro(s, hoje) }));
     const C = F.calcularAbastecimentos(dados.abastecimentos, dados.viaturas);
     dados.abastecimentos = dados.abastecimentos.map((a) => ({ ...a, _calc: C.get(a.id) || null }));
     dados.intervencoes = dados.intervencoes.map((i) => ({ ...i, _total: F.totalIntervencao(i) }));
+    // Plano v746 Frota fase 2: KPI de Conservação e histórico de cada motorista
+    dados.motoristas = dados.motoristas.map((m) => ({ ...m, _kpi: KM.kpi(m.id, dados, C), _hist: KM.historico(m.id, dados) }));
     res.json({ hoje, listas: F.LISTAS, obras, ...dados });
   })
 );
@@ -472,26 +501,34 @@ async function ordensDeTrabalho() {
 fleetRoutes.get(
   "/workshop",
   verOficina,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const hoje = hojeIso();
-    const [ots, viaturas, fornecedores] = await Promise.all([
+    const [ots, viaturas, fornecedores, pedidos, papel] = await Promise.all([
       ordensDeTrabalho(),
-      prisma.fleetVehicle.findMany({ select: { id: true, code: true, plate: true, brand: true, model: true, kind: true, status: true, active: true, odometer: true, unit: true }, orderBy: { plate: "asc" } }),
+      prisma.fleetVehicle.findMany({ select: { id: true, code: true, plate: true, brand: true, model: true, kind: true, status: true, active: true, odometer: true, unit: true, driverId: true }, orderBy: { plate: "asc" } }),
       prisma.supplier.findMany({ where: { active: true }, select: { id: true, name: true, category: true }, orderBy: { name: "asc" } }),
+      pedidosFrota(),
+      papelOficina(req),
     ]);
-    const lista = ots.map((x) => ({
+    const lista = ots.map((x) => {
+      const cp = compraDaOT(x, pedidos);
+      // a fase da compra passa à frente no ponto de situação (o `sitOT` do protótipo)
+      const sit = cp._cp && !["Pedido", "Cancelado"].includes(x.workOrderStatus) ? cp._cp : W.situacao(x, hoje);
+      return { ...x, ...cp, _sit: sit };
+    }).map((x) => ({
       ...x,
       workOrder: W.blocoOT(x.workOrder),
       _dia: W.diaOT(x),
       _hora: W.horaOT(x),
-      _sit: W.situacao(x, hoje),
       _horas: W.horasOT(x.workOrder),
       _atrasada: W.atrasada(x, hoje),
     }));
     res.json({
       hoje,
-      listas: { estados: W.ESTADOS, tiposServico: W.TIPOS_SERVICO, prioridades: W.PRIORIDADES, estadosTrabalho: W.ESTADOS_TRABALHO, estadosMaterial: W.ESTADOS_MATERIAL, oficinaPropria: W.OFICINA_PROPRIA },
+      listas: { estados: W.ESTADOS, tiposServico: W.TIPOS_SERVICO, prioridades: W.PRIORIDADES, estadosTrabalho: W.ESTADOS_TRABALHO, estadosMaterial: W.ESTADOS_MATERIAL, oficinaPropria: W.OFICINA_PROPRIA, rececao: { checklist: KM.CHECKLIST, estados: KM.ESTADOS_CHK, notas: KM.NOTAS, combustivel: KM.COMBUSTIVEL } },
+      motoristas: await prisma.fleetDriver.findMany({ select: { id: true, name: true, status: true }, orderBy: { name: "asc" } }),
       ots: lista,
+      papel,
       viaturas: plano(viaturas),
       oficinas: fornecedores.filter((f) => RE_OFICINA.test(`${f.category || ""} ${f.name}`)),
       calendario: W.calendario(lista, hoje),
@@ -587,6 +624,7 @@ fleetRoutes.patch(
     if ("trab" in b) wo.trab = limparLinhas(b.trab, ["desc", "est", "nota"]).filter((t) => t.desc);
     if ("mat" in b) wo.mat = limparLinhas(b.mat, ["desc", "q", "un", "est", "qR", "qA"]).filter((m) => m.desc).map((m) => ({ ...m, est: W.ESTADOS_MATERIAL.includes(m.est) ? m.est : "Por entregar" }));
     if ("horas" in b) wo.horas = limparLinhas(b.horas, ["tec", "d", "ini", "fim"]).filter((h) => h.tec || h.ini || h.fim);
+    if ("rec" in b) wo.rec = KM.limparRececao(b.rec, wo.rec || {});
     const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v) || 0);
     const data = { workOrder: wo, technician: wo.tec || null };
     if ("laborCost" in b) data.laborCost = num(b.laborCost);
@@ -642,6 +680,84 @@ fleetRoutes.post(
       where: { id: x.id },
       data: { workOrder: wo, date: new Date(`${dm}T00:00:00Z`), ...(x.workOrderStatus === "Pedido" ? { workOrderStatus: "Marcado" } : {}) },
     });
+    res.json(plano(row));
+  })
+);
+
+// ── Plano v746 Frota fase 2: diagnóstico → cotação → validação → requisição → conciliação (protótipo v663) ──
+const CO = require("../services/fleet/compraOficina");
+
+/**
+ * O pedido de pagamento da OT: o ligado na OT, senão um pedido gravado a partir da OT
+ * (`typeData.otId`). Devolve { _cp (fase), _ped (pedido resumido), _aConc }.
+ */
+function compraDaOT(x, pedidos) {
+  const wo = x.workOrder || {};
+  const id = wo.comp?.rpId;
+  const p = (id && pedidos.find((q) => q.id === id)) || (!id && wo.diag && pedidos.find((q) => q.otId === x.id)) || null;
+  const w = p && !id ? { ...wo, comp: { rpId: p.id, rpNum: p.number, auto: true } } : wo;
+  return { _cp: CO.fase(w, p), _ped: p, _aConc: CO.aConciliar(w, p) };
+}
+
+/** Os papéis do utilizador no circuito: oficina, frota e Compras (o administrador tem todos). */
+async function papelOficina(req) {
+  if (String(req.user?.role || "").toLowerCase() === "admin") return { oficina: true, frota: true, compras: true };
+  const { checkUserPermission } = require("../services/permissionResolver");
+  const pode = async (m, a) => {
+    try {
+      return (await checkUserPermission(req.user?.sub, req.user?.role, m, a, "GET")).allowed === "true";
+    } catch {
+      return false;
+    }
+  };
+  const [oficina, frota, logistica, stock] = await Promise.all([pode("oficina", "edit"), pode("frota", "edit"), pode("logistica", "edit"), pode("stock", "manage")]);
+  return { oficina, frota, compras: logistica || stock };
+}
+
+/** Os pedidos de pagamento da Frota que se podem ligar à OT: os da mesma viatura, ainda não ligados a outra OT. */
+fleetRoutes.get(
+  "/workshop/:id/pedidos",
+  verOficina,
+  asyncHandler(async (req, res) => {
+    const x = await otOu404(req.params.id);
+    const v = x.vehicleId ? await prisma.fleetVehicle.findUnique({ where: { id: x.vehicleId }, select: { plate: true } }) : null;
+    const [pedidos, outras] = await Promise.all([pedidosFrota(), prisma.fleetIntervention.findMany({ where: { workOrderStatus: { not: null }, id: { not: x.id } }, select: { workOrder: true } })]);
+    const usados = new Set(outras.map((o) => o.workOrder?.comp?.rpId).filter(Boolean));
+    const m = v ? CP.norm(v.plate) : "";
+    const items = pedidos.filter((p) => !p.comb && !usados.has(p.id) && (p.otId === x.id || (m && p.viaturas.includes(m)))).sort((a, b) => Number(b.otId === x.id) - Number(a.otId === x.id) || b.data.localeCompare(a.data));
+    res.json({ items });
+  })
+);
+
+/** Um passo do circuito de compra da OT. */
+fleetRoutes.post(
+  "/workshop/:id/compra",
+  verOficina,
+  asyncHandler(async (req, res) => {
+    const x = await otOu404(req.params.id);
+    const b = req.body || {};
+    const acao = String(b.acao || "");
+    const papel = await papelOficina(req);
+    let pedido = null;
+    let dados = b;
+    if (acao === "ligar" || acao === "conc") {
+      const pedidos = await pedidosFrota();
+      const id = acao === "ligar" ? String(b.purchaseOrderId || "") : x.workOrder?.comp?.rpId || pedidos.find((q) => q.otId === x.id)?.id;
+      pedido = pedidos.find((q) => q.id === id) || null;
+      if (!pedido) throw erro(400, "Pedido de pagamento não encontrado (ou ainda em rascunho).");
+      if (acao === "ligar") {
+        const outra = await prisma.fleetIntervention.findFirst({ where: { id: { not: x.id }, workOrder: { path: ["comp", "rpId"], equals: pedido.id } }, select: { code: true } });
+        if (outra) throw erro(400, `O pedido ${pedido.number} já está ligado à ${outra.code}.`);
+        dados = { purchaseOrderId: pedido.id, number: pedido.number };
+      }
+    }
+    let wo = W.blocoOT(x.workOrder);
+    // gravado a partir da OT sem ligação explícita: liga antes de conciliar
+    if (acao === "conc" && !wo.comp?.rpId && pedido) wo = { ...wo, comp: { rpId: pedido.id, rpNum: pedido.number, d: new Date().toISOString(), por: nomeDe(req) } };
+    const R = CO.aplicar(wo, acao, dados, { por: nomeDe(req), porId: req.user.sub, papel, pedido });
+    const data = { workOrder: R.wo };
+    if (R.custos) Object.assign(data, R.custos);
+    const row = await prisma.fleetIntervention.update({ where: { id: x.id }, data });
     res.json(plano(row));
   })
 );
@@ -772,8 +888,8 @@ fleetRoutes.post(
 const CP = require("../services/fleet/combustivelPagamentos");
 const DOCS_FIN = require("../services/finance/documentos");
 
-/** Os pedidos de pagamento de combustível (Frota), resumidos. */
-async function pedidosCombustivel() {
+/** Os pedidos de pagamento da Frota (fora rascunhos, recusados e cancelados), resumidos; `comb` marca os de combustível. */
+async function pedidosFrota() {
   const L = await prisma.purchaseOrder.findMany({
     where: { deletedAt: null, requestType: "FROTA", status: { notIn: ["RASCUNHO", "NAO_APROVADO", "CANCELADO"] } },
     select: {
@@ -785,15 +901,21 @@ async function pedidosCombustivel() {
     orderBy: { createdAt: "desc" },
     take: 3000,
   });
-  return L.filter(CP.eCombustivel).map((o) => {
+  return L.map((o) => {
     const meta = new Map((Array.isArray(o.typeData?.faturas) ? o.typeData.faturas : []).map((f) => [f.attId, f]));
-    return CP.resumoPedido({
-      ...o,
-      pagamentos: o.paymentPlan?.installments || [],
-      temFatura: (o.requisition?.attachments || []).some((a) => ["Fatura", "Autofaturação"].includes(DOCS_FIN.tipoDoAnexo(a.fileName, meta.get(a.id)))),
-    });
+    return {
+      ...CP.resumoPedido({
+        ...o,
+        pagamentos: o.paymentPlan?.installments || [],
+        temFatura: (o.requisition?.attachments || []).some((a) => ["Fatura", "Autofaturação"].includes(DOCS_FIN.tipoDoAnexo(a.fileName, meta.get(a.id)))),
+      }),
+      comb: CP.eCombustivel(o),
+    };
   });
 }
+
+/** Os pedidos de pagamento de combustível (Frota), resumidos. */
+const pedidosCombustivel = async () => (await pedidosFrota()).filter((p) => p.comb);
 
 const kzFmt = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -897,6 +1019,49 @@ fleetRoutes.put(
     if (!w || !w.active) return res.status(400).json({ error: "VALIDACAO", message: "Escolha um armazém ativo." });
     await prisma.companySetting.upsert({ where: { key: PF.KEY }, update: { value: { armazemId: id } }, create: { key: PF.KEY, value: { armazemId: id } } });
     res.json({ ok: true, armazemId: id });
+  })
+);
+
+// ── Plano v746 Frota fase 2: Relatórios (V14) e Histórico por Viatura (V3B) ──
+const RF = require("../services/fleet/relatoriosFrota");
+const periodoDe = (q, padraoDe) => {
+  const ate = dataOk(q.ate) || hojeIso();
+  const de = dataOk(q.de) || padraoDe(ate);
+  return de > ate ? { de: ate, ate: de } : { de, ate };
+};
+
+fleetRoutes.get(
+  "/relatorios",
+  verFrota,
+  asyncHandler(async (req, res) => {
+    const { de, ate } = periodoDe(req.query, (a) => `${a.slice(0, 7)}-01`);
+    const grupo = ["v", "c", "o"].includes(req.query.grupo) ? req.query.grupo : "v";
+    const [dados, obras] = await Promise.all([carregarTudo(), prisma.project.findMany({ select: { id: true, code: true, name: true } })]);
+    res.json(RF.relatorio({ ...dados, obras }, { de, ate, grupo }));
+  })
+);
+
+fleetRoutes.get(
+  "/historico/:id",
+  verFrota,
+  asyncHandler(async (req, res) => {
+    const dados = await carregarTudo();
+    const v = dados.viaturas.find((x) => x.id === req.params.id);
+    if (!v) return res.status(404).json({ error: "NOT_FOUND" });
+    const de = dataOk(req.query.de);
+    const ate = dataOk(req.query.ate);
+    // os pedidos de pagamento de Frota desta viatura (informativos)
+    const ped = await prisma.purchaseOrder.findMany({
+      where: { deletedAt: null, requestType: "FROTA", status: { notIn: ["RASCUNHO", "NAO_APROVADO", "CANCELADO"] } },
+      select: { number: true, status: true, description: true, supplierName: true, totalValue: true, typeData: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 3000,
+    });
+    const m = CP.norm(v.plate);
+    const pagamentos = ped
+      .filter((o) => CP.viaturasDoPedido(o).includes(m))
+      .map((o) => ({ number: o.number, data: o.createdAt.toISOString().slice(0, 10), descricao: [o.typeData?.natureza, o.description].filter(Boolean).join(" · "), fornecedor: o.supplierName, valor: Number(o.totalValue || 0), estado: o.status }));
+    res.json({ viatura: { id: v.id, plate: v.plate, code: v.code, brand: v.brand, model: v.model, kind: v.kind, odometer: v.odometer, unit: v.unit, status: v.status }, periodo: { de, ate }, ...RF.historico(v, dados, { de, ate, pagamentos }) });
   })
 );
 
@@ -1037,6 +1202,57 @@ fleetRoutes.delete(
     if (atual.photos && typeof atual.photos === "object") data.photos = Object.fromEntries(Object.entries(atual.photos).filter(([, u]) => u !== url));
     if (atual.photo === url) data.photo = null;
     const row = await prisma[cfg.model].update({ where: { id: atual.id }, data });
+    res.json(plano(row));
+  })
+);
+
+/** Ficha da viatura › «Registar no imobilizado» (para as viaturas gravadas antes da ligação). */
+fleetRoutes.post(
+  "/vehicles/:id/imobilizado",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const v = await prisma.fleetVehicle.findUnique({ where: { id: req.params.id } });
+    if (!v) throw erro(404, "Viatura não encontrada.");
+    if (IMF.deTerceiros(v)) throw erro(400, "Viatura alugada / de terceiros: não entra no imobilizado.");
+    if (!(Number(v.acquisitionValue) > 0)) throw erro(400, "Indique primeiro o valor de aquisição na ficha da viatura.");
+    const b = await prisma.$transaction((tx) => registarNoImobilizado(tx, v, nomeDe(req)));
+    if (!b) throw erro(400, "Não foi possível registar: a classe da viatura não existe nas classes do Imobilizado.");
+    res.status(201).json({ id: b.id, code: b.code });
+  })
+);
+
+/** Oficina › receção da viatura: fotografias da chegada. */
+fleetRoutes.post(
+  "/workshop/:id/rec/foto",
+  editarOficina,
+  enviar.single("file"),
+  asyncHandler(async (req, res) => {
+    const x = await otOu404(req.params.id);
+    if (!req.file) throw erro(400, "Escolha a fotografia.");
+    if (!/^image\//i.test(req.file.mimetype || "")) throw erro(400, "Só imagens.");
+    const ext = (path.extname(req.file.originalname || "").toLowerCase() || ".jpg").replace(/[^.a-z0-9]/g, "");
+    const url = await uploadToSupabase(`frota/workshop/${x.id}/rececao-${Date.now()}${ext}`, req.file.buffer, req.file.mimetype);
+    const wo = W.blocoOT(x.workOrder);
+    const rec = wo.rec || KM.limparRececao({});
+    rec.fotos = [...(rec.fotos || []), { url, nome: String(req.file.originalname || "foto").slice(0, 160), d: new Date().toISOString(), por: nomeDe(req) }];
+    const row = await prisma.fleetIntervention.update({ where: { id: x.id }, data: { workOrder: { ...wo, rec } } });
+    res.json(plano(row));
+  })
+);
+
+/** Oficina › compra da OT: as Compras anexam o mapa comparativo (PDF, imagem ou folha de cálculo). */
+fleetRoutes.post(
+  "/workshop/:id/compra/mapa",
+  verOficina,
+  enviar.single("file"),
+  asyncHandler(async (req, res) => {
+    const x = await otOu404(req.params.id);
+    if (!req.file) throw erro(400, "Escolha o ficheiro.");
+    if (!TIPOS_FICHEIRO.test(req.file.mimetype || "") && !/\.(xlsx|xls)$/i.test(req.file.originalname || "")) throw erro(400, "Só PDF, imagem ou folha de cálculo.");
+    const ext = (path.extname(req.file.originalname || "").toLowerCase() || ".pdf").replace(/[^.a-z0-9]/g, "");
+    const url = await uploadToSupabase(`frota/workshop/${x.id}/mapa-${Date.now()}${ext}`, req.file.buffer, req.file.mimetype);
+    const R = CO.aplicar(W.blocoOT(x.workOrder), "cot", { mapa: { nome: req.file.originalname || "mapa", url } }, { por: nomeDe(req), porId: req.user.sub, papel: await papelOficina(req) });
+    const row = await prisma.fleetIntervention.update({ where: { id: x.id }, data: { workOrder: R.wo } });
     res.json(plano(row));
   })
 );

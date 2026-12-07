@@ -113,7 +113,7 @@ function abrir(s, tipo = "") {
                   .map(
                     (a) => `<li style="display:flex;gap:.5rem;align-items:center;padding:.2rem 0">
                   <span class="fx2-mut" style="min-width:7rem">${esc(a.tipo || "Documento")}</span>
-                  <a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "")}" data-file-category="${esc(a.tipo || "Seguro")}">📎 ${esc(a.nome || "documento")}</a>
+                  <a href="${esc(getAssetUrl(a.url))}" target="_blank" rel="noopener" data-file-view data-file-name="${esc(a.nome || "")}" data-file-category="${esc(a.tipo || "Seguro")}"><span class="material-symbols-outlined fx-ic" aria-hidden="true">attach_file</span>${esc(a.nome || "documento")}</a>
                   ${S.podeEditar ? `<button type="button" class="finance-btn finance-btn--sm" data-sgdocdel="${esc(a.url)}" title="Retirar">×</button>` : ""}</li>`
                   )
                   .join("")}</ul>`

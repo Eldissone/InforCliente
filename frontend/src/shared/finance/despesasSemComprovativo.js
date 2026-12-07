@@ -139,6 +139,13 @@ export async function render() {
     acts.querySelector("[data-dscnova]").onclick = () => abrirDespesa(null, { onSaved: recarregarRegisto });
   }
   if (new URLSearchParams(location.search).get("ver") === "linhas") S.tab = "lin";
+  // Atalho do Dashboard («＋ Nova Despesa sem Comprovante»): abre logo a ficha nova
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("nova") === "1") {
+    qs.delete("nova");
+    history.replaceState(null, "", `${location.pathname}${qs.toString() ? `?${qs}` : ""}`);
+    if (podeRegistar()) setTimeout(() => abrirDespesa(null, { onSaved: recarregarRegisto }), 0);
+  }
   const el = root();
   el.addEventListener("click", (e) => {
     const tb = e.target.closest("[data-dsctab]");

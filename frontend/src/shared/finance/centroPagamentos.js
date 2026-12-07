@@ -91,6 +91,11 @@ function canPay() {
   return can("financeiro", "edit") || can("financeiro", "approve") || can("financeiro", "manage");
 }
 
+/** Eliminar uma requisição: quem tem a permissão «Eliminar» dos Pedidos de Pagamento. */
+function canDeleteOrder() {
+  return can("pedidosExtras", "delete");
+}
+
 function canApproveOrder() {
   return can("pedidosExtras", "approve") || can("financeiro", "approve") || can("financeiro", "edit");
 }
@@ -687,7 +692,7 @@ function renderTable() {
                 </button>
                 ${
                   showBankIcon
-                    ? `<button type="button" class="fcp-bk${hasBank ? " ok" : " miss"}" data-cpbank="${esc(r.rowId)}" title="${hasBank ? "Conciliado com o extrato bancário — clique para ver" : "Pago, ainda sem movimento bancário conciliado — clique para ver"}">🏦</button>`
+                    ? `<button type="button" class="fcp-bk${hasBank ? " ok" : " miss"}" data-cpbank="${esc(r.rowId)}" title="${hasBank ? "Conciliado com o extrato bancário — clique para ver" : "Pago, ainda sem movimento bancário conciliado — clique para ver"}"><span class="material-symbols-outlined fx-ic" aria-hidden="true">account_balance</span></button>`
                     : ""
                 }
               </td>
@@ -1070,6 +1075,7 @@ function openOrderDetailModal(orderId) {
           ${showPay ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-rpdact="pagar">Registar pagamento</button>` : ""}
           ${o.onHold ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--primary" data-rpdact="retomar">Retomar</button>` : `<button type="button" class="finance-btn finance-btn--sm" data-rpdact="pausar">Pôr em pausa</button>`}
           <a class="finance-btn finance-btn--sm" href="/Financeiro/novoPedido?id=${encodeURIComponent(o.id)}">Editar</a>
+          ${canDeleteOrder() && !(num(o.paidAmount) > 0) ? `<button type="button" class="finance-btn finance-btn--sm finance-btn--danger" data-rpdact="eliminar" title="Eliminar esta requisição (com motivo; fica em Registos Apagados)">Eliminar</button>` : ""}
         </div>
       </div>
 
@@ -1272,6 +1278,24 @@ function openOrderDetailModal(orderId) {
           if (act === "pagar") {
             closeModal();
             openPayModal(r.rawPayItem, { onSaved: load, cards: cardsList() });
+            return;
+          }
+          if (act === "eliminar") {
+            const o = r.order;
+            const motivo = window.prompt(`Eliminar a requisição ${o.number}. Indique o motivo (fica no histórico e em Registos Apagados):`, "");
+            if (motivo === null) return;
+            if (motivo.trim().length < 3) {
+              toast("Indique o motivo (pelo menos 3 letras).", { type: "error" });
+              return;
+            }
+            try {
+              await apiRequest(`/purchase-orders/${encodeURIComponent(orderId)}/delete-with-reason`, { method: "POST", body: { reason: motivo.trim() } });
+              toast(`Requisição ${o.number} eliminada.`, { type: "success" });
+              closeModal();
+              await load();
+            } catch (err) {
+              toast(err?.data?.message || err.message || "Não foi possível eliminar.", { type: "error" });
+            }
             return;
           }
           try {

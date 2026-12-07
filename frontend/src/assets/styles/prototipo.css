@@ -2444,6 +2444,8 @@ button.fx2-k:hover {
   background: #fffbeb;
 }
 
+.fcp-bk .fx-ic { margin: 0; font-size: 14px; vertical-align: -2px; }
+
 .fcp-doc {
   display: inline-flex;
   align-items: center;
@@ -3074,9 +3076,17 @@ body.jl-aberta{overflow:hidden}
 /* ─── Protótipo v746: tabelas compactas (uma informação por coluna, ordenar no cabeçalho) ─── */
 table.t746 { font-size: 12.5px; }
 table.t746 th,
-table.t746 td { padding: 4px 8px !important; line-height: 1.3; white-space: nowrap; vertical-align: middle; }
+table.t746 td { padding: 3px 6px !important; line-height: 1.3; white-space: nowrap; vertical-align: middle; }
 table.t746 th[data-t5sort]:hover { color: var(--pt-brand2); }
-table.t746 .fcal-pill { font-size: 10.5px; padding: 1px 7px; }
+table.t746 :is(.fcal-pill, .pill, .chip) { font-size: 10.5px; padding: 1px 7px; }
+table.t746 .finance-btn { padding: 1px 8px; min-height: 0; height: auto; line-height: 18px; font-size: 11.5px; }
+/* uma linha por célula: se a tabela não couber, corre na horizontal em vez de partir as linhas */
+.fx2-tw:has(> table.t746) { overflow-x: auto; }
+/* textos longos numa só linha, cortados com «…» (o texto todo aparece ao passar o rato) */
+table.t746 td:is(.t2-desc, .t746-corta) { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+table.t746 td.t2-desc { max-width: 150px; }
+/* células de trabalho (botões, ligações de conciliação, caixas) podem partir, para a tabela caber no ecrã */
+table.t746 td:has(button, select, input) { white-space: normal; }
 
 /* ─── Stock › Armazéns (protótipo V.sarmg): cartões por armazém ─── */
 .sarm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 12px; }
@@ -3122,3 +3132,7 @@ table.t746 .fcal-pill { font-size: 10.5px; padding: 1px 7px; }
 .cp-chat { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .cp-msg { background: #f1f5f9; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; max-width: 80%; }
 .cp-msg.comp { background: #ecfdf5; align-self: flex-end; }
+
+/* Eliminar (ficha da requisição): botão em vermelho */
+.finance-btn.finance-btn--danger { color: #b42318 !important; border-color: #f3c0bb !important; }
+.finance-btn.finance-btn--danger:hover { background: #fef3f2; }

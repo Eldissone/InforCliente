@@ -18,6 +18,8 @@ import {
     aplicarMovimento,
     movimentoDoPedido,
     marcarJaPago,
+    fillItemRows,
+    ligarOrdemTrabalho,
 } from "/shared/purchaseOrderForm.js";
 import { apiUpload } from "/services/api.js";
 
@@ -421,6 +423,21 @@ function preencherLinhaDoEndereco() {
         if (![...nEl.options].some((o) => o.value === nat)) nEl.add(new Option(nat, nat));
         nEl.value = nat;
         nEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    // Oficina › OT › «Gerar Requisição de Compra»: as linhas da cotação e a ligação à OT
+    const ot = (q.get("ot") || "").trim();
+    if (ot) ligarOrdemTrabalho(ot, q.get("otCode") || "");
+    let linhas = null;
+    try {
+        linhas = q.get("linhas") ? JSON.parse(q.get("linhas")) : null;
+    } catch {
+        linhas = null;
+    }
+    if (Array.isArray(linhas) && linhas.length) {
+        fillItemRows(linhas.slice(0, 80));
+        const obs = (q.get("obs") || "").trim();
+        const j = document.getElementById("ccPedidoJust");
+        if (obs && j && !j.value) j.value = obs;
     }
     if (/^\d{4}-\d{2}-\d{2}$/.test(venc)) {
         const d = document.getElementById("ccPedidoData");

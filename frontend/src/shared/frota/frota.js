@@ -442,13 +442,30 @@ function formViatura(o = { tipologia: "VIATURA", unit: "KM", ownership: "PROPRIA
 
 // ─── Motorista (ENT.fmot + v664 fotografia) ───────────────────────────────────
 
+/** O KPI de Conservação do motorista (protótipo v656). */
+function kpiPill(k) {
+  if (!k || !k.cls) return `<span class="fx2-mut">sem dados</span>`;
+  return `<span title="${esc(`Higiene ${k.hi ?? "—"} / ${k.he ?? "—"} · acidentes ${k.ac} · multas ${k.mu} · uso indevido/danos ${k.uso} · consumo fora do normal ${k.ca} · faltas na receção ${k.fal}`)}">${pill(`${k.sc} · ${k.cls}`, k.tom)}</span>`;
+}
+
 function formMotorista(o = { status: "Ativo", licenseCategory: "B" }) {
+  // Plano v746 Frota fase 2 (protótipo v656): Histórico e KPI do Motorista
   const hist = () => {
     if (!o.id) return "";
-    const A = S.d.abastecimentos.filter((x) => x.driverId === o.id);
-    const O = S.d.ocorrencias.filter((x) => x.driverId === o.id);
+    const k = o._kpi || {};
     const V = S.d.viaturas.filter((v) => v.driverId === o.id).map((v) => v.plate);
-    return `<section class="fx2-blk fr-sec"><h3>Historial</h3><p style="margin:0">${A.length} abastecimento(s) · ${fmt0(A.reduce((s, a) => s + Number(a.liters || 0), 0))} L · ${O.length} ocorrência(s)${O.length ? `: ${O.slice(0, 6).map((x) => esc(`${x.type} ${fmtData(x.date)}`)).join(", ")}` : ""}${V.length ? ` · motorista habitual de ${esc(V.join(", "))}` : ""}</p></section>`;
+    const nt = (v) => (v ? v.toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—");
+    const H = o._hist || [];
+    return `<section class="fx2-blk fr-sec"><h3>Histórico e KPI do Motorista</h3>
+      <p style="margin:0 0 .5rem">${kpiPill(k)} <span class="fx2-mut">· ${k.nI || 0} receção(ões) na oficina · higiene interior ${nt(k.hi)}/5 · exterior ${nt(k.he)}/5 · ${k.ac || 0} acidente(s) · ${k.mu || 0} multa(s) · ${k.uso || 0} uso indevido / danos · ${k.ca || 0} consumo(s) fora do normal · ${k.fal || 0} falta(s) na receção${V.length ? ` · motorista habitual de ${esc(V.join(", "))}` : ""}</span></p>
+      ${
+        H.length
+          ? `<div class="fx2-tw"><table class="fx2-t"><thead><tr><th>Data</th><th>Viatura</th><th>Registo</th><th>Detalhe</th></tr></thead><tbody>${H.map(
+              (h) => `<tr><td>${fmtData(h.d)}</td><td>${esc(vMat(h.vehicleId) || "")}</td><td>${h.abre?.[0] === "ot" ? `<a href="/frota/ordens?ot=${esc(h.abre[1])}">${esc(h.tipo)}</a>` : esc(h.tipo)}</td><td class="fx2-mut">${esc(h.det)}</td></tr>`
+            ).join("")}</tbody></table></div>`
+          : `<p class="fx2-mut">Sem registos.</p>`
+      }
+      <p class="fcal-nota">O KPI parte de 100: a higiene média nas receções da oficina soma ou tira; tiram-se 15 por acidente, 10 por multa, 8 por uso indevido ou danos, 5 por consumo fora do normal e 2 por cada falta ou dano encontrado na receção.</p></section>`;
   };
   formRegisto({
     col: "drivers",
@@ -871,6 +888,8 @@ const REGISTOS = [
   ["/frota/seguros", "verified_user", "Seguros"],
   ["/frota/pneus", "tire_repair", "Pneus"],
   ["/frota/pecas", "inventory_2", "Peças e Stock"],
+  ["/frota/historico", "history", "Histórico por Viatura"],
+  ["/frota/relatorios", "analytics", "Relatórios"],
   ["/frota/custos", "price_check", "Custos por Viatura"],
   ["/frota/alertas", "notifications_active", "Alertas"],
 ];
@@ -1034,7 +1053,7 @@ function vistaMotoristas() {
     ])}
     <div class="fcal-filtros">${pesquisa(S, "nome, carta, telefone…")}${select("e", S.e, lista(["Ativo", "Inativo"]), "Todos")}</div>
     ${tabela(
-      ["", "Nome", "Código", "Carta", "Categoria", "Validade", "Telefone", "Viatura Atribuída", "Estado", ""],
+      ["", "Nome", "Código", "Carta", "Categoria", "Validade", "Telefone", "Viatura Atribuída", "Estado", "KPI de Conservação", ["Higiene Int. / Ext.", "r"], ["Ocorr. / Multas", "r"], ""],
       Lx.map((m) =>
         linha("frm", m.id, [
           `<td style="width:46px">${avM(m, 36)}</td>`,
@@ -1046,6 +1065,9 @@ function vistaMotoristas() {
           `<td class="fx2-mut">${esc(m.phone || "")}</td>`,
           `<td class="fx2-mut">${esc(viatDe(m.id) || "—")}</td>`,
           `<td>${pill(m.status, m.status === "Ativo" ? "good" : "slate")}</td>`,
+          `<td>${kpiPill(m._kpi)}</td>`,
+          `<td class="r">${m._kpi?.hi ? m._kpi.hi.toLocaleString("pt-PT") : "—"} / ${m._kpi?.he ? m._kpi.he.toLocaleString("pt-PT") : "—"}</td>`,
+          `<td class="r">${(m._kpi?.ac || 0) + (m._kpi?.uso || 0)} / ${m._kpi?.mu || 0}</td>`,
           `<td>${pode("edit") ? `<label class="finance-btn fr-foto-btn" data-frm-stop title="Carregar ou trocar a fotografia"><span class="material-symbols-outlined">photo_camera</span> ${m.photo ? "Trocar" : "Fotografia"}<input type="file" accept="image/*" hidden data-frmfoto="${esc(m.id)}"></label>` : ""}</td>`,
         ])
       ),
@@ -1699,7 +1721,20 @@ function vpFicha(v, sub) {
   const t1 = [R("Tipologia", tip), R("Empresa proprietária", v.company), R("Código", v.code), R("Matrícula", v.plate), R("Marca", v.brand), R("Modelo", v.model), R("Versão", d.versao), R("Tipo de viatura", v.kind), R("Categoria", d.categoria), R("Tipo de utilização", d.utilizacao), R("Ano", v.year), R("Data da matrícula", d.dataMat && fmtData(d.dataMat)), R("Cor", d.cor), R("N.º de chassis (VIN)", d.vin), R("N.º de motor", d.motor), R("Data de entrada", d.dataEntrada && fmtData(d.dataEntrada)), R("Km inicial", d.kmInicial !== undefined ? fmt0(d.kmInicial) : ""), R("Valor de aquisição", v.acquisitionValue ? fmt(v.acquisitionValue) : ""), R("Vendedor", d.vendedor), R("Propriedade", prop), R("Atribuída a", v.assignedTo), R("Base", d.base), R("Departamento", d.departamento)].join("");
   const t2 = [R("Combustível", v.fuel), R("Cilindrada (cc)", d.cilindrada), R("Potência (cv)", d.potencia), R("Caixa", d.caixa), R("Tração", d.tracao), R("Lugares", d.lugares), R("Peso bruto (kg)", d.pbt), R("Tara (kg)", d.tara), R("Carga útil (kg)", d.carga), R("Depósito (L)", v.tankCapacity), R(`Consumo de referência (${un(v) === "h" ? "L/h" : "L/100"})`, v.refConsumption), R("Eixos", eixo), R("Pneus suplentes", d.suplentes), R("Pneus frente", d.pnF), R("Pneus trás", d.pnT), R("Jante", [d.jante, d.janteMed].filter(Boolean).join(" ")), R("Fixação da roda", d.furos), R("Pressão frente / trás", [d.prF, d.prT].filter(Boolean).join(" / ")), R("Marca dos pneus", d.pnMarca), R("Rastreador / GPS", d.gps), R("Extintor (validade)", d.extintor && fmtData(d.extintor)), R("Kit de segurança", d.kit), R("Capacidade / equipamento", d.capac), R("Dimensões", d.dim), R("Utilização", v.odometer !== null && v.odometer !== undefined ? `${fmt0(v.odometer)} ${un(v)}` : "")].join("");
   return `<section class="fx2-blk"><h3 style="display:flex;align-items:center">Ficha Técnica ${pode("edit") ? `<button type="button" class="finance-btn finance-btn--primary" style="margin-left:auto" data-frficha>✎ Editar Ficha</button>` : ""}</h3>
-    <div class="fx2-cols"><table class="fx2-t fr-kv">${t1}</table><table class="fx2-t fr-kv">${t2}</table></div></section>`;
+    <div class="fx2-cols"><table class="fx2-t fr-kv">${t1}</table><table class="fx2-t fr-kv">${t2}</table></div></section>
+    ${secaoImobilizado(v)}`;
+}
+
+/** Plano v746 Frota fase 2 (protótipo): o bem do Imobilizado da viatura. */
+function secaoImobilizado(v) {
+  const b = v._imob;
+  if (b)
+    return `<section class="fx2-blk"><h3>Imobilizado</h3>
+      <div class="fr-imob"><div><span>Bem</span><b>${esc(b.code)}</b><small>${esc(b.assetClass)}</small></div><div><span>Valor (com melhorias)</span><b>${fmt(b.valor)}</b></div><div><span>Amortização mensal</span><b>${fmt(b.mensal)}</b></div><div><span>Amortização acumulada</span><b>${fmt(b.acum)}</b></div><div><span>Valor atual</span><b>${fmt(b.vlc)}</b>${b.fim ? `<small>amortizada até ${fmtData(b.fim)}</small>` : ""}</div></div>
+      ${can("financeiro", "view") ? `<a class="finance-btn" style="margin-top:.5rem;display:inline-flex" href="/Financeiro/imobilizado?bem=${esc(b.id)}">Abrir no imobilizado</a>` : ""}</section>`;
+  if (v._imobFora) return `<section class="fx2-blk"><h3>Imobilizado</h3><p class="fx2-mut" style="margin:0">Viatura alugada / de terceiros: não entra no imobilizado.</p></section>`;
+  return `<section class="fx2-blk"><h3>Imobilizado</h3><p class="fx2-mut" style="margin:0 0 .5rem">Esta viatura ainda não está registada como bem do imobilizado.${Number(v.acquisitionValue) > 0 ? ` Entra como «${esc(v._imobClasse || "")}», afeta à Frota.` : " Indique o valor de aquisição na ficha: ao gravar, o bem é criado no imobilizado."}</p>
+    ${pode("edit") && Number(v.acquisitionValue) > 0 ? `<button type="button" class="finance-btn finance-btn--primary" data-frimob>Registar no imobilizado</button>` : ""}</section>`;
 }
 
 function vistaViatura() {
@@ -1763,6 +1798,15 @@ async function acaoViatura(e) {
   }
   if (t.closest("[data-frficha]")) {
     formViatura(v);
+    return true;
+  }
+  if (t.closest("[data-frimob]")) {
+    apiRequest(`/fleet/vehicles/${v.id}/imobilizado`, { method: "POST" })
+      .then(async (r) => {
+        toast(`Bem ${r.code} criado no imobilizado.`, { type: "success" });
+        await carregar();
+      })
+      .catch((er) => toast(er.message || "Não foi possível registar.", { type: "error" }));
     return true;
   }
   const nv = t.closest("[data-frnovo]");
@@ -2034,7 +2078,128 @@ function vistaPecas() {
     ${P.saidas.length ? `<section class="fx2-blk" style="padding:0"><h3 style="padding:.8rem 1rem 0">Saídas e devoluções (manutenções)</h3>${tabela(["Data", "OS", "Peça", ["Qtd", "r"], ["Custo", "r"], "Armazém", "Nota"], P.saidas.map((m) => `<tr><td>${fmtData(m.data)}</td><td><b>${esc(m.os)}</b></td><td>${esc([m.sku, m.produto].filter(Boolean).join(" · "))}</td><td class="r">${m.tipo === "RETURN" ? "−" : ""}${fmt0(m.quantidade)} ${esc(m.un || "")}</td><td class="r">${m.custo ? fmt(m.custo) : "—"}</td><td class="fx2-mut">${esc(m.armazem || "")}</td><td class="fx2-mut">${esc(m.notas || "")}</td></tr>`), "")}</section>` : ""}`;
 }
 
+
+// ─── Histórico por Viatura (V3B) e Relatórios (V14) — plano v746 Frota fase 2 ───
+
+const HTIPOS = [["gas", "Pagamentos", "neu"], ["fab", "Abastecimentos", "good"], ["fint", "Manutenções", "warn"], ["comp", "Componentes", "warn"], ["focr", "Ocorrências e Avarias", "bad"], ["fpneu", "Pneus", "neu"], ["doc", "Documentos e Seguros", "neu"]];
+const hojeK = () => S.d?.hoje || new Date().toISOString().slice(0, 10);
+const botoesPeriodo = (P) => `<span class="finance-seg">${P.map(([l, a, b]) => `<button type="button" class="${(S.de || "") === a && (S.ate || "") === b ? "active" : ""}" data-frper="${a}|${b}">${esc(l)}</button>`).join("")}</span>`;
+
+function vistaHistorico() {
+  if (!S.v) {
+    const V = S.d.viaturas.filter(ativa).slice().sort((a, b) => String(a.plate).localeCompare(String(b.plate)));
+    return `<div class="fcal-filtros">${filtroViatura()}</div><section class="fx2-blk"><p class="fx2-mut">Escolha a viatura (ou o trailer) para ver todo o seu percurso na empresa.</p><div class="fr-nbg">${V.map((v) => `<button type="button" class="fr-nb" data-frhv="${esc(v.id)}"><span class="material-symbols-outlined">local_shipping</span><b>${esc(v.plate)}</b><span>${esc([v.brand, v.model].filter(Boolean).join(" "))}${v.tipologia === "TRAILER" ? " · trailer" : ""}</span></button>`).join("")}</div></section>`;
+  }
+  const chave = `${S.v}|${S.de || ""}|${S.ate || ""}`;
+  if (!S.hist || S.hist.chave !== chave) {
+    if (!S.histPedido || S.histPedido !== chave) {
+      S.histPedido = chave;
+      const q = new URLSearchParams();
+      if (S.de) q.set("de", S.de);
+      if (S.ate) q.set("ate", S.ate);
+      apiRequest(`/fleet/historico/${encodeURIComponent(S.v)}?${q}`)
+        .then((r) => (S.hist = { chave, ...r }))
+        .catch((e) => (S.hist = { chave, erro: e.data?.message || e.message }))
+        .finally(() => desenhar());
+    }
+    return `<div class="fcal-filtros">${filtroViatura()}</div>${vazio("A carregar o histórico…")}`;
+  }
+  const H = S.hist;
+  if (H.erro) return erro(H.erro);
+  const v = vById(S.v) || H.viatura;
+  if (!S.htp) S.htp = new Set(HTIPOS.map(([k]) => k));
+  const E = H.eventos.filter((e) => S.htp.has(e.t) && filtroQ([e.titulo, e.desc].join(" ")));
+  const cat = (c) => H.porCategoria.find((x) => x.categoria === c)?.valor || 0;
+  const AL = (S.ov?.alertas || []).filter((a) => a.vid === S.v);
+  const h = hojeK();
+  return `
+    <div class="fcal-filtros">${filtroViatura()}${pesquisa(S, "pesquisar no histórico…")}${filtroDatas()}${botoesPeriodo([["Tudo", "", ""], ["Este ano", `${h.slice(0, 4)}-01-01`, h], ["12 meses", somaDias(h, -365), h]])}</div>
+    <section class="fx2-blk"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div><div class="fx2-mut">${esc(v.code || "")} · ${esc(v.kind || "")}</div><h3 style="margin:2px 0">${esc([v.plate, v.brand, v.model].filter(Boolean).join(" · "))}</h3><div class="fx2-mut">${v.odometer !== null && v.odometer !== undefined ? `${fmt0(v.odometer)} ${v.unit === "HORAS" ? "h" : "km"} atuais` : "sem leitura"}</div></div><span style="margin-left:auto">${pill(v.status || "—", v.status === "Operacional" ? "good" : "warn")}</span> <a class="finance-btn" href="/frota/viatura?id=${esc(v.id)}">Abrir a viatura</a></div></section>
+    ${kpis([
+      { tom: "neu", titulo: "Custo total no período", valor: fmt(H.total), nota: H.custoKm ? `${fmt(H.custoKm)} / km` : "" },
+      { tom: "neu", titulo: "Combustível", valor: fmt(cat("Combustível")), nota: `${fmt0(H.litros)} L${H.consumoMedio ? ` · média ${H.consumoMedio} L/100 km` : ""}` },
+      { tom: "neu", titulo: "Manutenção e Reparação", valor: fmt(cat("Manutenção e Reparação")), nota: `${H.contagem.fint} intervenção(ões)` },
+      { tom: "neu", titulo: "Pneus", valor: fmt(cat("Pneus")), nota: `${H.pneusMontados} montado(s)` },
+      { tom: H.contagem.focr ? "warn" : "good", titulo: "Ocorrências e Avarias", valor: H.contagem.focr, nota: fmt(cat("Ocorrências e Sinistros")) },
+      { tom: "neu", titulo: "Km no período", valor: H.km ? fmt0(H.km) : "—", nota: AL.length ? `${AL.length} alerta(s)` : "" },
+    ])}
+    <section class="fx2-blk" style="padding:0"><h3 style="padding:.8rem 1rem 0">Custos por Natureza</h3>${tabela(["Natureza", ["Valor", "r"], ["%", "r"]], H.porCategoria.map((c) => `<tr><td>${esc(c.categoria)}</td><td class="r">${fmt(c.valor)}</td><td class="r fx2-mut">${c.pct}%</td></tr>`), "Sem custos no período.")}</section>
+    <div class="fx2-chips">${HTIPOS.map(([k, l]) => `<button type="button" class="fx2-chip${S.htp.has(k) ? " on" : ""}" data-frht="${k}"><span>${esc(l)}</span><b>${H.contagem[k] || 0}</b></button>`).join("")}<span class="fx2-mut">${E.length} registo(s)</span></div>
+    <section class="fx2-blk" style="padding:0">${tabela(["Data", "Tipo", "Descrição", ["Km / h", "r"], ["Valor", "r"]], E.map((e) => `<tr${e.abre ? ` style="cursor:pointer" data-${e.abre[0]}="${esc(e.abre[1])}"` : ""}><td>${fmtData(e.d)}</td><td>${pill(e.titulo, (HTIPOS.find(([k]) => k === e.t) || [])[2] || "neu")}</td><td class="fx2-mut" style="white-space:normal">${esc(e.desc || "")}</td><td class="r">${e.km !== null && e.km !== undefined ? fmt0(e.km) : "—"}</td><td class="r">${e.valor ? fmt(e.valor) : "—"}</td></tr>`), "Sem registos com estes filtros.")}</section>
+    <p class="fcal-nota">Os pagamentos do Centro de Pagamentos aparecem só para consulta: o custo conta pelos registos da frota (abastecimentos, manutenções, pneus…).</p>
+    ${vById(S.v)?._posicoes ? `<section class="fx2-blk"><h3>Esquema de Pneus Atual</h3>${pnMapa(vById(S.v))}</section>` : ""}`;
+}
+
+function vistaRelatorios() {
+  const h = hojeK();
+  if (!S.de && !S.ate && !S.relIni) {
+    S.relIni = true;
+    S.de = `${h.slice(0, 7)}-01`;
+    S.ate = h;
+  }
+  S.rg = S.rg || "v";
+  const chave = `${S.de || ""}|${S.ate || ""}|${S.rg}`;
+  if (!S.rel || S.rel.chave !== chave) {
+    if (S.relPedido !== chave) {
+      S.relPedido = chave;
+      const q = new URLSearchParams({ grupo: S.rg });
+      if (S.de) q.set("de", S.de);
+      if (S.ate) q.set("ate", S.ate);
+      apiRequest(`/fleet/relatorios?${q}`)
+        .then((r) => (S.rel = { chave, ...r }))
+        .catch((e) => (S.rel = { chave, erro: e.data?.message || e.message }))
+        .finally(() => desenhar());
+    }
+    return vazio("A preparar o relatório…");
+  }
+  const R = S.rel;
+  if (R.erro) return erro(R.erro);
+  const tri = (() => {
+    const x = new Date(`${h.slice(0, 7)}-01T00:00:00Z`);
+    x.setUTCMonth(x.getUTCMonth() - 2);
+    return x.toISOString().slice(0, 10);
+  })();
+  const nome = S.rg === "v" ? "Viatura" : S.rg === "c" ? "Categoria" : "Obra";
+  const tend = (t) => (t === "sobe" ? pill("▲ Sobe", "bad") : t === "desce" ? pill("▼ Desce", "good") : pill("= Igual", "neu"));
+  return `
+    ${kpis([
+      { tom: "neu", titulo: "Custo no período", valor: fmt(R.total), nota: `${fmtData(R.periodo.de)} – ${fmtData(R.periodo.ate)}` },
+      { tom: "neu", titulo: "Período anterior", valor: fmt(R.totalAnterior), nota: `${fmtData(R.anterior.de)} – ${fmtData(R.anterior.ate)}` },
+      { tom: R.dif > 0 ? "warn" : "good", titulo: "Diferença", valor: fmt(R.dif), nota: R.variacao !== null ? `${R.variacao}%` : "" },
+      { tom: "neu", titulo: "Acumulado do ano", valor: fmt(R.totalAno), nota: `desde ${fmtData(R.ano.de)}` },
+    ])}
+    <div class="fcal-filtros">${filtroDatas()}${botoesPeriodo([["Mês", `${h.slice(0, 7)}-01`, h], ["Trimestre", tri, h], ["Ano", `${h.slice(0, 4)}-01-01`, h]])}
+      <span class="finance-seg">${[["v", "Por viatura"], ["c", "Por categoria"], ["o", "Por obra"]].map(([k, l]) => `<button type="button" class="${S.rg === k ? "active" : ""}" data-chip="rg|${k}">${l}</button>`).join("")}</span></div>
+    <section class="fx2-blk" style="padding:0" data-frrel>${tabela(
+      ["#", nome, ["Período actual", "r"], ["Período anterior", "r"], ["Diferença", "r"], ["Variação", "r"], ["Acumulado do ano", "r"], ...(S.rg === "v" ? [["Km", "r"], ["Custo / km", "r"]] : []), "Tendência"],
+      R.linhas.map((x, i) => `<tr${S.rg === "v" ? ` style="cursor:pointer" data-frhv="${esc(x.k)}"` : ""}><td>${i + 1}</td><td>${esc(x.rotulo)}</td><td class="r"><b>${fmt(x.atual)}</b></td><td class="r">${fmt(x.anterior)}</td><td class="r">${fmt(x.dif)}</td><td class="r">${x.variacao === null ? "—" : `${x.variacao}%`}</td><td class="r">${fmt(x.ano)}</td>${S.rg === "v" ? `<td class="r">${x.km ? fmt0(x.km) : "—"}</td><td class="r">${x.custoKm ? fmt(x.custoKm) : "—"}</td>` : ""}<td>${tend(x.tendencia)}</td></tr>`),
+      "Sem custos neste período."
+    )}</section>
+    <div class="fx2-cols">
+      <section class="fx2-blk" style="padding:0"><h3 style="padding:.8rem 1rem 0">Combustível por Motorista</h3>${tabela(["Motorista", ["Abast.", "r"], ["Litros", "r"], ["Valor", "r"]], R.porMotorista.map((m) => `<tr><td>${esc(m.motorista)}</td><td class="r">${m.n}</td><td class="r">${fmt(m.litros)}</td><td class="r">${fmt(m.valor)}</td></tr>`), "Sem abastecimentos.")}</section>
+      <section class="fx2-blk" style="padding:0"><h3 style="padding:.8rem 1rem 0">Ocorrências por Tipo</h3>${tabela(["Tipo", ["Total", "r"], ["Em aberto", "r"], ["Custo", "r"]], R.porTipo.map((t) => `<tr><td>${esc(t.tipo)}</td><td class="r">${t.total}</td><td class="r">${t.abertas}</td><td class="r">${fmt(t.custo)}</td></tr>`), "Sem ocorrências.")}</section>
+    </div>`;
+}
+
+/** CSV do relatório (separador «;», como o Excel em português). */
+function relatorioCsv() {
+  const R = S.rel;
+  if (!R || R.erro) return;
+  const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+  const num = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
+  const cab = ["#", S.rg === "v" ? "Viatura" : S.rg === "c" ? "Categoria" : "Obra", "Período actual", "Período anterior", "Diferença", "Variação %", "Acumulado do ano", ...(S.rg === "v" ? ["Km", "Custo / km"] : [])];
+  const L = R.linhas.map((x, i) => [i + 1, q(x.rotulo), num(x.atual), num(x.anterior), num(x.dif), num(x.variacao), num(x.ano), ...(S.rg === "v" ? [num(x.km), num(x.custoKm)] : [])].join(";"));
+  const blob = new Blob([`\ufeff${[`Relatório da Frota ${R.periodo.de} a ${R.periodo.ate}`, cab.join(";"), ...L].join("\r\n")}`], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `relatorio-frota-${R.periodo.de}-${R.periodo.ate}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 const VISTAS = {
+  historico: vistaHistorico,
+  relatorios: vistaRelatorios,
   pneus: vistaPneus,
   pecas: vistaPecas,
   viatura: vistaViatura,
@@ -2122,6 +2287,13 @@ export async function render(meta) {
 
   const acts = document.getElementById("financePageActions");
   const novo = NOVO[S.vista];
+  if (acts && S.vista === "relatorios") {
+    acts.innerHTML = `<button type="button" class="finance-btn" data-frrelpr>Imprimir</button> <button type="button" class="finance-btn" data-frrelcsv>Exportar CSV</button>`;
+    acts.addEventListener("click", (e) => {
+      if (e.target.closest("[data-frrelcsv]")) relatorioCsv();
+      if (e.target.closest("[data-frrelpr]")) window.print();
+    });
+  }
   if (acts && S.vista === "custos") {
     // V13 do protótipo: atalhos para registar custos da frota a partir daqui.
     const b = [];
@@ -2206,6 +2378,26 @@ export async function render(meta) {
       }
       return;
     }
+    // Histórico por Viatura / Relatórios
+    const hv = t.closest("[data-frhv]");
+    if (hv) {
+      if (S.vista === "historico") {
+        S.v = hv.dataset.frhv;
+        return desenhar();
+      }
+      window.location.href = `/frota/historico?viatura=${encodeURIComponent(hv.dataset.frhv)}`;
+      return;
+    }
+    const ht = t.closest("[data-frht]");
+    if (ht) {
+      S.htp.has(ht.dataset.frht) ? S.htp.delete(ht.dataset.frht) : S.htp.add(ht.dataset.frht);
+      return desenhar();
+    }
+    const per = t.closest("[data-frper]");
+    if (per && (S.vista === "historico" || S.vista === "relatorios")) {
+      [S.de, S.ate] = per.dataset.frper.split("|");
+      return desenhar();
+    }
     const c = t.closest("[data-chip]");
     if (c) {
       const [k, v] = c.dataset.chip.split("|");
@@ -2255,9 +2447,9 @@ export async function render(meta) {
     }
     const cn = t.closest("[data-frcfgnovo]");
     if (cn) return CFG_NOVO[cn.dataset.frcfgnovo]?.[1]();
-    const per = t.closest("[data-frper]");
-    if (per) {
-      [S.de, S.ate] = per.dataset.frper.split("|");
+    const prd = t.closest("[data-frper]");
+    if (prd) {
+      [S.de, S.ate] = prd.dataset.frper.split("|");
       S.custos = null;
       desenhar();
       await carregarCustos();

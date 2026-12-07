@@ -57,7 +57,7 @@ function render(d) {
     }
 
     <div class="fx2-kpis">
-      ${k("neu", "Funcionários ativos", f.ativos, f.ativos ? `${deps} departamento(s)${f.porDepartamento[0] ? ` · ${esc(f.porDepartamento[0].nome)}: ${f.porDepartamento[0].n}` : ""}` : "registar em Funcionários", "/rh/funcionarios")}
+      ${k("neu", "Funcionários ativos", f.ativos, f.ativos ? `${f.nacionais ?? f.ativos} nacionais · ${f.expatriados ?? 0} expatriados · ${deps} departamento(s)` : "registar em Funcionários", "/rh/funcionarios")}
       ${d.verSalarios ? k("neu", "Massa salarial mensal (base)", fmt(f.massaSalarial), `pedidos de salário de ${esc(mAnt)}: ${fmt(f.salariosMesAnterior)}`, "/rh/salarios") : ""}
       ${k(im.porPagar ? "warn" : "good", "Impostos do pessoal (IRT + INSS)", fmt(im.mesAnterior), `${esc(mAnt)} · ${im.porPagar} por pagar`, "/rh/pedidos")}
       ${k(segTom, "Seguros obrigatórios", sg.total, `${sg.expirados} expirado(s) · ${sg.aExpirar} a expirar`, "/rh/seguros")}

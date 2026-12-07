@@ -206,7 +206,7 @@ function concCell0(m, ed) {
       </div>`;
     }
     const p = m.pedido || {};
-    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
+    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${m.salaryComponent ? ` <span class="t3-small fx2-mut" title="Componente salarial">${esc(m.salaryComponent)}</span>` : ""}${
       ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (desfaz o que a conciliação registou no pedido)">${ic("undo")}</button>` : ""
     }</div>`;
   }
@@ -335,7 +335,7 @@ function desenhar() {
     }
     <section class="t3-sec t3-flush">${
       P.length
-        ? `<div class="fx2-tw"><table class="fx2-t t2-t"><thead><tr><th title="Selecione vários movimentos por conciliar"></th><th>Tipo</th><th>Data Mov.</th><th title="Dia em que o dinheiro saiu ou entrou de facto na conta">Data Efetiva</th>${all ? "<th>Conta</th>" : ""}<th>Descrição</th><th class="r">Valor</th><th title="Nota interna sobre o movimento">Nota</th><th>Conc.</th><th>Centro de Custo</th></tr></thead>
+        ? `<div class="fx2-tw"><table class="fx2-t t2-t t746"><thead><tr><th title="Selecione vários movimentos por conciliar"></th><th>Tipo</th><th>Data Mov.</th><th title="Dia em que o dinheiro saiu ou entrou de facto na conta">Data Efetiva</th>${all ? "<th>Conta</th>" : ""}<th>Descrição</th><th class="r">Valor</th><th title="Nota interna sobre o movimento">Nota</th><th>Conc.</th><th>Centro de Custo</th></tr></thead>
         <tbody>${P.map((m) => {
           const v = sinal(m);
           const ok = conciliado(m);
@@ -350,7 +350,7 @@ function desenhar() {
             <td class="t3-nowrap">${fmtData(m.movementDate)}</td>
             <td class="t3-nowrap${ef && ef !== dia(m) ? "" : " fx2-mut"}">${fmtData(ef || m.movementDate)}</td>
             ${all ? `<td class="t3-nowrap"><b>${esc(contaCod(m.card))}</b></td>` : ""}
-            <td class="t2-desc" title="${esc(m.statement?.name || "")}">${esc(m.description || "")}</td>
+            <td class="t2-desc" title="${esc([m.description, m.statement?.name ? `Extrato: ${m.statement.name}` : ""].filter(Boolean).join(" · "))}">${esc(m.description || "")}</td>
             <td class="r t3-nowrap${v < 0 ? " fcal-out" : ""}"><b>${fmt(v)}</b></td>
             <td>${ed ? `<input class="finance-input t2-in t2-nota" data-mvnota="${esc(m.id)}" value="${esc(m.notes || "")}" placeholder="nota interna">` : esc(m.notes || "")}</td>
             <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${concCell(m, ed)}${devolucaoCelula(m, ed)}${(() => {
