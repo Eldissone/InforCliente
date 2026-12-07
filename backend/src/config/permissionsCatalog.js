@@ -3,12 +3,13 @@
  * Valores allowed: "true" | "own" | "view" | "false"
  */
 
-const ROLES = ["admin", "operador", "financeiro", "tecnico", "supervisor", "leitura", "cliente"];
+const ROLES = ["admin", "operador", "financeiro", "rh", "tecnico", "supervisor", "leitura", "cliente"];
 
 const ROLE_LABELS = {
   admin: "Admin",
   operador: "Operador",
   financeiro: "Financeiro",
+  rh: "Recursos Humanos",
   tecnico: "Técnico",
   supervisor: "Supervisor",
   leitura: "Leitura",
@@ -16,7 +17,7 @@ const ROLE_LABELS = {
 };
 
 /** Herança conceptual: perfis baseiam-se nesta ordem de precedência para documentação/UI */
-const ROLE_INHERITANCE_CHAIN = ["leitura", "cliente", "tecnico", "financeiro", "operador", "supervisor", "admin"];
+const ROLE_INHERITANCE_CHAIN = ["leitura", "cliente", "tecnico", "rh", "financeiro", "operador", "supervisor", "admin"];
 
 const ALLOWED_LEVELS = ["true", "own", "view", "false"];
 
@@ -34,6 +35,7 @@ const ACTION_LABELS = {
   full_access: "Acesso total",
   confirm_invoice: "Confirmar fatura (crédito)",
   pay: "Executar pagamento",
+  ver_salarios: "Ver salários e IBAN (RH)",
   reply: "Responder",
   // Legado (rotas existentes)
   read: "Visualizar (leitura)",
@@ -65,9 +67,20 @@ const ACTION_LABELS = {
   tab_portal_stock_inventory: "Sub-aba: Inventário (portal)",
   tab_portal_stock_history: "Sub-aba: Diário (portal)",
   // Navlinks
-  nav_cotacao: "Link nav: Cotação",
-  nav_financeiro: "Link nav: Financeiro",
-  nav_centros_gerais: "Link nav: Compras e Pedidos",
+  nav_dashboard: "Menu: Dashboard",
+  nav_registos: "Menu: Registos (Cadastros)",
+  nav_clientes: "Menu: Clientes",
+  nav_obras: "Menu: Obras",
+  nav_logistica: "Menu: Compras e Stock / Logística",
+  nav_planeamento: "Menu: Planeamento",
+  nav_cotacao: "Menu: Pedidos de Cotação",
+  nav_comercial: "Menu: Comercial",
+  nav_financeiro: "Menu: Financeiro",
+  nav_centros_gerais: "Menu: Compras e Pedidos Extra",
+  nav_frota: "Menu: Frota",
+  nav_oficina: "Menu: Oficina",
+  nav_rh: "Menu: Recursos Humanos",
+  nav_users: "Menu: Administração / Gestão",
 };
 
 /**
@@ -289,6 +302,21 @@ const PERMISSION_GROUPS = [
     actions: ["view", "create", "edit", "approve", "pay", "delete", "reject", "cancel", "full_access"],
   },
   {
+    id: "rh",
+    label: "Recursos Humanos",
+    icon: "badge",
+    pages: [
+      { id: "rh.painel", label: "Painel de Recursos Humanos", route: "/rh/painel" },
+      { id: "rh.funcionarios", label: "Funcionários", route: "/rh/funcionarios" },
+      { id: "rh.seguros", label: "Seguros Obrigatórios", route: "/rh/seguros" },
+      { id: "rh.pedidos", label: "Pedidos de Pagamento do RH", route: "/rh/pedidos" },
+      { id: "rh.folha", label: "Folha de Salários", route: "/rh/folha" },
+      { id: "rh.salarios", label: "Salários por Funcionário", route: "/rh/salarios" },
+      { id: "rh.custos", label: "Custos por Cargo e Departamento", route: "/rh/custos" },
+    ],
+    actions: ["view", "edit", "ver_salarios", "full_access"],
+  },
+  {
     id: "fornecedores",
     label: "Fornecedores",
     icon: "local_shipping",
@@ -307,21 +335,33 @@ const PERMISSION_GROUPS = [
     actions: ["view", "create", "edit", "delete", "manage", "full_access"],
   },
   {
+    id: "fornecedores",
+    label: "Fornecedores",
+    icon: "local_shipping",
+    pages: [{ id: "fornecedores.list", label: "Gestão de fornecedores", route: "/fornecedores" }],
+    actions: ["view", "create", "edit", "delete", "manage", "full_access"],
+  },
+  {
     id: "navlinks",
     label: "Links de Navegação (Header)",
     icon: "link",
     pages: [
-      { id: "navlinks.dashboard", label: "Link: Dashboard", route: "/Dashboard/index.html" },
-      { id: "navlinks.clientes", label: "Link: Clientes", route: "/Clientes/clienteLista.html" },
-      { id: "navlinks.obras", label: "Link: Obras", route: "/Projectos/ProjectGeral.html" },
-      { id: "navlinks.logistica", label: "Link: Logística", route: "/Stock/index.html" },
-      { id: "navlinks.planeamento", label: "Link: Planeamento", route: "/Projectos/ProjectGeral.html" },
-      { id: "navlinks.cotacao", label: "Link: Cotação", route: "/Projectos/Cotacao/index.html" },
-      { id: "navlinks.financeiro", label: "Link: Financeiro", route: "/Financeiro/financeiro.html" },
-      { id: "navlinks.centros_gerais", label: "Link: Compras e Pedidos", route: "/Financeiro/centroDeCompras.html" },
-      { id: "navlinks.users", label: "Link: Gestão", route: "/Users/index.html" },
+      { id: "navlinks.dashboard", label: "Menu: Dashboard", route: "/Dashboard/index.html" },
+      { id: "navlinks.registos", label: "Menu: Registos (Cadastros)", route: "/registos/contactos" },
+      { id: "navlinks.clientes", label: "Menu: Clientes", route: "/Clientes/clienteLista.html" },
+      { id: "navlinks.obras", label: "Menu: Obras", route: "/Projectos/ProjectGeral.html" },
+      { id: "navlinks.logistica", label: "Menu: Compras e Stock / Logística", route: "/Stock/index.html" },
+      { id: "navlinks.planeamento", label: "Menu: Planeamento", route: "/Projectos/ProjectGeral.html" },
+      { id: "navlinks.cotacao", label: "Menu: Pedidos de Cotação", route: "/Projectos/Cotacao/index.html" },
+      { id: "navlinks.comercial", label: "Menu: Comercial", route: "/comercial/orcamentos" },
+      { id: "navlinks.financeiro", label: "Menu: Financeiro", route: "/Financeiro/overview" },
+      { id: "navlinks.centros_gerais", label: "Menu: Compras e Pedidos Extra", route: "/Financeiro/centro-pagamentos" },
+      { id: "navlinks.frota", label: "Menu: Frota", route: "/frota/painel" },
+      { id: "navlinks.oficina", label: "Menu: Oficina", route: "/frota/oficina" },
+      { id: "navlinks.rh", label: "Menu: Recursos Humanos", route: "/rh/funcionarios" },
+      { id: "navlinks.users", label: "Menu: Administração / Gestão", route: "/Users/index.html" },
     ],
-    actions: ["nav_dashboard", "nav_clientes", "nav_obras", "nav_logistica", "nav_planeamento", "nav_cotacao", "nav_financeiro", "nav_centros_gerais", "nav_users"],
+    actions: ["nav_dashboard", "nav_registos", "nav_clientes", "nav_obras", "nav_logistica", "nav_planeamento", "nav_cotacao", "nav_comercial", "nav_financeiro", "nav_centros_gerais", "nav_frota", "nav_oficina", "nav_rh", "nav_users"],
   },
 ];
 
@@ -336,14 +376,20 @@ const PAGE_ROUTE_GUARDS = [
   { route: "/Projectos/tecnicoPlanos.html", module: "obras", action: "view", roles: ["tecnico", "admin", "supervisor", "operador"] },
   { route: "/Stock/index.html", module: "stock", action: "view" },
   { route: "/Financeiro/financeiro.html", module: "financeiro", action: "view", roles: ["admin", "operador", "financeiro", "supervisor"] },
+  { route: "/Financeiro/overview", module: "financeiro", action: "view" },
+  { route: "/comercial/orcamentos", module: "comercial", action: "tab_orcamentos" },
+  { route: "/fornecedores", module: "fornecedores", action: "view" },
+  { route: "/equipamentos", module: "ferramentas", action: "view" },
+  { route: "/registos/obras", module: "obras", action: "view" },
   { route: "/Financeiro/contas-pagar/centro-pagamentos", module: "financeiro", action: "view", roles: ["admin", "operador", "financeiro", "supervisor"] },
   { route: "/Financeiro/contas-receber/centro-recebimentos", module: "financeiro", action: "view", roles: ["admin", "operador", "financeiro", "supervisor"] },
   { route: "/Financeiro/tesouraria/conciliacao-bancaria", module: "financeiro", action: "view", roles: ["admin", "operador", "financeiro", "supervisor"] },
   { route: "/Financeiro/centroDeCompras.html", module: "pedidosExtras", action: "view", roles: ["admin", "operador", "financeiro", "supervisor", "tecnico"] },
-  { route: "/Users/index.html", module: "sistema", action: "view", roles: ["admin"] },
+  { route: "/Users/index.html", module: "sistema", action: "view" },
   { route: "/registos/contactos", module: "cadastros", action: "view" },
   { route: "/registos/terceiros/setores", module: "cadastros", action: "view" },
   { route: "/registos/pessoal", module: "cadastros", action: "view" },
+  { route: "/rh/funcionarios", module: "rh", action: "view" },
 ];
 
 /**
@@ -356,6 +402,26 @@ function defaultAllowedFor(role, module, action) {
     if (module === "permissoes" || action === "manage_permissions") return "true";
     return "true";
   }
+
+  if (module === "fornecedores" && action === "view") {
+    if (["supervisor", "operador", "financeiro", "leitura"].includes(role)) return "true";
+    if (role === "tecnico") return "view";
+  }
+  if (module === "navlinks" && action === "nav_registos") return role === "cliente" ? "false" : "true";
+  if (module === "navlinks" && action === "nav_comercial") return role === "leitura" ? "true" : "false";
+
+  if (role === "rh") {
+    const map = {
+      rh: { view: "true", edit: "true", ver_salarios: "true", full_access: "false" },
+      dashboard: { view: "true", export: "false", full_access: "false" },
+      cadastros: { view: "true", create: "true", edit: "true", delete: "false", manage: "false", full_access: "false" },
+      pedidosExtras: { view: "true", create: "true", edit: "own", approve: "false", reject: "false", cancel: "false", pay: "false", delete: "false", full_access: "false" },
+      chat: { view: "true", send: "true", create_group: "false" },
+      navlinks: { nav_dashboard: "true", nav_rh: "true" },
+    };
+    return map[module]?.[action] ?? "false";
+  }
+  if (module === "rh") return "false";
 
   if (module === "ajuda") {
     if (role === "cliente") return "false";
@@ -499,7 +565,7 @@ function defaultAllowedFor(role, module, action) {
     if (module === "portal") return "false";
     if (module === "sistema" || module === "permissoes" || module === "configuracoes") return "false";
     if (module === "navlinks") {
-      if (["nav_dashboard", "nav_obras"].includes(action)) return "true";
+      if (["nav_dashboard", "nav_registos", "nav_obras", "nav_comercial"].includes(action)) return "true";
       return "false";
     }
     if (module === "chat") {

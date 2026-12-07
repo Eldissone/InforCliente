@@ -1,6 +1,7 @@
 const { prisma } = require("../db");
 const { billedRevenue, invoiceOpenAmount } = require("./invoiceAmountsService");
 const { computeProjectBudgetSummary } = require("./projectBudgetSummaryService");
+const PT = require("./purchase/purchaseTotals");
 
 /**
  * Fonte única de verdade dos números da Área Financeira.
@@ -378,8 +379,19 @@ function isMerchandisePayment(payment, merchNeedIds) {
  * pago). O que ainda não saiu do caixa vai para `committed`, e o que já saiu
  * mas aguarda confirmação do financeiro fica em `pending`.
  */
-function aggregateCosts(projectId, inputs) {
+function aggregateCosts(projectId, inputs, currency = null) {
   const bucket = newBucket({ stockConsumption: 0, atm: 0, stockPurchases: 0, realizedVat: 0, committedVat: 0 });
+  const obraCurrency = currency ? String(currency).toUpperCase() : null;
+  const otherCurrency = {};
+  const isOtherCurrency = (value, realized, committed) => {
+    const code = String(value || "").toUpperCase();
+    if (!obraCurrency || !code || code === obraCurrency) return false;
+    const other = (otherCurrency[code] ||= { realized: 0, committed: 0, count: 0 });
+    other.realized += realized;
+    other.committed += committed;
+    other.count += 1;
+    return true;
+  };
 
   inputs.costPayments
     .filter((p) => p.projectId === projectId && p.status !== "CANCELADO")
@@ -412,6 +424,7 @@ function aggregateCosts(projectId, inputs) {
     .filter((e) => e.projectId === projectId)
     .forEach((e) => {
       const amount = toNumber(e.amount);
+      if (isOtherCurrency(e.currency, e.status === "PAGO" ? amount : 0, e.status === "APROVADO" ? amount : 0)) return;
       if (e.status === "PAGO") {
         bucket.realized += amount;
         bucket.extraRequests += amount;
@@ -425,6 +438,7 @@ function aggregateCosts(projectId, inputs) {
     .forEach((t) => {
       const amount = toNumber(t.amount);
       const realized = toNumber(t.realizedAmount) || amount;
+      if (isOtherCurrency(t.currency, t.status === "PAID" ? realized : 0, t.status !== "PAID" && t.status !== "CANCELLED" ? amount : 0)) return;
       if (t.status === "PAID") {
         bucket.realized += realized;
         bucket.projectTransactions += realized;
@@ -437,6 +451,7 @@ function aggregateCosts(projectId, inputs) {
     .filter((o) => o.projectId === projectId)
     .forEach((o) => {
       const value = toNumber(o.totalValue);
+      if (isOtherCurrency(o.currency, 0, value)) return;
       bucket.committed += value;
       bucket.purchaseOrders += value;
     });
@@ -445,6 +460,7 @@ function aggregateCosts(projectId, inputs) {
     .filter((a) => a.projectId === projectId)
     .forEach((a) => {
       const value = toNumber(a.amount);
+      if (isOtherCurrency(a.freightOrder?.currency, 0, value)) return;
       bucket.committed += value;
       bucket.freight += value;
     });
@@ -471,6 +487,7 @@ function aggregateCosts(projectId, inputs) {
     realized: round2(bucket.realized),
     pending: round2(bucket.pending),
     committed: round2(bucket.committed),
+    otherCurrency: Object.fromEntries(Object.entries(otherCurrency).map(([code, value]) => [code, { realized: round2(value.realized), committed: round2(value.committed), count: value.count }])),
     realizedVat: round2(bucket.realizedVat),
     committedVat: round2(bucket.committedVat),
     // Mercadoria paga ainda em stock (não é custo da obra até sair para obra).
@@ -632,7 +649,7 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
     const projectTasks = tasks.filter((t) => t.projectId === project.id);
 
     const { saleBudget, saleBudgetSource } = computeSaleBudget(projectTasks, project);
-    const costInputs = aggregateCosts(project.id, inputs);
+    const costInputs = aggregateCosts(project.id, inputs, currency);
     const costPlan = costBudgetByProject.get(project.id) || { budget: 0, committedMarket: 0, settled: 0 };
 
     // Faturado = ilíquidos menos o adiantamento por amortizar (ainda não é receita).
@@ -689,6 +706,7 @@ async function buildProjectFinancials({ projectIds, includeInactive = true } = {
       costs: {
         realized: costInputs.realized,
         pending: costInputs.pending,
+        otherCurrency: costInputs.otherCurrency || {},
         // Comprometido (ainda não gasto) = pedidos de compra abertos +
         // pedidos extra aprovados por pagar + lançamentos por liquidar.
         committed: costInputs.committed,
@@ -832,10 +850,30 @@ function cashDueOf(payment) {
 
 /** Encomenda com plano de pagamento: prestações por pagar e a próxima data. */
 function purchasePayable(order) {
-  const pending = (order.paymentPlan?.installments || []).filter((i) => i.status === "PENDENTE");
-  if (!order.paymentPlan) return { payable: round2(order.totalValue), dueDate: null };
-  const next = pending.map((i) => new Date(i.dueDate)).sort((a, b) => a - b)[0] || null;
-  return { payable: round2(pending.reduce((a, i) => a + toNumber(i.amount), 0)), dueDate: next };
+  if (order.paymentPlan) {
+    const pending = (order.paymentPlan.installments || []).filter((i) => i.status === "PENDENTE");
+    const next = pending.map((i) => new Date(i.dueDate)).sort((a, b) => a - b)[0] || null;
+    return { payable: round2(pending.reduce((a, i) => a + toNumber(i.amount), 0)), dueDate: next || PT.nextDueDate(order) };
+  }
+  return { payable: round2(PT.orderTotals(order).total), dueDate: PT.nextDueDate(order) };
+}
+
+function purchaseRequestFields(order) {
+  const derived = PT.derivedStatus(order);
+  return {
+    requestType: order.requestType || "SEDE",
+    paymentMode: order.paymentMode || "FORN",
+    paymentTerm: order.paymentTerm || null,
+    creditDays: order.creditDays ?? null,
+    onHold: Boolean(order.onHold),
+    fundName: order.pettyCashFund?.name || null,
+    beneficiary: PT.beneficiary(order),
+    shortDescription: PT.shortDescription(order),
+    requestedByName: order.requestedByName || null,
+    derivedStatus: derived.code,
+    derivedStatusLabel: derived.label,
+    derivedStatusSeverity: derived.severity,
+  };
 }
 
 async function buildCostLedger({ projectId, status, source, from, to } = {}) {
@@ -1310,4 +1348,6 @@ module.exports = {
   round2,
   toNumber,
   safeDiv,
+  purchasePayable,
+  purchaseRequestFields,
 };
