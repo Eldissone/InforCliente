@@ -2816,20 +2816,14 @@ purchaseRouter.patch(
 
 // ─── DELETE /purchase-orders/:id/with-reason — eliminar com motivo ───────────
 /**
- * Só o administrador elimina, e sempre com motivo. Não apaga o registo: marca-o
- * como eliminado, para o histórico não desaparecer.
+ * Elimina quem tem a permissão «Eliminar» dos Pedidos de Pagamento (o administrador
+ * também), e sempre com motivo. Não apaga o registo: marca-o como eliminado, para o
+ * histórico não desaparecer — aparece em Financeiro › Registos Apagados.
  */
 purchaseRouter.post(
   "/:id/delete-with-reason",
   requirePurchaseDelete,
   asyncHandler(async (req, res) => {
-    const role = String(req.user?.role || "").toLowerCase();
-    if (role !== "admin") {
-      return res.status(403).json({
-        error: "SO_ADMIN_ELIMINA",
-        message: "Só a administração elimina pedidos de pagamento.",
-      });
-    }
     const schema = z.object({ reason: z.string().trim().min(3).max(500) });
     const parsed = schema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -2841,6 +2835,7 @@ purchaseRouter.post(
       include: { paymentPlan: { include: { installments: true } } },
     });
     if (!order) return res.status(404).json({ error: "NOT_FOUND" });
+    assertOwnPurchaseOrder(req, order);
     if (order.deletedAt) return res.status(409).json({ error: "JA_ELIMINADO" });
     if (PT.paidAmount(order) > 0) {
       return res.status(409).json({

@@ -3132,3 +3132,7 @@ table.t746 td:has(button, select, input) { white-space: normal; }
 .cp-chat { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .cp-msg { background: #f1f5f9; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; max-width: 80%; }
 .cp-msg.comp { background: #ecfdf5; align-self: flex-end; }
+
+/* Eliminar (ficha da requisição): botão em vermelho */
+.finance-btn.finance-btn--danger { color: #b42318 !important; border-color: #f3c0bb !important; }
+.finance-btn.finance-btn--danger:hover { background: #fef3f2; }
