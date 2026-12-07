@@ -2,7 +2,7 @@ import { apiRequest, getApiBaseUrl, getAssetUrl } from "../../services/api.js";
 import { checkAuth } from "../../services/auth.js";
 import { wireLogout, wireUsersNav } from "../../shared/session.js";
 import { mountAppHeader } from "../../shared/appHeader.js";
-import { installPortalDemo, mountPortalDemoBanner } from "../../shared/portalDemo.js";
+import { installPortalDemo } from "../../shared/portalDemo.js";
 
 installPortalDemo();
 
@@ -134,6 +134,7 @@ async function loadDashboardData() {
         });
       }
       select.value = state.projectId;
+      syncProjectPicker();
     }
 
     if (state.activeTab === "arquivos" && state.projectId !== "all") {
@@ -197,6 +198,20 @@ function updateTabUI() {
       btn.getAttribute("data-tab-trigger") === state.activeTab
     );
   });
+
+  const sectionLabels = {
+    dashboard: "Resumo Executivo",
+    arquivos: "Documentação",
+    obra: "Obra",
+    stock: "Armazém",
+    "galeria-obra": "Galeria da Obra",
+    "galeria-campo": "Galeria do Armazém",
+    equipa: "Contactos",
+  };
+  const sectionLabel = document.getElementById("currentSectionLabel");
+  if (sectionLabel) {
+    sectionLabel.textContent = sectionLabels[state.activeTab] || "Portal";
+  }
 
   const btnUpload = document.getElementById("btnUploadFile");
   if (state.activeTab === "arquivos") {
@@ -419,60 +434,241 @@ function renderProjectFacts(project) {
   setFact("factDirector", project?.director?.name || "—");
 }
 
+function syncProjectPicker() {
+  const select = document.getElementById("projectFilter");
+  const valueEl = document.getElementById("projectPickerValue");
+  const btn = document.getElementById("projectPickerBtn");
+  if (!select || !valueEl) return;
+  const selected = select.options[select.selectedIndex];
+  valueEl.textContent = selected?.textContent || "Selecione uma obra";
+  if (btn) {
+    btn.setAttribute("aria-label", `Obra em análise: ${selected?.textContent || "nenhuma"}. Alterar obra`);
+  }
+}
+
+function closeProjectPicker() {
+  const overlay = document.getElementById("projectPickerModal");
+  if (!overlay) return;
+  if (overlay._onKey) document.removeEventListener("keydown", overlay._onKey);
+  overlay.classList.add("is-closing");
+  document.getElementById("projectPickerBtn")?.setAttribute("aria-expanded", "false");
+  document.body.style.overflow = "";
+  setTimeout(() => overlay.remove(), 180);
+  document.getElementById("projectPickerBtn")?.focus({ preventScroll: true });
+}
+
+function openProjectPicker() {
+  const existing = document.getElementById("projectPickerModal");
+  if (existing) return;
+
+  const projects = Array.isArray(dashboardData?.projects) ? dashboardData.projects : [];
+  const current = state.projectId;
+
+  const overlay = document.createElement("div");
+  overlay.id = "projectPickerModal";
+  overlay.className = "cd-picker-modal";
+  overlay.innerHTML = `
+    <div class="cd-picker-modal__box" role="dialog" aria-modal="true" aria-labelledby="projectPickerTitle">
+      <header class="cd-picker-modal__head">
+        <div>
+          <span class="cd-picker-modal__eyebrow">Obra em análise</span>
+          <h3 id="projectPickerTitle">Escolher obra</h3>
+        </div>
+        <button type="button" class="cd-picker-modal__close" data-picker-close aria-label="Fechar">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <div class="cd-picker-modal__list" role="listbox" aria-label="Obras disponíveis">
+        ${projects.length ? projects.map((p) => {
+          const progress = Math.max(0, Math.min(100, Math.round(Number(p.progress || 0))));
+          const meta = [formatProjectPlace(p.location, p.region), p.referencia].filter(Boolean).join(" · ");
+          return `<button type="button" class="cd-obra-option ${p.id === current ? "is-active" : ""}"
+              data-project-id="${escapeHtml(p.id)}" role="option" aria-selected="${p.id === current}">
+            <span class="cd-obra-option__icon material-symbols-outlined">apartment</span>
+            <span class="cd-obra-option__body">
+              <span class="cd-obra-option__name">${escapeHtml(p.name)}</span>
+              <span class="cd-obra-option__meta">${escapeHtml(meta || "Sem localização")}</span>
+            </span>
+            <span class="cd-obra-option__progress" aria-hidden="true">
+              <strong>${progress}%</strong>
+              <span class="cd-obra-option__bar"><i style="width:${progress}%"></i></span>
+            </span>
+            <span class="material-symbols-outlined cd-obra-option__check">check_circle</span>
+          </button>`;
+        }).join("") : `<p class="cd-picker-modal__empty">Sem obras disponíveis.</p>`}
+      </div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+  document.body.style.overflow = "hidden";
+  document.getElementById("projectPickerBtn")?.setAttribute("aria-expanded", "true");
+
+  const close = () => closeProjectPicker();
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) close();
+  });
+  overlay.querySelector("[data-picker-close]")?.addEventListener("click", close);
+  overlay.querySelectorAll("[data-project-id]").forEach((option) => {
+    option.addEventListener("click", () => {
+      const select = document.getElementById("projectFilter");
+      if (select) {
+        select.value = option.dataset.projectId;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      close();
+    });
+  });
+
+  requestAnimationFrame(() => {
+    overlay.classList.add("is-open");
+    (overlay.querySelector(".cd-obra-option.is-active") || overlay.querySelector("[data-project-id]"))?.focus({
+      preventScroll: true,
+    });
+  });
+
+  const onKey = (event) => {
+    if (event.key === "Escape") close();
+  };
+  overlay._onKey = onKey;
+  document.addEventListener("keydown", onKey);
+}
+
+function wireProjectPicker() {
+  document.getElementById("projectPickerBtn")?.addEventListener("click", openProjectPicker);
+  syncProjectPicker();
+}
+
+function initialsFromName(name) {
+  const parts = String(name || "")
+    .replace(/^(eng\.?º?|engª|dr\.?|dra\.?|sr\.?|sra\.?)\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return "—";
+  return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
+}
+
+function contactAction({ href, icon, value }) {
+  const text = value || "Por definir";
+  if (!href || !value) {
+    return `<span class="cd-contact__action is-disabled">
+      <span class="material-symbols-outlined">${icon}</span>
+      <span>${escapeHtml(text)}</span>
+    </span>`;
+  }
+  return `<a class="cd-contact__action" href="${escapeHtml(href)}">
+    <span class="material-symbols-outlined">${icon}</span>
+    <span>${escapeHtml(text)}</span>
+  </a>`;
+}
+
 function renderDirectorInfo(project) {
   const nameEl = document.getElementById("directorName");
   const photoEl = document.getElementById("directorPhoto");
-  const phoneEl = document.getElementById("directorPhone");
-  const emailEl = document.getElementById("directorEmail");
+  const initialsEl = document.getElementById("directorInitials");
+  const phoneLink = document.getElementById("directorPhoneLink");
+  const emailLink = document.getElementById("directorEmailLink");
 
   if (!nameEl) return;
 
-  if (project && project.director) {
-    nameEl.textContent = project.director.name || "Eng. Por Atribuir";
-    phoneEl.textContent = project.director.phone || "—";
-    emailEl.textContent = project.director.email || "—";
-    if (project.director.photo) {
-      photoEl.src = getAssetUrl(project.director.photo);
+  const director = project?.director || null;
+  const directorName = director?.name || "Eng. Por Atribuir";
+  nameEl.textContent = directorName;
+  if (initialsEl) initialsEl.textContent = initialsFromName(directorName);
+
+  if (photoEl) {
+    if (director?.photo) {
+      photoEl.src = getAssetUrl(director.photo);
+      photoEl.classList.remove("hidden");
+      if (initialsEl) initialsEl.classList.add("hidden");
     } else {
-      photoEl.src = "/assets/images/placeholder-user.png";
+      photoEl.classList.add("hidden");
+      if (initialsEl) initialsEl.classList.remove("hidden");
     }
-  } else {
-    nameEl.textContent = "—";
-    phoneEl.textContent = "—";
-    emailEl.textContent = "—";
-    photoEl.src = "/assets/images/placeholder-user.png";
   }
 
-  // Render Additional Technicians
-  const techSection = document.getElementById("techTeamSection");
-  const techContainer = document.getElementById("techTeamContainer");
-  if (techSection && techContainer) {
-    if (project && project.technicians && Array.isArray(project.technicians) && project.technicians.length > 0) {
-      techSection.classList.remove("hidden");
-      techContainer.innerHTML = project.technicians.map(t => `
-        <div class="glass-card p-6 rounded-[2rem] bg-white text-center flex flex-col items-center h-full">
-            <div class="w-16 h-16 rounded-full bg-slate-100 mb-3 overflow-hidden border-2 border-white shadow-md">
-                <img src="${t.photo ? getApiBaseUrl() + '/' + t.photo : '/assets/images/placeholder-user.png'}" alt="${escapeHtml(t.name)}" class="w-full h-full object-cover" />
-            </div>
-            <h4 class="text-sm font-bold text-slate-800">${escapeHtml(t.name)}</h4>
-            <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-4">${escapeHtml(t.role || 'Técnico')}</p>
-            
-            <div class="w-full space-y-2 pt-4 border-t border-slate-50 text-left mt-auto">
-                <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-blue-500 text-sm">call</span>
-                    <span class="text-[10px] font-bold text-slate-600">${escapeHtml(t.phone || '—')}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-emerald-500 text-sm">mail</span>
-                    <span class="text-[10px] font-bold text-slate-600 truncate">${escapeHtml(t.email || '—')}</span>
-                </div>
-            </div>
-        </div>
-      `).join("");
+  const phone = director?.phone || "";
+  const email = director?.email || "";
+  const phoneEl = document.getElementById("directorPhone");
+  const emailEl = document.getElementById("directorEmail");
+  if (phoneEl) phoneEl.textContent = phone || "—";
+  if (emailEl) emailEl.textContent = email || "—";
+
+  if (phoneLink) {
+    if (phone) {
+      phoneLink.href = `tel:${phone.replace(/\s+/g, "")}`;
+      phoneLink.classList.remove("is-disabled");
     } else {
-      techSection.classList.add("hidden");
-      techContainer.innerHTML = "";
+      phoneLink.removeAttribute("href");
+      phoneLink.classList.add("is-disabled");
     }
+  }
+  if (emailLink) {
+    if (email) {
+      emailLink.href = `mailto:${email}`;
+      emailLink.classList.remove("is-disabled");
+    } else {
+      emailLink.removeAttribute("href");
+      emailLink.classList.add("is-disabled");
+    }
+  }
+
+  const technicians = Array.isArray(project?.technicians) ? project.technicians : [];
+  const techContainer = document.getElementById("techTeamContainer");
+  const techCount = document.getElementById("techTeamCount");
+  const headline = document.getElementById("contactsHeadline");
+
+  if (headline) {
+    const total = 1 + technicians.length;
+    headline.textContent = `${total} ${total === 1 ? "contacto" : "contactos"} nesta obra`;
+  }
+  if (techCount) {
+    techCount.textContent = technicians.length
+      ? `${technicians.length} ${technicians.length === 1 ? "pessoa" : "pessoas"}`
+      : "Sem equipa registada";
+  }
+
+  if (techContainer) {
+    if (!technicians.length) {
+      techContainer.innerHTML = `<div class="cd-empty cd-empty--compact">
+        <span class="material-symbols-outlined">group_off</span>
+        <p>Sem equipa técnica registada</p>
+        <span>A equipa de acompanhamento aparece aqui quando for associada à obra.</span>
+      </div>`;
+      return;
+    }
+
+    techContainer.innerHTML = technicians
+      .map((t) => {
+        const name = t.name || "Técnico";
+        const phoneValue = t.phone || "";
+        const emailValue = t.email || "";
+
+        return `<article class="cd-contact">
+          <div class="cd-contact__top">
+            <div class="cd-contact__avatar">
+              <span class="cd-contact__initials">${escapeHtml(initialsFromName(name))}</span>
+              ${t.photo ? `<img src="${getAssetUrl(t.photo)}" alt="${escapeHtml(name)}" loading="lazy" />` : ""}
+            </div>
+            <div class="cd-contact__id">
+              <h4 class="cd-contact__name">${escapeHtml(name)}</h4>
+              <p class="cd-contact__role">${escapeHtml(t.role || "Técnico")}</p>
+            </div>
+          </div>
+          <div class="cd-contact__actions">
+            ${contactAction({
+              href: phoneValue ? `tel:${phoneValue.replace(/\s+/g, "")}` : "",
+              icon: "call",
+              value: phoneValue,
+            })}
+            ${contactAction({
+              href: emailValue ? `mailto:${emailValue}` : "",
+              icon: "mail",
+              value: emailValue,
+            })}
+          </div>
+        </article>`;
+      })
+      .join("");
   }
 }
 
@@ -483,14 +679,26 @@ function renderStockChart(stock) {
 }
 
 async function loadStock() {
-  if (!state.projectId || state.projectId === "all") return;
+  const headlineEl = document.getElementById("stockHeadline");
+
+  if (!state.projectId || state.projectId === "all") {
+    renderStockSummaryCards([], []);
+    renderStockMovements([]);
+    renderStockInventory([], []);
+    if (headlineEl) headlineEl.textContent = "Selecione uma obra para ver o armazém";
+    return;
+  }
 
   const historyTbody = document.getElementById("stockMovementsTbody");
   const inventoryTbody = document.getElementById("stockInventoryTbody");
   const galleryContainer = document.getElementById("stockGalleryContainer");
 
-  if (historyTbody) historyTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-sm font-bold text-slate-400">A carregar fluxo...</td></tr>`;
-  if (inventoryTbody) inventoryTbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-sm font-bold text-slate-400">A carregar inventário...</td></tr>`;
+  const summaryContainer = document.getElementById("stockSummary");
+  const headline = document.getElementById("stockHeadline");
+  if (summaryContainer) summaryContainer.innerHTML = stockSummarySkeleton();
+  if (headline) headline.textContent = "A carregar armazém…";
+  if (historyTbody) historyTbody.innerHTML = stockTableSkeleton(5);
+  if (inventoryTbody) inventoryTbody.innerHTML = stockTableSkeleton(6);
 
   try {
     const { items: warehouses } = await apiRequest("/warehouses");
@@ -563,19 +771,53 @@ function renderStockSummaryCards(summary, movements) {
   const totalEntries = visibleSummary.reduce((acc, item) => acc + clientReceivedTotal(item, entryMovements), 0);
   const currentBalance = visibleSummary.reduce((acc, s) => acc + Number(s.quantity || 0), 0);
   container.innerHTML = `
-        <div class="w-full bg-white p-6 rounded-2xl border border-slate-100 shadow-sm min-h-[118px] flex flex-col justify-between">
-            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total de Artigos</p>
-            <p class="text-4xl leading-none font-black text-slate-900">${uniqueProducts}</p>
-        </div>
-        <div class="w-full bg-white p-6 rounded-2xl border border-slate-100 shadow-sm min-h-[118px] flex flex-col justify-between">
-            <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">Total Recebido (Entradas)</p>
-            <p class="text-4xl leading-none font-black text-emerald-600">${totalEntries.toLocaleString("pt-AO")}</p>
-        </div>
-        <div class="w-full bg-[#212e3e] p-6 rounded-2xl border border-slate-800 shadow-lg min-h-[118px] flex flex-col justify-between">
-            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Saldo em Armazém</p>
-            <p class="text-4xl leading-none font-black text-[#2afc8d]">${currentBalance.toLocaleString("pt-AO")}</p>
-        </div>
+        <article class="cd-metric cd-metric--blue">
+            <span class="cd-metric__icon"><span class="material-symbols-outlined">inventory_2</span></span>
+            <div class="cd-metric__body">
+                <span class="cd-metric__label">Artigos em armazém</span>
+                <p class="cd-metric__value">${uniqueProducts}</p>
+                <span class="cd-metric__foot">Materiais com saldo ou entradas</span>
+            </div>
+        </article>
+        <article class="cd-metric cd-metric--green">
+            <span class="cd-metric__icon"><span class="material-symbols-outlined">south_west</span></span>
+            <div class="cd-metric__body">
+                <span class="cd-metric__label">Total recebido</span>
+                <p class="cd-metric__value">${totalEntries.toLocaleString("pt-AO")}</p>
+                <span class="cd-metric__foot">Unidades registadas em entradas</span>
+            </div>
+        </article>
+        <article class="cd-metric cd-metric--dark">
+            <span class="cd-metric__icon"><span class="material-symbols-outlined">warehouse</span></span>
+            <div class="cd-metric__body">
+                <span class="cd-metric__label">Saldo em armazém</span>
+                <p class="cd-metric__value">${currentBalance.toLocaleString("pt-AO")}</p>
+                <span class="cd-metric__foot">Unidades disponíveis no estaleiro</span>
+            </div>
+        </article>
     `;
+
+  const headline = document.getElementById("stockHeadline");
+  if (headline) {
+    headline.textContent = `${uniqueProducts} ${uniqueProducts === 1 ? "artigo" : "artigos"} · ${(movements || []).length} entradas registadas`;
+  }
+}
+
+function stockSummarySkeleton() {
+  const card = `
+    <article class="cd-metric cd-metric--skeleton">
+      <div class="cd-skeleton cd-skeleton--icon"></div>
+      <div class="cd-metric__skeleton">
+        <div class="cd-skeleton" style="width: 55%"></div>
+        <div class="cd-skeleton cd-skeleton--value"></div>
+      </div>
+    </article>`;
+  return card.repeat(3);
+}
+
+function stockTableSkeleton(columns = 5, rows = 4) {
+  const cells = `<td><div class="cd-skeleton cd-skeleton--row"></div></td>`.repeat(columns);
+  return `<tr class="cd-stock-skeleton-row">${cells}</tr>`.repeat(rows);
 }
 
 function renderStockWarehouseSelector(projectWarehouses = [], selectedWarehouseId = null) {
@@ -706,39 +948,42 @@ function renderStockMovements(items) {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem entradas registadas</td></tr>`;
+    tbody.innerHTML = `<tr class="cd-stock-empty"><td colspan="5">
+      <span class="material-symbols-outlined">package_2</span>
+      <strong>Sem entradas registadas</strong>
+      <span>As entradas de material desta obra aparecem aqui.</span>
+    </td></tr>`;
     return;
   }
 
-  const typeLabel = { ENTRY: "Entrada", ENTRADA: "Entrada", TRANSFER_IN: "Entrada (Transf.)" };
-  const typeColor = { ENTRY: "bg-emerald-50 text-emerald-700", ENTRADA: "bg-emerald-50 text-emerald-700", TRANSFER_IN: "bg-emerald-50 text-emerald-700" };
+  const typeLabel = { ENTRY: "Entrada", ENTRADA: "Entrada", TRANSFER_IN: "Transferência" };
 
   tbody.innerHTML = filtered.map(m => {
-    const date = m.createdAt ? new Date(m.createdAt).toLocaleDateString("pt-PT") : "—";
+    const date = m.createdAt ? formatExecutiveDate(m.createdAt) : "—";
     const qty = Number(m.quantity || 0);
-    const tc = typeColor[m.type] || "bg-slate-50 text-slate-600";
 
     const { driverInfo: driver, vehicleInfo: vehicle } = parseStockMovementLogistics(m);
 
     return `
-          <tr class="hover:bg-slate-50 transition-colors cursor-pointer" data-view-stock="${m.id}">
-            <td class="px-6 md:px-10 py-5 hidden md:table-cell">
-                <div class="text-xs font-bold text-slate-900">${date}</div>
-                <div class="text-[9px] font-black uppercase tracking-widest text-slate-400 mt-1">${m.user?.name || 'Sistema'}</div>
+          <tr class="cd-stock-row" data-view-stock="${m.id}" tabindex="0">
+            <td class="cd-stock-row__date" data-label="Data">
+                <strong>${date}</strong>
+                <span>${escapeHtml(m.user?.name || 'Sistema')}</span>
             </td>
-            <td class="px-6 md:px-10 py-5">
-                <div class="text-xs font-bold text-slate-900 uppercase">${escapeHtml(m.product?.name || "—")}</div>
-                <div class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase inline-block mt-1 ${tc}">${typeLabel[m.type] || m.type}</div>
+            <td class="cd-stock-row__material">
+                <span class="cd-stock-row__name">${escapeHtml(m.product?.name || "—")}</span>
+                <span class="cd-pill cd-pill--soft">${typeLabel[m.type] || m.type}</span>
             </td>
-            <td class="px-6 md:px-10 py-5">
-                <div class="text-xs font-black text-slate-900 uppercase">${qty.toLocaleString("pt-AO")} <span class="text-[9px] text-slate-400 uppercase">${escapeHtml(m.product?.unit || "")}</span></div>
+            <td class="cd-stock-row__qty" data-label="Quantidade">
+                <strong>${qty.toLocaleString("pt-AO")}</strong>
+                <span>${escapeHtml(m.product?.unit || "")}</span>
             </td>
-            <td class="px-10 py-5 hidden md:table-cell">
-                <div class="text-[10px] font-bold text-slate-700 uppercase">${escapeHtml(driver)}</div>
-                <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest">${escapeHtml(vehicle)}</div>
+            <td class="cd-stock-row__logi" data-label="Logística">
+                <span>${escapeHtml(driver)}</span>
+                <span>${escapeHtml(vehicle)}</span>
             </td>
-            <td class="px-6 md:px-10 py-5 text-right">
-                <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-emerald-50 text-emerald-600">Aprovado</span>
+            <td class="cd-stock-row__status" data-label="Estado">
+                <span class="cd-pill cd-pill--ok">Aprovado</span>
             </td>
           </tr>`;
   }).join("");
@@ -755,8 +1000,14 @@ function renderStockInventory(summary, movements) {
     root._movements = movements;
   }
 
+  const emptyInventory = `<tr class="cd-stock-empty"><td colspan="6">
+      <span class="material-symbols-outlined">inventory_2</span>
+      <strong>Sem stock em armazém</strong>
+      <span>Quando a equipa registar entradas de material, elas aparecem aqui.</span>
+    </td></tr>`;
+
   if (!summary || summary.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem stock em armazém</td></tr>`;
+    tbody.innerHTML = emptyInventory;
     return;
   }
 
@@ -767,7 +1018,7 @@ function renderStockInventory(summary, movements) {
   });
 
   if (visibleSummary.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest">Sem stock em armazém</td></tr>`;
+    tbody.innerHTML = emptyInventory;
     return;
   }
 
@@ -775,23 +1026,27 @@ function renderStockInventory(summary, movements) {
     const saldo = Number(item.quantity || 0);
     const product = item.product || {};
     const warehouseName = item.warehouse?.name || "Geral";
-    const colorClass = saldo < 0 ? "text-red-600" : "text-slate-900";
+    const colorClass = saldo < 0 ? "cd-stock-row__balance--negative" : "";
 
     const totalIn = clientReceivedTotal(item, entryMovements);
     const planned = Number(item.quantityPlanned || 0);
+    const unit = escapeHtml(product.unit || "un");
 
     return `
-          <tr class="hover:bg-slate-50 transition-colors cursor-pointer hover:bg-slate-50/80" data-view-inventory="${item.productId}::${item.warehouseId || ""}" title="Clique para ver detalhes da entrada">
-            <td class="px-4 py-5 text-center">${renderProductImageThumb(product)}</td>
-            <td class="px-6 md:px-10 py-5 font-bold text-slate-900">
-                <div class="text-sm uppercase">${escapeHtml(product.name || "Desconhecido")}</div>
-                <div class="text-[9px] text-slate-400 font-black uppercase tracking-widest">${product.sku || ""}</div>
+          <tr class="cd-stock-row" data-view-inventory="${item.productId}::${item.warehouseId || ""}" title="Ver detalhes da entrada" tabindex="0">
+            <td class="cd-stock-row__material">
+                <div class="cd-stock-row__thumb">${renderProductImageThumb(product)}</div>
+                <div class="cd-stock-row__info">
+                    <span class="cd-stock-row__name">${escapeHtml(product.name || "Desconhecido")}</span>
+                    <span class="cd-stock-row__sku">${escapeHtml(product.sku || "Sem referência")}</span>
+                    <span class="cd-stock-row__mobile">Prev. ${planned.toLocaleString("pt-AO")} · Entradas ${totalIn.toLocaleString("pt-AO")} ${unit}</span>
+                </div>
             </td>
-            <td class="px-6 md:px-10 py-5 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-black uppercase tracking-widest">${escapeHtml(warehouseName)}</span></td>
-            <td class="px-10 py-5 text-center text-[10px] font-bold text-slate-400 hidden sm:table-cell uppercase">${escapeHtml(product.unit || "un")}</td>
-            <td class="px-10 py-5 text-center text-xs font-black text-blue-600 bg-blue-50/20 hidden md:table-cell">${planned}</td>
-            <td class="px-10 py-5 text-center text-xs font-bold text-emerald-600 hidden md:table-cell">${totalIn.toLocaleString("pt-AO")}</td>
-            <td class="px-6 md:px-10 py-5 text-right font-black ${colorClass}">${saldo.toLocaleString("pt-AO")}</td>
+            <td class="cd-stock-row__wh"><span class="cd-stock-row__wh-text">${escapeHtml(warehouseName)}</span></td>
+            <td class="cd-stock-row__unit">${unit}</td>
+            <td class="cd-stock-row__planned">${planned.toLocaleString("pt-AO")}</td>
+            <td class="cd-stock-row__in">${totalIn.toLocaleString("pt-AO")}</td>
+            <td class="cd-stock-row__balance ${colorClass}">${saldo.toLocaleString("pt-AO")}</td>
           </tr>`;
   }).join("");
 }
@@ -1604,8 +1859,10 @@ async function loadPhotos() {
   const containerCampo = document.getElementById("galleryCampoContainer");
 
   try {
-    if (containerObra) containerObra.innerHTML = `<div class="p-8 text-center text-sm font-bold text-slate-400">Carregando fotos...</div>`;
-    if (containerCampo) containerCampo.innerHTML = `<div class="p-8 text-center text-sm font-bold text-slate-400">Carregando fotos...</div>`;
+    if (containerObra) containerObra.innerHTML = gallerySkeleton();
+    if (containerCampo) containerCampo.innerHTML = gallerySkeleton();
+    const countEl = document.getElementById("galleryObraCount");
+    if (countEl) countEl.textContent = "A carregar…";
 
     const res = await apiRequest(`/projects/${state.projectId}/photos`);
     const allPhotos = res.items || [];
@@ -1646,6 +1903,11 @@ async function loadPhotos() {
     renderGallerySection("galleryObraContainer", photosObra, false);
     renderGallerySection("galleryCampoContainer", photosCampo, true);
 
+    const galleryCount = document.getElementById("galleryObraCount");
+    if (galleryCount) {
+      galleryCount.textContent = `${photosObra.length} ${photosObra.length === 1 ? "foto" : "fotos"}`;
+    }
+
   } catch (err) {
     console.error(err);
     if (containerObra) containerObra.innerHTML = `<div class="p-8 text-center text-sm font-bold text-red-400">Erro ao carregar fotos.</div>`;
@@ -1678,7 +1940,7 @@ function populateMaterialFilters(photos) {
     const oldOptionsStr = currentOptions.join(",");
 
     if (newOptionsStr !== oldOptionsStr) {
-      select.innerHTML = '<option value="all">Todos as tarefas</option>';
+      select.innerHTML = '<option value="all">Todos os materiais</option>';
       options.forEach(m => {
         const opt = document.createElement("option");
         opt.value = m;
@@ -1693,16 +1955,32 @@ function populateMaterialFilters(photos) {
   updateSelect(campoSelect, materialsCampo, state.galleryCampoMaterial);
 }
 
+function gallerySkeleton() {
+  return `
+    <section class="cd-gallery-group">
+      <div class="cd-gallery-group__head">
+        <div class="cd-skeleton" style="width: 7rem"></div>
+        <div class="cd-skeleton" style="width: 3rem"></div>
+      </div>
+      <div class="cd-gallery-grid">${`<div class="cd-photo cd-photo--skeleton"></div>`.repeat(8)}</div>
+    </section>`;
+}
+
 function renderGallerySection(containerId, photos, isCampo) {
   const grid = document.getElementById(containerId);
   if (!grid) return;
 
   if (photos.length === 0) {
-    grid.innerHTML = `<div class="p-8 text-center text-sm font-bold text-slate-400 uppercase tracking-widest bg-white rounded-[2rem] border border-dashed border-slate-200">Sem registos encontrados nesta galeria</div>`;
+    grid.innerHTML = `<div class="cd-empty">
+      <span class="material-symbols-outlined">photo_library</span>
+      <p>Sem fotografias</p>
+      <span>${isCampo
+        ? "As fotografias de recebimento de material aparecem aqui."
+        : "As fotografias do progresso da obra aparecem aqui."}</span>
+    </div>`;
     return;
   }
 
-  // Group photos
   const groups = {};
   photos.forEach(p => {
     const cat = getDateCategory(p.createdAt);
@@ -1712,49 +1990,40 @@ function renderGallerySection(containerId, photos, isCampo) {
 
   const order = ["Hoje", "Ontem", "Última semana", "Anteriormente neste mês", "Anteriormente"];
 
-  grid.innerHTML = "";
-  order.forEach(cat => {
-    if (!groups[cat] || groups[cat].length === 0) return;
+  grid.innerHTML = order
+    .filter(cat => groups[cat] && groups[cat].length)
+    .map(cat => {
+      const items = groups[cat];
+      const cards = items
+        .map(p => {
+          const url = p.url || getAssetUrl(p.path);
+          const title = galleryPhotoTitle(p);
+          const dateStr = formatExecutiveDate(p.createdAt);
 
-    const groupId = `${containerId}-${cat.replace(/\s+/g, '-').toLowerCase()}`;
+          return `<button type="button" class="cd-photo" data-preview-url="${url}" data-preview-title="${escapeHtml(title)}"
+              data-preview-date="${dateStr}" data-preview-photo-id="${p.id}"
+              aria-label="Ver fotografia: ${escapeHtml(title)}">
+            <span class="cd-photo__media">
+              <img src="${url}" alt="${escapeHtml(title)}" loading="lazy" />
+              <span class="cd-photo__zoom material-symbols-outlined">open_in_full</span>
+            </span>
+            <span class="cd-photo__meta">
+              <strong>${escapeHtml(title)}</strong>
+              <span>${dateStr}</span>
+            </span>
+          </button>`;
+        })
+        .join("");
 
-    let html = `
-       <div class="gallery-group mb-4">
-          <button class="flex items-center gap-2 mb-4 text-sm font-bold text-slate-800 hover:text-slate-600 transition-colors w-full text-left focus:outline-none group/btn" 
-                  onclick="const list = document.getElementById('${groupId}'); list.classList.toggle('hidden'); this.querySelector('.chevron').classList.toggle('rotate-[-90deg]')">
-             <span class="material-symbols-outlined text-lg transition-transform duration-300 chevron">expand_more</span>
-             ${cat}
-          </button>
-          
-          <div id="${groupId}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3 transition-all duration-500">
-     `;
-
-    groups[cat].forEach(p => {
-      const url = getAssetUrl(p.path);
-      const matName = galleryPhotoTitle(p);
-      const dateStr = new Date(p.createdAt).toLocaleDateString('pt-PT');
-
-      html += `
-         <div data-preview-url="${url}" data-preview-title="${escapeHtml(matName)}" data-preview-date="${dateStr}" data-preview-photo-id="${p.id}"
-              class="group gallery-item flex items-center gap-3 p-2 rounded-xl border border-transparent hover:border-slate-100 hover:bg-slate-50 transition-all cursor-pointer">
-            <!-- Thumbnail -->
-            <div class="w-12 h-12 shrink-0 rounded-lg overflow-hidden bg-slate-100 shadow-sm border border-slate-100">
-                <img src="${url}" class="w-full h-full object-cover transition-transform group-hover:scale-110" loading="lazy" />
-            </div>
-            
-            <!-- Metadata -->
-            <div class="flex-1 min-w-0">
-               <p class="text-[11px] font-bold text-slate-900 truncate leading-tight mb-0.5" title="${escapeHtml(matName)}">${escapeHtml(matName)}</p>
-               <p class="text-[9px] font-medium text-slate-400 uppercase tracking-tighter leading-none mb-1">Ficheiro JPG</p>
-               <p class="text-[9px] font-semibold text-slate-500 leading-none">${dateStr}</p>
-            </div>
-         </div>
-       `;
-    });
-
-    html += `</div></div>`;
-    grid.insertAdjacentHTML("beforeend", html);
-  });
+      return `<section class="cd-gallery-group">
+        <header class="cd-gallery-group__head">
+          <h4>${cat}</h4>
+          <span>${items.length} ${items.length === 1 ? "foto" : "fotos"}</span>
+        </header>
+        <div class="cd-gallery-grid">${cards}</div>
+      </section>`;
+    })
+    .join("");
 }
 
 function toggleTable(tableId, manual = true) {
@@ -1855,6 +2124,7 @@ function wireEvents() {
   if (filterSelect) {
     filterSelect.addEventListener("change", async (e) => {
       state.projectId = e.target.value;
+      syncProjectPicker();
       await renderDashboard(state.projectId);
     });
   }
@@ -2047,12 +2317,9 @@ function wireStockEvents() {
       state.stockSubTab = btn.getAttribute("data-stock-subtab");
 
       // Update buttons UI
-      document.querySelectorAll("[data-stock-subtab]").forEach(b => {
-        b.classList.remove("text-slate-900", "border-slate-900");
-        b.classList.add("text-slate-400", "border-transparent");
+      document.querySelectorAll("[data-stock-subtab]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
       });
-      btn.classList.add("text-slate-900", "border-slate-900");
-      btn.classList.remove("text-slate-400", "border-transparent");
 
       // Update content visibility
       const historyContent = document.getElementById("stock_history_content");
@@ -2198,7 +2465,6 @@ function hoistTabs() {
 async function init() {
   hoistTabs(); // Fix any tab nesting issues first
   mountAppHeader();
-  mountPortalDemoBanner();
   initMobileMenu();
   wireLogout();
 
@@ -2220,6 +2486,7 @@ async function init() {
   if (firstTab) state.activeTab = firstTab;
   activateFirstVisibleStockSubtab();
   wireEvents();
+  wireProjectPicker();
   wirePreview();
   wireStockEvents();
   loadDashboardData();

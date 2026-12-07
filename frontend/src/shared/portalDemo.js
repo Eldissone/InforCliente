@@ -7,8 +7,6 @@
  * por uma faixa visível no topo da página.
  */
 
-const DEMO_STORAGE_KEY = "InfoCliente.portalDemo";
-
 const DEMO_PDF = "comprovativo-1783420894849.pdf";
 const DEMO_IMAGE = "clients/cmo1lp6rv0004hxn0559wrdi6/1776351406485-485868341.png";
 
@@ -346,6 +344,132 @@ const FILES = {
   },
 };
 
+/* ------------------------------------------------------------------ *
+ * Armazém e galeria de exemplo
+ * ------------------------------------------------------------------ */
+
+const WAREHOUSES = [
+  { id: "demo-wh-talatona", projectId: TALATONA, type: "SITE", name: "Armazém Central — Talatona" },
+  { id: "demo-wh-cazenga", projectId: CAZENGA, type: "SITE", name: "Estaleiro do Hospital" },
+  { id: "demo-wh-viana", projectId: VIANA, type: "SITE", name: "Armazém Logístico" },
+];
+
+function stockItem(warehouseId, productId, name, sku, unit, planned, balance, totalIn) {
+  const warehouse = WAREHOUSES.find((w) => w.id === warehouseId);
+  return {
+    productId,
+    warehouseId,
+    quantity: String(balance),
+    quantityPlanned: String(planned),
+    totalIn: String(totalIn),
+    product: { id: productId, name, sku, unit, category: "MATERIAL" },
+    warehouse: { id: warehouseId, name: warehouse?.name || "Armazém da obra" },
+  };
+}
+
+const STOCK = {
+  [TALATONA]: [
+    stockItem("demo-wh-talatona", "demo-p-cimento", "Cimento Portland 50 kg", "CIM-50", "saco", 2400, 1680, 2100),
+    stockItem("demo-wh-talatona", "demo-p-areia", "Areia lavada", "ARE-01", "m3", 320, 96, 180),
+    stockItem("demo-wh-talatona", "demo-p-brita", "Brita 19 mm", "BRI-19", "m3", 280, 74, 150),
+    stockItem("demo-wh-talatona", "demo-p-bloco", "Bloco de cimento 20 cm", "BLO-20", "un", 18000, 12400, 15500),
+    stockItem("demo-wh-talatona", "demo-p-varão", "Varão de aço 12 mm", "VAR-12", "un", 3200, 1180, 1600),
+    stockItem("demo-wh-talatona", "demo-p-tinta", "Tinta acrílica branca", "TIN-BR", "balde", 240, 88, 120),
+    stockItem("demo-wh-talatona", "demo-p-cabo", "Cabo eléctrico 2,5 mm", "CAB-25", "rolo", 160, 54, 70),
+    stockItem("demo-wh-talatona", "demo-p-tubo", "Tubo PVC 110 mm", "TUB-110", "un", 420, 160, 240),
+  ],
+  [CAZENGA]: [
+    stockItem("demo-wh-cazenga", "demo-p-cimento", "Cimento Portland 50 kg", "CIM-50", "saco", 1200, 640, 900),
+    stockItem("demo-wh-cazenga", "demo-p-bloco", "Bloco de cimento 20 cm", "BLO-20", "un", 9000, 5100, 6200),
+    stockItem("demo-wh-cazenga", "demo-p-areia", "Areia lavada", "ARE-01", "m3", 180, 62, 110),
+    stockItem("demo-wh-cazenga", "demo-p-tinta", "Tinta acrílica branca", "TIN-BR", "balde", 120, 34, 60),
+  ],
+  [VIANA]: [
+    stockItem("demo-wh-viana", "demo-p-bloco", "Bloco de cimento 20 cm", "BLO-20", "un", 6000, 0, 6000),
+    stockItem("demo-wh-viana", "demo-p-varão", "Varão de aço 12 mm", "VAR-12", "un", 1500, 0, 1500),
+    stockItem("demo-wh-viana", "demo-p-brita", "Brita 19 mm", "BRI-19", "m3", 140, 0, 140),
+  ],
+};
+
+function movement(id, warehouseId, productId, name, unit, quantity, createdAt, user, driver, vehicle) {
+  return {
+    id,
+    warehouseId,
+    productId,
+    quantity: String(quantity),
+    type: "ENTRY",
+    createdAt,
+    user: { name: user },
+    product: { id: productId, name, unit, category: "MATERIAL" },
+    notes: `Motorista: ${driver} | Viatura: ${vehicle}`,
+  };
+}
+
+const MOVEMENTS = {
+  [TALATONA]: [
+    movement("demo-mov-1", "demo-wh-talatona", "demo-p-cimento", "Cimento Portland 50 kg", "saco", 320, "2026-12-07T08:15:00.000Z", "Rui Domingos", "Adão Sebastião", "LD-42-18-AB"),
+    movement("demo-mov-2", "demo-wh-talatona", "demo-p-bloco", "Bloco de cimento 20 cm", "un", 2400, "2026-12-06T09:40:00.000Z", "Rui Domingos", "Adão Sebastião", "LD-42-18-AB"),
+    movement("demo-mov-3", "demo-wh-talatona", "demo-p-areia", "Areia lavada", "m3", 40, "2026-12-05T14:05:00.000Z", "Ana Kiala", "Manuel Bento", "LD-19-77-CD"),
+    movement("demo-mov-4", "demo-wh-talatona", "demo-p-varão", "Varão de aço 12 mm", "un", 520, "2026-12-04T10:20:00.000Z", "Ana Kiala", "Manuel Bento", "LD-19-77-CD"),
+    movement("demo-mov-5", "demo-wh-talatona", "demo-p-brita", "Brita 19 mm", "m3", 60, "2026-12-02T11:35:00.000Z", "Sofia Bumba", "José Katchi", "LD-08-51-EF"),
+    movement("demo-mov-6", "demo-wh-talatona", "demo-p-tinta", "Tinta acrílica branca", "balde", 48, "2026-11-29T15:10:00.000Z", "Rui Domingos", "José Katchi", "LD-08-51-EF"),
+  ],
+  [CAZENGA]: [
+    movement("demo-mov-11", "demo-wh-cazenga", "demo-p-cimento", "Cimento Portland 50 kg", "saco", 240, "2026-12-06T08:00:00.000Z", "João Cabral", "Domingos Paulo", "LD-31-09-GH"),
+    movement("demo-mov-12", "demo-wh-cazenga", "demo-p-bloco", "Bloco de cimento 20 cm", "un", 1800, "2026-12-03T10:30:00.000Z", "João Cabral", "Domingos Paulo", "LD-31-09-GH"),
+  ],
+  [VIANA]: [
+    movement("demo-mov-21", "demo-wh-viana", "demo-p-bloco", "Bloco de cimento 20 cm", "un", 6000, "2026-11-20T09:00:00.000Z", "Nelson Vieira", "Alberto Neto", "LD-55-02-IJ"),
+  ],
+};
+
+const PHOTO_PATHS = {
+  estrutura: "/assets/images/demo/obra-estrutura.jpg",
+  lajes: "/assets/images/demo/obra-estrutura.jpg",
+  alvenaria: "/assets/images/demo/obra-alvenaria.jpg",
+  reboco: "/assets/images/demo/obra-alvenaria.jpg",
+  fachada: "/assets/images/demo/obra-fachada.jpg",
+  armazem: "/assets/images/demo/obra-armazem.jpg",
+  cimento: "/assets/images/demo/obra-armazem.jpg",
+  blocos: "/assets/images/demo/obra-armazem.jpg",
+  equipa: "/assets/images/demo/obra-estrutura.jpg",
+};
+
+function photo(id, projectId, key, description, createdAt, withMovement = false) {
+  return {
+    id,
+    projectId,
+    path: PHOTO_PATHS[key],
+    url: PHOTO_PATHS[key],
+    description,
+    createdAt,
+    movementId: withMovement ? `demo-mov-${id}` : null,
+    movement: withMovement ? { material: { name: description } } : null,
+  };
+}
+
+const PHOTOS = {
+  [TALATONA]: [
+    photo("p1", TALATONA, "estrutura", "Estrutura dos pisos 3 e 4", "2026-12-07T07:50:00.000Z"),
+    photo("p2", TALATONA, "alvenaria", "Alvenaria do 2.º piso", "2026-12-07T09:20:00.000Z"),
+    photo("p3", TALATONA, "fachada", "Fachada sul após betonagem", "2026-12-06T10:10:00.000Z"),
+    photo("p4", TALATONA, "reboco", "Reboco interior — bloco A", "2026-12-04T15:30:00.000Z"),
+    photo("p5", TALATONA, "estrutura", "Vista geral da estrutura", "2026-11-28T11:00:00.000Z"),
+    photo("p6", TALATONA, "armazem", "Armazém organizado após recebimento", "2026-12-06T16:40:00.000Z", true),
+    photo("p7", TALATONA, "cimento", "Recebimento de cimento — 320 sacos", "2026-12-07T08:30:00.000Z", true),
+    photo("p8", TALATONA, "blocos", "Descarga de blocos no estaleiro", "2026-12-05T13:15:00.000Z", true),
+  ],
+  [CAZENGA]: [
+    photo("p21", CAZENGA, "estrutura", "Estrutura da ala nascente", "2026-12-06T10:00:00.000Z"),
+    photo("p22", CAZENGA, "reboco", "Reboco do corredor central", "2026-12-02T14:20:00.000Z"),
+    photo("p23", CAZENGA, "blocos", "Blocos recebidos para a 2.ª fase", "2026-12-03T11:10:00.000Z", true),
+  ],
+  [VIANA]: [
+    photo("p31", VIANA, "fachada", "Armazém concluído — vista frontal", "2026-11-25T09:30:00.000Z"),
+    photo("p32", VIANA, "armazem", "Interior do armazém concluído", "2026-11-20T10:45:00.000Z", true),
+  ],
+};
+
 function demoSummary() {
   const totalContract = PROJECTS.reduce((acc, p) => acc + p.budget, 0);
   const totalPaid = PROJECTS.reduce((acc, p) => acc + p.paid, 0);
@@ -383,27 +507,12 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function isPortalDemoEnabled() {
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("demo") === "1") return true;
-    if (params.get("demo") === "0") {
-      localStorage.removeItem(DEMO_STORAGE_KEY);
-      return false;
-    }
-    return false;
+    return params.get("demo") === "1";
   } catch {
     return false;
   }
 }
 
-export function disablePortalDemo() {
-  try {
-    localStorage.removeItem(DEMO_STORAGE_KEY);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("demo");
-    window.location.href = url.toString();
-  } catch {
-    window.location.reload();
-  }
-}
 
 function matchFileSet(search) {
   const params = new URLSearchParams(search);
@@ -440,6 +549,31 @@ export function installPortalDemo() {
       if (projectId.startsWith("demo-")) return jsonResponse({ items: [] });
     }
 
+    if (method === "GET" && path.endsWith("/warehouses")) {
+      return jsonResponse({ items: WAREHOUSES });
+    }
+
+    const balanceMatch = path.match(/\/stock\/project\/([^/]+)\/balance$/);
+    if (method === "GET" && balanceMatch) {
+      if (demoSpeedDelay()) await wait(demoSpeedDelay());
+      return jsonResponse({ items: STOCK[balanceMatch[1]] || [] });
+    }
+
+    if (method === "GET" && path.endsWith("/stock/movements")) {
+      if (demoSpeedDelay()) await wait(demoSpeedDelay());
+      const warehouseId = url.searchParams.get("warehouseId") || "";
+      const entry = Object.entries(MOVEMENTS).find(([, list]) =>
+        list.some((m) => m.warehouseId === warehouseId)
+      );
+      return jsonResponse({ items: entry ? entry[1] : [] });
+    }
+
+    const photosMatch = path.match(/\/projects\/([^/]+)\/photos$/);
+    if (method === "GET" && photosMatch) {
+      if (demoSpeedDelay()) await wait(demoSpeedDelay());
+      return jsonResponse({ items: PHOTOS[photosMatch[1]] || [] });
+    }
+
     const projectMatch = path.match(/\/projects\/([^/]+)\/(progress-tasks|progress-history|folders|files)$/);
     if (method === "GET" && projectMatch) {
       const [, projectId, resource] = projectMatch;
@@ -463,13 +597,4 @@ export function installPortalDemo() {
 
   window.__portalDemoInstalled = true;
   return true;
-}
-
-export function mountPortalDemoBanner() {
-  if (!isPortalDemoEnabled()) return;
-  const banner = document.getElementById("portalDemoBanner");
-  if (!banner) return;
-
-  banner.classList.remove("hidden");
-  banner.querySelector("[data-demo-exit]")?.addEventListener("click", disablePortalDemo);
 }
