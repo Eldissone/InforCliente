@@ -338,6 +338,29 @@ body > nav.app-top-nav [data-user-profile] .material-symbols-outlined {
   font-size: 0.875rem;
 }
 
+/* Ecrãs pequenos: compactar as ações para não colidirem com a marca. */
+@media (max-width: 640px) {
+  body > nav.app-top-nav > div:first-child {
+    gap: 0.5rem;
+  }
+
+  body > nav.app-top-nav > div:first-child > div:last-child {
+    gap: 0.25rem;
+  }
+
+  body > nav.app-top-nav > div:first-child [data-logout] {
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  body > nav.app-top-nav > div:first-child [data-logout] > span:last-child {
+    display: none;
+  }
+}
+
 /* Páginas sem menu (ex.: painel do técnico): só marca, perfil e sair. */
 body[data-app-nav="off"] > nav.app-top-nav > div:first-child > div:first-child > div,
 body[data-app-nav="off"] > nav.app-top-nav #mobileMenuBtn,

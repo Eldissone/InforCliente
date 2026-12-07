@@ -296,3 +296,29 @@ html.is-embed body[data-shell="figma"].app-sidebar-layout > nav.app-top-nav {
     padding: 0 !important;
   }
 }
+/* Ecrãs muito pequenos: marca compacta para o cabeçalho não colidir. */
+@media (max-width: 380px) {
+  body>nav.app-top-nav>div:first-child {
+    padding-inline: 0.75rem;
+  }
+
+  body>nav.app-top-nav .app-nav-brand,
+  body>nav.app-top-nav>div:first-child>div:first-child> :first-child {
+    gap: 0.4rem;
+    font-size: 1rem;
+  }
+
+  body>nav.app-top-nav .app-nav-mark,
+  body>nav.app-top-nav>div:first-child>div:first-child> :first-child> :first-child {
+    width: 2.75rem !important;
+    height: 1.9rem !important;
+    border-radius: 0.75rem !important;
+    font-size: 0.9rem !important;
+  }
+}
+
+@media (max-width: 340px) {
+  body>nav.app-top-nav [data-user-profile] {
+    display: none;
+  }
+}
