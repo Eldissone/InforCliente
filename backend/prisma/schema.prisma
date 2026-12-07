@@ -2615,6 +2615,9 @@ model BankMovement {
   /// Protótipo v734: numa entrada de devolução, as saídas que ela devolve —
   /// { saidas: [{ id, valor }], excesso, nota, por, em } (a saída lê-se ao contrário: quem a devolveu)
   refundLink        Json?
+  /// Plano v746 RH: numa saída conciliada com um pedido de salários, a componente paga —
+  /// Salário · Subsídio de Férias · Subsídio de Natal · Salários em Atraso
+  salaryComponent   String?
 
   statement BankStatement    @relation(fields: [statementId], references: [id], onDelete: Cascade)
   card      PettyCashCard?   @relation(fields: [cardId], references: [id], onDelete: SetNull)

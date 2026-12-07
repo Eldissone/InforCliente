@@ -47,7 +47,16 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
     tempo: null,
     _foco: false,
     _pronto: false, // só se grava o rascunho depois de tentar recuperá-lo
+    // Plano v746 RH: componente salarial (proposta pela descrição do banco)
+    componentes: ["Salário", "Subsídio de Férias", "Subsídio de Natal", "Salários em Atraso"],
+    comp: "",
   };
+  const temSalario = () => selectedOrders().some((o) => o.salario);
+  const caixaComponente = () =>
+    temSalario()
+      ? `<div class="cs-doc"><span>Componente salarial <span class="fx2-mut">(proposta pela descrição do banco)</span></span>
+          <select class="finance-input" data-cscomp style="max-width:16rem">${st.componentes.map((c) => `<option${c === st.comp ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`
+      : "";
 
   // ── Protótipo v708: rascunho por movimento ──
   let tRasc = null;
@@ -245,6 +254,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       ${(repOn ? rows.some((r) => r.o.porAprovar && r.val > 0.005) : o.porAprovar) ? '<p class="t3-small" style="color:#92400e;margin:4px 0">Pedido ainda <b>por aprovar</b>: ao conciliar fica <b>aprovado e pago</b> — o banco confirma o pagamento (fica escrito no histórico do pedido).</p>' : ""}
       ${multiOrdersSection()}
       ${repOn ? reparticaoBox(rows) : ""}
+      ${caixaComponente()}
       <div class="cs-doc"><span>Comprovativos de pagamento ${precisaComp ? '<b class="t3-req">*</b>' : '<span class="fx2-mut">(opcional — pagamento já registado)</span>'} <span class="fx2-mut">(pode anexar vários)</span></span>
         <label class="finance-btn finance-btn--sm">Anexar<input type="file" hidden multiple accept=".pdf,image/*" data-csfile="comp"></label>${anexos(st.comps, "comp")}</div>
       <p class="fx2-mut t3-small">Os dados do pedido não batem com o banco (valor, fornecedor, centro de custo)? <a class="t3-lnk" href="/Financeiro/novoPedido?id=${encodeURIComponent(o.id)}&returnTo=${encodeURIComponent(returnTo)}">✎ Editar o pedido ${esc(o.number)}</a> — a informação fica sempre no centro de pagamentos.</p>
@@ -313,6 +323,8 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
       const r = await apiRequest(`/purchase-orders/bank-candidates?movementId=${encodeURIComponent(m.id)}&q=${encodeURIComponent(st.q)}${st.todos ? "&todos=1" : ""}`);
       st.itens = r.items || [];
       st.emp = r.emprestimos || [];
+      if (Array.isArray(r.componentes) && r.componentes.length) st.componentes = r.componentes;
+      if (!st.comp) st.comp = r.componenteProposto || "Salário";
       if (typeof r.movementRemaining === "number" && r.movementRemaining > 0.005) {
         st.disp = r2(r.movementRemaining);
       }
@@ -341,6 +353,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
         const fd = new FormData();
         fd.append("movementId", m.id);
         fd.append("registarPagamento", vaiPagar ? "1" : "0");
+        if (temSalario()) fd.append("componente", st.comp);
         st.comps.forEach((f) => fd.append("comprovativo", f));
         st.fats.forEach((f) => fd.append("fatura", f));
         await apiUpload(`/purchase-orders/${encodeURIComponent(o.id)}/bank-link`, fd);
@@ -390,6 +403,7 @@ export function abrirConciliarSaida(m, { onSaved, onCusto, returnTo = "/Financei
           }))
         )
       );
+      if (temSalario()) fd.append("componente", st.comp);
       st.comps.forEach((f) => fd.append("comprovativo", f));
       st.fats.forEach((f) => fd.append("fatura", f));
       const res = await apiUpload("/purchase-orders/bank-reconcile", fd);
@@ -502,6 +516,10 @@ Se a saída pertence a um deles, escolha-o na lista. Criar mesmo assim uma despe
       });
       corpo.addEventListener("change", (e) => {
         const t = e.target;
+        if (t.dataset.cscomp !== undefined) {
+          st.comp = t.value;
+          return;
+        }
         if (t.dataset.csreg !== undefined) {
           st.registar = t.checked;
           return desenhar();

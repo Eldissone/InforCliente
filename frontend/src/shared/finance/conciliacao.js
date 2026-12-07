@@ -206,7 +206,7 @@ function concCell0(m, ed) {
       </div>`;
     }
     const p = m.pedido || {};
-    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${
+    return `<div class="t2-conc"><button type="button" class="t2-pill t2-ok t2-ver" data-t2ver="${esc(m.id)}" title="${esc([p.supplierName, p.description, "ver a conciliação e as faturas"].filter(Boolean).join(" · "))}">${ic("check")} ${esc(p.number || "pedido")}</button>${p.supplierName ? ` <b class="t3-small">${esc(p.supplierName)}</b>` : ""}${m.salaryComponent ? ` <span class="t3-small fx2-mut" title="Componente salarial">${esc(m.salaryComponent)}</span>` : ""}${
       ed ? ` <button type="button" class="t2-mini" data-t2unlink="${esc(m.id)}" title="Desfazer a conciliação (desfaz o que a conciliação registou no pedido)">${ic("undo")}</button>` : ""
     }</div>`;
   }
