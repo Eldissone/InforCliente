@@ -32,6 +32,7 @@ O modo demonstração continua disponível por URL, mas **sem qualquer faixa ou 
 | `c0af8e0` | `feat(portal-cliente): redesenha Documentação e Obra com skeletons`                    | Lista de ficheiros, ficha da obra, tabelas móveis, diário em cartões e skeletons                  |
 | `e5e89e3` | `docs: atualiza relatório com Documentação, Obra e modo demo`                          | Relatório da fase anterior                                                                        |
 | `c1e67d8` | `feat(portal-cliente): redesenha as seis páginas do portal`                            | Armazém, Galeria, Contactos, paleta suavizada, modal de obra, separadores móveis e fotografias demo |
+| `8985ec3` | `fix(cabecalho): evita sobreposição no telemóvel`                                      | Barra compacta em ecrãs pequenos, botão “Sair” só com ícone e marca reduzida abaixo dos 380 px   |
 
 ## 4. O que mudou
 
@@ -44,6 +45,7 @@ O modo demonstração continua disponível por URL, mas **sem qualquer faixa ou 
 - **No telemóvel os separadores passam a uma linha deslizante** com ícone + nome, em vez da grelha de duas linhas.
 - **Seletor de obra** deixa de ser um `<select>` nativo: abre um **modal próprio** (folha inferior no telemóvel) com cartões por obra, localização, referência, percentagem de avanço e marcação da obra ativa.
 - **Faixa “Modo demonstração” removida** por completo (HTML, CSS e arranque).
+- **Cabeçalho global compactado no telemóvel:** o sino de notificações já não se sobrepõe ao nome “Cliente”; “Sair” fica só com ícone e, abaixo dos 380 px, a marca encolhe. A 320 px o atalho de perfil é ocultado.
 
 ### 4.2 Resumo Executivo
 
@@ -108,7 +110,7 @@ Skeletons em todas as páginas: hero e KPIs do Resumo, lista de Documentação, 
 - **Sessão real** com a conta de cliente (login → seleção de obra → portal), três obras.
 - **Seis separadores** percorridos em modo demo: Resumo, Documentação, Obra, Armazém (diário e inventário), Galeria e Contactos.
 - **Modal de obra** validado em telemóvel: abre, lista as três obras, seleciona outra obra e fecha; o cabeçalho, o nome da obra e os dados passam a refletir a escolha.
-- **Responsividade:** 1440, 820 e 390 px em todas as páginas, sem scroll horizontal (`scrollWidth === innerWidth`).
+- **Responsividade:** 1440, 820, 390 e 360 px em todas as páginas, sem scroll horizontal (`scrollWidth === innerWidth`). O cabeçalho foi verificado a 390, 360 e 320 px sem elementos sobrepostos.
 - **Skeletons** observados com `?demo=1&slow=1` nas três páginas novas.
 - **Modo real** (sem demo) também validado: Armazém sem movimentos, Galeria sem fotografias e Contactos com direção, com estados vazios corretos e sem erros de JavaScript.
 - Interpretação de sintaxe (`node --check`) sem erros nos módulos alterados.
@@ -122,5 +124,5 @@ Skeletons em todas as páginas: hero e KPIs do Resumo, lista de Documentação, 
 ## 7. Próximos passos sugeridos
 
 1. Corrigir o 500 de notificações e o 403 de `daily-plans` no backend.
-2. Uniformizar o cabeçalho global no telemóvel (o logótipo fica encostado aos ícones).
-3. Criar uma conta de demonstração permanente com dados de seed, em vez do parâmetro `?demo=1`.
+2. Criar uma conta de demonstração permanente com dados de seed, em vez do parâmetro `?demo=1`.
+3. Adicionar um teste automático de regressão visual das seis páginas nas três larguras principais.
