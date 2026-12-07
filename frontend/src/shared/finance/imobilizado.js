@@ -384,4 +384,8 @@ export async function render() {
   });
   desenhar();
   await carregar();
+  // Frota › ficha da viatura › «Abrir no imobilizado»
+  const bem = new URLSearchParams(window.location.search).get("bem");
+  const x = bem && S.L?.find((y) => y.id === bem);
+  if (x) abrirBem(x);
 }

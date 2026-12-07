@@ -18,6 +18,23 @@ const { authRequired, requirePermission, requireAnyPermission } = require("../mi
 const F = require("../services/fleet/fleetCore");
 const W = require("../services/fleet/workshopCore");
 const KM = require("../services/fleet/kpiMotorista");
+const IMF = require("../services/fleet/imobilizadoFrota");
+const IM = require("../services/finance/imobilizado");
+
+/** Cria o bem do Imobilizado da viatura, se ainda não houver (devolve o bem ou null). */
+async function registarNoImobilizado(tx, v, por = "") {
+  if (!tx.fixedAsset) return null;
+  const ja = await tx.fixedAsset.findFirst({ where: { vehicleId: v.id, deletedAt: null } });
+  if (ja) return ja;
+  const s = await tx.companySetting.findUnique({ where: { key: IM.CFG_KEY } });
+  const cfg = s?.value ? IM.limparCfg({ ...IM.CFG_DEF, ...s.value }) : IM.CFG_DEF;
+  const dados = IMF.bemDaViatura(v, cfg, hojeIso());
+  if (!dados) return null;
+  const codes = (await tx.fixedAsset.findMany({ select: { code: true } })).map((x) => x.code);
+  return tx.fixedAsset.create({
+    data: { ...dados, code: IM.proximoCodigo(codes), createdByName: por || null, history: [{ d: new Date().toISOString(), por, t: `Registado pela Frota (${v.plate}) — ${Number(dados.value).toFixed(2)} · ${dados.assetClass}` }] },
+  });
+}
 const PN = require("../services/fleet/pneusFrota");
 const PF = require("../services/fleet/pecasFrota");
 const OPS = require("../services/stock/operacoes");
@@ -359,6 +376,8 @@ async function sincronizarPecas(tx, interv, userId, { apagar = false } = {}) {
 }
 
 async function depois(tx, colecao, row, { atual = null, por = "", userId = null } = {}) {
+  // Plano v746 Frota fase 2: viatura própria com valor de aquisição → bem do Imobilizado (como no protótipo)
+  if (colecao === "vehicles" && Number(row.acquisitionValue) > 0) await registarNoImobilizado(tx, row, por);
   if (colecao === "interventions" && userId) await sincronizarPecas(tx, row, userId);
   if (colecao === "fuel" || colecao === "interventions") await atualizarConta(tx, row.vehicleId, row.odometer, row.date);
   if (colecao === "tyres") {
@@ -395,7 +414,14 @@ fleetRoutes.get(
     // Plano v746 Frota fase 2: o desgaste e as posições de cada pneu
     const odo = new Map(dados.viaturas.map((v) => [v.id, v.odometer]));
     dados.pneus = dados.pneus.map((p) => ({ ...p, _calc: PN.calcular(p, odo.get(p.vehicleId)) }));
-    dados.viaturas = dados.viaturas.map((v) => ({ ...v, _eixos: PN.eixosDe(v), _posicoes: PN.posicoes(v) }));
+    // Plano v746 Frota fase 2: o bem do Imobilizado de cada viatura
+    const bens = prisma.fixedAsset ? await prisma.fixedAsset.findMany({ where: { vehicleId: { not: null }, deletedAt: null } }) : [];
+    const bemDe = new Map(bens.map((b) => [b.vehicleId, b]));
+    dados.viaturas = dados.viaturas.map((v) => {
+      const b = bemDe.get(v.id);
+      const x = b ? { ...b, value: Number(b.value), usefulLifeYears: Number(b.usefulLifeYears) } : null;
+      return { ...v, _eixos: PN.eixosDe(v), _posicoes: PN.posicoes(v), _imob: x ? IMF.resumoBem(x, IM.amortizacao(x)) : null, _imobClasse: IMF.classeDaViatura(v), _imobFora: IMF.deTerceiros(v) };
+    });
     dados.pneusCfg = { pisoNovo: PN.PISO_NOVO, pisoMin: PN.PISO_MIN, vidaKm: PN.VIDA_KM, motivosMontagem: PN.MOTIVOS_MONTAGEM, motivosRemocao: PN.MOTIVOS_REMOCAO };
     dados.seguros = dados.seguros.map((s) => ({ ...s, _estado: F.estadoSeguro(s, hoje) }));
     const C = F.calcularAbastecimentos(dados.abastecimentos, dados.viaturas);
@@ -1177,6 +1203,21 @@ fleetRoutes.delete(
     if (atual.photo === url) data.photo = null;
     const row = await prisma[cfg.model].update({ where: { id: atual.id }, data });
     res.json(plano(row));
+  })
+);
+
+/** Ficha da viatura › «Registar no imobilizado» (para as viaturas gravadas antes da ligação). */
+fleetRoutes.post(
+  "/vehicles/:id/imobilizado",
+  requirePermission("frota", "edit"),
+  asyncHandler(async (req, res) => {
+    const v = await prisma.fleetVehicle.findUnique({ where: { id: req.params.id } });
+    if (!v) throw erro(404, "Viatura não encontrada.");
+    if (IMF.deTerceiros(v)) throw erro(400, "Viatura alugada / de terceiros: não entra no imobilizado.");
+    if (!(Number(v.acquisitionValue) > 0)) throw erro(400, "Indique primeiro o valor de aquisição na ficha da viatura.");
+    const b = await prisma.$transaction((tx) => registarNoImobilizado(tx, v, nomeDe(req)));
+    if (!b) throw erro(400, "Não foi possível registar: a classe da viatura não existe nas classes do Imobilizado.");
+    res.status(201).json({ id: b.id, code: b.code });
   })
 );
 

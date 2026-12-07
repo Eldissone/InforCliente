@@ -6345,6 +6345,20 @@ a.fx2-k:hover {
   border-radius: 0.6rem;
   background: var(--fin-surface-2, #fafbfa);
 }
+.fr-imob {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+.fr-imob span,
+.fr-imob small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--fin-muted, #6b7470);
+}
+.fr-imob b {
+  font-size: 0.95rem;
+}
 .rc-chk {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

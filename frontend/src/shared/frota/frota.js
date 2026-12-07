@@ -1721,7 +1721,20 @@ function vpFicha(v, sub) {
   const t1 = [R("Tipologia", tip), R("Empresa proprietária", v.company), R("Código", v.code), R("Matrícula", v.plate), R("Marca", v.brand), R("Modelo", v.model), R("Versão", d.versao), R("Tipo de viatura", v.kind), R("Categoria", d.categoria), R("Tipo de utilização", d.utilizacao), R("Ano", v.year), R("Data da matrícula", d.dataMat && fmtData(d.dataMat)), R("Cor", d.cor), R("N.º de chassis (VIN)", d.vin), R("N.º de motor", d.motor), R("Data de entrada", d.dataEntrada && fmtData(d.dataEntrada)), R("Km inicial", d.kmInicial !== undefined ? fmt0(d.kmInicial) : ""), R("Valor de aquisição", v.acquisitionValue ? fmt(v.acquisitionValue) : ""), R("Vendedor", d.vendedor), R("Propriedade", prop), R("Atribuída a", v.assignedTo), R("Base", d.base), R("Departamento", d.departamento)].join("");
   const t2 = [R("Combustível", v.fuel), R("Cilindrada (cc)", d.cilindrada), R("Potência (cv)", d.potencia), R("Caixa", d.caixa), R("Tração", d.tracao), R("Lugares", d.lugares), R("Peso bruto (kg)", d.pbt), R("Tara (kg)", d.tara), R("Carga útil (kg)", d.carga), R("Depósito (L)", v.tankCapacity), R(`Consumo de referência (${un(v) === "h" ? "L/h" : "L/100"})`, v.refConsumption), R("Eixos", eixo), R("Pneus suplentes", d.suplentes), R("Pneus frente", d.pnF), R("Pneus trás", d.pnT), R("Jante", [d.jante, d.janteMed].filter(Boolean).join(" ")), R("Fixação da roda", d.furos), R("Pressão frente / trás", [d.prF, d.prT].filter(Boolean).join(" / ")), R("Marca dos pneus", d.pnMarca), R("Rastreador / GPS", d.gps), R("Extintor (validade)", d.extintor && fmtData(d.extintor)), R("Kit de segurança", d.kit), R("Capacidade / equipamento", d.capac), R("Dimensões", d.dim), R("Utilização", v.odometer !== null && v.odometer !== undefined ? `${fmt0(v.odometer)} ${un(v)}` : "")].join("");
   return `<section class="fx2-blk"><h3 style="display:flex;align-items:center">Ficha Técnica ${pode("edit") ? `<button type="button" class="finance-btn finance-btn--primary" style="margin-left:auto" data-frficha>✎ Editar Ficha</button>` : ""}</h3>
-    <div class="fx2-cols"><table class="fx2-t fr-kv">${t1}</table><table class="fx2-t fr-kv">${t2}</table></div></section>`;
+    <div class="fx2-cols"><table class="fx2-t fr-kv">${t1}</table><table class="fx2-t fr-kv">${t2}</table></div></section>
+    ${secaoImobilizado(v)}`;
+}
+
+/** Plano v746 Frota fase 2 (protótipo): o bem do Imobilizado da viatura. */
+function secaoImobilizado(v) {
+  const b = v._imob;
+  if (b)
+    return `<section class="fx2-blk"><h3>Imobilizado</h3>
+      <div class="fr-imob"><div><span>Bem</span><b>${esc(b.code)}</b><small>${esc(b.assetClass)}</small></div><div><span>Valor (com melhorias)</span><b>${fmt(b.valor)}</b></div><div><span>Amortização mensal</span><b>${fmt(b.mensal)}</b></div><div><span>Amortização acumulada</span><b>${fmt(b.acum)}</b></div><div><span>Valor atual</span><b>${fmt(b.vlc)}</b>${b.fim ? `<small>amortizada até ${fmtData(b.fim)}</small>` : ""}</div></div>
+      ${can("financeiro", "view") ? `<a class="finance-btn" style="margin-top:.5rem;display:inline-flex" href="/Financeiro/imobilizado?bem=${esc(b.id)}">Abrir no imobilizado</a>` : ""}</section>`;
+  if (v._imobFora) return `<section class="fx2-blk"><h3>Imobilizado</h3><p class="fx2-mut" style="margin:0">Viatura alugada / de terceiros: não entra no imobilizado.</p></section>`;
+  return `<section class="fx2-blk"><h3>Imobilizado</h3><p class="fx2-mut" style="margin:0 0 .5rem">Esta viatura ainda não está registada como bem do imobilizado.${Number(v.acquisitionValue) > 0 ? ` Entra como «${esc(v._imobClasse || "")}», afeta à Frota.` : " Indique o valor de aquisição na ficha: ao gravar, o bem é criado no imobilizado."}</p>
+    ${pode("edit") && Number(v.acquisitionValue) > 0 ? `<button type="button" class="finance-btn finance-btn--primary" data-frimob>Registar no imobilizado</button>` : ""}</section>`;
 }
 
 function vistaViatura() {
@@ -1785,6 +1798,15 @@ async function acaoViatura(e) {
   }
   if (t.closest("[data-frficha]")) {
     formViatura(v);
+    return true;
+  }
+  if (t.closest("[data-frimob]")) {
+    apiRequest(`/fleet/vehicles/${v.id}/imobilizado`, { method: "POST" })
+      .then(async (r) => {
+        toast(`Bem ${r.code} criado no imobilizado.`, { type: "success" });
+        await carregar();
+      })
+      .catch((er) => toast(er.message || "Não foi possível registar.", { type: "error" }));
     return true;
   }
   const nv = t.closest("[data-frnovo]");
